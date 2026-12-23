@@ -29,6 +29,8 @@ export const ERROR_CODES = {
   PROVIDER_DOWN: 'provider_down',
   BUSY: 'busy',
   LOCAL_HELPER: 'local_helper',
+  HELPER_PERMISSION: 'helper_permission',
+  HELPER_RESTART: 'helper_restart',
   UNKNOWN: 'unknown'
 };
 
@@ -116,6 +118,15 @@ const CATEGORIES = {
     title: "The subscription helper isn't set up",
     detail: 'Summaries through your Claude, ChatGPT or Gemini subscription need the helper installed on this computer. Settings explains how.',
     settings: true
+  },
+  [ERROR_CODES.HELPER_PERMISSION]: {
+    title: "The browser hasn't connected your subscription",
+    detail: 'Open settings, click Connect on the subscription and allow access. If you already did, quit and reopen the browser.',
+    settings: true
+  },
+  [ERROR_CODES.HELPER_RESTART]: {
+    title: 'One refresh to finish connecting',
+    detail: 'The extension is restarting to pick up your subscription. Refresh this YouTube page, then generate again.'
   },
   [ERROR_CODES.UNKNOWN]: {
     title: 'Something went wrong',

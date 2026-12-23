@@ -66,6 +66,17 @@ section under the new version number when you release.
 
 ### Fixed
 
+- **Subscriptions work right after you connect them.** Some browsers, Dia
+  among them, don't hand a newly allowed permission to the part of the
+  extension that is already running, so the first summary failed with a
+  message about a "custom endpoint". The extension now restarts itself and
+  asks for one page refresh. If access was never allowed, the panel says so.
+- **Connecting a subscription takes one click.** After you allowed access,
+  settings could ask you to reload the page and click **Connect** again. It
+  now reloads itself and finishes connecting.
+- **A failed connection looks like one.** Settings marked connection problems
+  with a green dot and a checkmark, and a subscription's badge said "No key
+  yet". Problems now show in red, and the badge says **Not connected**.
 - **Show context bridges automatically as clips change.** A pause during a
   jump could make a planned card disappear before you saw it. The card now
   appears as the cut advances, with time to read it when playback resumes.

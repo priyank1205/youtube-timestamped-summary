@@ -25,6 +25,22 @@ const CODE_MAP = {
   cli_failed: ERROR_CODES.UNKNOWN
 };
 
+// Why connectNative is missing. Either the permission was never allowed, or it
+// was allowed after this page or worker started: some browsers only add the
+// function to contexts opened later, so a running service worker stays without
+// it until it restarts.
+async function helperUnavailable() {
+  let granted = false;
+  try {
+    granted = await chrome.permissions.contains({ permissions: ['nativeMessaging'] });
+  } catch { /* No permissions API to ask: treat it as not allowed. */ }
+  return granted
+    ? apiError(ERROR_CODES.HELPER_RESTART,
+      'The subscription helper is allowed, but this part of the extension started before that and has to restart.')
+    : apiError(ERROR_CODES.HELPER_PERMISSION,
+      'The browser has not granted the extension access to the subscription helper. Connect the provider again in settings.');
+}
+
 class SubscriptionClient extends LLMClient {
   constructor(providerConfig = {}) {
     super(providerConfig);
@@ -38,8 +54,7 @@ class SubscriptionClient extends LLMClient {
     return new Promise((resolve, reject) => {
       const connect = globalThis.chrome?.runtime?.connectNative;
       if (typeof connect !== 'function') {
-        reject(apiError(ERROR_CODES.PERMISSION,
-          'The browser has not granted the extension access to the subscription helper. Connect the provider again in settings.'));
+        helperUnavailable().then(reject);
         return;
       }
       let port;

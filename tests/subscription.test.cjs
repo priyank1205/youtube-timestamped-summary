@@ -183,7 +183,10 @@ test('the subscription client names a missing helper, and a signed-out CLI', asy
   const original = globalThis.chrome;
   globalThis.chrome = { runtime: {} };
   try {
-    await assert.rejects(client.callAPI('connected', 't', {}), (err) => err.code === 'permission');
+    await assert.rejects(client.callAPI('connected', 't', {}), (err) => err.code === 'helper_permission');
+    // Allowed, but this context started first and never got connectNative.
+    globalThis.chrome = { runtime: {}, permissions: { contains: async () => true } };
+    await assert.rejects(client.callAPI('connected', 't', {}), (err) => err.code === 'helper_restart');
   } finally {
     globalThis.chrome = original;
   }

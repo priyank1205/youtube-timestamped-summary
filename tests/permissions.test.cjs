@@ -409,3 +409,46 @@ test('Gemini API recovers a missing decision in review 1/2 through the real work
   assert.ok(sentToTabs.some(m => m.message === 'Rechecking 1 clip · 1/2'));
   assert.doesNotMatch(JSON.stringify([sentToTabs, result]), /secret-gemini|Line 50/);
 });
+
+test('a helper allowed after the worker started restarts the extension once, then says something else', async t => {
+  reset();
+  Object.assign(state, { CLAUDE_SUBSCRIPTION: 'connected', SELECTED_MODEL: 'claude_subscription' });
+  t.mock.method(chrome.tabs, 'get', async () => ({ url: panelSender.url }));
+  t.mock.method(chrome.tabs, 'sendMessage', async (_, msg) => {
+    if (msg.action === 'GET_TRANSCRIPT') {
+      return { success: true, duration: 68, data: '[0:00] Hello.\n[0:05] Again.\n[1:00] Goodbye.' };
+    }
+  });
+  let reloads = 0;
+  chrome.runtime.reload = () => { reloads++; };
+  t.after(() => { delete chrome.runtime.reload; });
+
+  // connectNative is missing from this worker, though the permission is held.
+  const first = await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: 'sub-1' });
+  assert.equal(first.error.code, 'helper_restart');
+  assert.equal(reloads, 0, 'the panel hears why before the extension goes away');
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  assert.equal(reloads, 1);
+});
+
+test('a restart that did not bring the helper back is not repeated', async t => {
+  reset();
+  const { classifyError } = await load('../scripts/errors.js');
+  // A fresh worker, as after the restart, with the restart already on record.
+  const before = messageListeners.length;
+  await import(path.join(__dirname, '../background/service-worker.js') + '?restarted');
+  Object.assign(state, {
+    CLAUDE_SUBSCRIPTION: 'connected', SELECTED_MODEL: 'claude_subscription', HELPER_RESTARTED_AT: Date.now()
+  });
+  t.mock.method(chrome.tabs, 'get', async () => ({ url: panelSender.url }));
+  t.mock.method(chrome.tabs, 'sendMessage', async (_, msg) => {
+    if (msg.action === 'GET_TRANSCRIPT') {
+      return { success: true, duration: 68, data: '[0:00] Hello.\n[0:05] Again.\n[1:00] Goodbye.' };
+    }
+  });
+  const result = await new Promise((resolve) => messageListeners[before](
+    { action: 'START_ANALYSIS', videoId: 'abc', requestId: 'sub-2' }, panelSender, resolve));
+  assert.equal(result.error.code, 'helper_permission');
+  assert.equal(result.error.settings, true);
+  assert.doesNotMatch(classifyError({ code: 'helper_permission' }).detail, /custom endpoint/);
+});

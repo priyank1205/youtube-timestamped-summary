@@ -31,6 +31,8 @@ function escapeHtml(value) {
 const INFO_PATH = 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z';
 const CHECK_PATH = 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z';
 
+const RESUME_CONNECT = 'resumeConnect';
+
 document.addEventListener('DOMContentLoaded', async () => {
   const toast = document.getElementById('toast');
   const toastMessage = document.getElementById('toast-message');
@@ -408,8 +410,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Initial load
 
+  // A subscription whose first Connect reloaded this page (see reloadToConnect).
+  // Read once, so a later reload never connects anything by surprise.
+  const resumeId = sessionStorage.getItem(RESUME_CONNECT);
+  sessionStorage.removeItem(RESUME_CONNECT);
+
   // Render default providers instantly for snappy UI
-  loadAndRenderProviders();
+  loadAndRenderProviders().then(() => { if (resumeId) resumeConnect(resumeId); });
 
   async function fetchAndPopulateModels(p, apiKey, savedModel) {
     p.modelSelect.disabled = true;
@@ -1184,23 +1191,54 @@ document.addEventListener('DOMContentLoaded', async () => {
   function showLocalProblem(p, message) {
     if (p.hint) {
       p.hint.textContent = message;
+      p.hint.classList.add('is-problem');
       p.hint.hidden = false;
     }
-    showToast(`Couldn't connect ${p.name}`);
+    updateStatus(p.status, 'invalid', 'Not connected');
+    // The card's second line would otherwise go on saying "Connected".
+    if (p.subline) {
+      p.subline.textContent = p.description || '';
+      p.subline.classList.remove('is-key');
+    }
+    showToast(`Couldn't connect ${p.name}`, true);
   }
 
-  async function handleSave(p) {
+  // Some browsers only switch the helper connection on for pages opened after
+  // the permission was granted, so the first Connect has to reload this page.
+  // The provider being connected is carried across, and connecting carries on
+  // by itself on the other side.
+  function reloadToConnect(p) {
+    p.saveBtn.disabled = true;
+    setBtn(p.saveBtn, SPINNER, 'Connecting...');
+    sessionStorage.setItem(RESUME_CONNECT, p.id);
+    location.reload();
+  }
+
+  function resumeConnect(id) {
+    const p = Object.hasOwn(PROVIDERS, id) ? PROVIDERS[id] : null;
+    if (!p?.isLocal) return;
+    showPane('ai');
+    if (configured[id]) {
+      setCardOpen(providerElements[id], true);
+    } else {
+      providerSetupModal.hidden = false;
+      openProviderConfig(p);
+    }
+    handleSave(providerElements[id], { resumed: true });
+  }
+
+  async function handleSave(p, { resumed = false } = {}) {
     const key = p.input.value.trim();
     const saveLabel = p.isLocal ? 'Connect' : 'Save';
     // Asked before any await, while the click still counts as the user's.
-    if (p.isLocal && !(await requestNativeMessaging())) {
+    // A resumed connect has no click behind it, and was allowed before the reload.
+    if (p.isLocal && !resumed && !(await requestNativeMessaging())) {
       showLocalProblem(p, 'The browser needs your permission to talk to the subscription helper. Click Connect and allow it.');
       return;
     }
-    // Some browsers only switch the helper connection on for pages opened after
-    // the permission was granted.
     if (p.isLocal && typeof chrome.runtime.connectNative !== 'function') {
-      showLocalProblem(p, 'Permission granted. Reload this page, then click Connect again.');
+      if (!resumed) { reloadToConnect(p); return; }
+      showLocalProblem(p, 'The browser has not switched the connection on yet. Quit and reopen it, then click Connect again.');
       return;
     }
     if (!key && !p.isCustom) {
@@ -1216,11 +1254,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     // the first request that would fail without it.
     const origin = endpointOrigin(p);
     if (origin && !(await requestEndpointAccess(origin))) {
-      showToast(`Chrome needs permission to reach ${new URL(p.endpoint).origin}`);
+      showToast(`Chrome needs permission to reach ${new URL(p.endpoint).origin}`, true);
       flashInvalid(p.input);
       return;
     }
 
+    // The last attempt's problem has nothing to say about this one.
+    if (p.hint?.classList.contains('is-problem')) p.hint.hidden = true;
     p.saveBtn.disabled = true;
     setBtn(p.saveBtn, SPINNER, p.isLocal ? 'Connecting...' : 'Validating...');
 
@@ -1239,7 +1279,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         // The helper's own words: not installed, signed out, and so on.
         p.saveBtn.disabled = false;
         setBtn(p.saveBtn, SAVE_ICON, saveLabel);
-        updateStatus(p.status, false);
         showLocalProblem(p, result.message || (result.status === 'unreachable'
           ? 'The subscription helper did not answer.'
           : `${p.name} is not signed in.`));
@@ -1253,7 +1292,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       p.saveBtn.disabled = false;
       setBtn(p.saveBtn, SAVE_ICON, saveLabel);
       updateStatus(p.status, 'invalid');
-      showToast(message);
+      showToast(message, true);
       flashInvalid(p.input);
       return;
     }
@@ -1332,6 +1371,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       } else {
         p.hint.textContent = `Saved without key`;
       }
+      p.hint.classList.remove('is-problem');
       p.hint.hidden = false;
       if (p.removeBtn) p.removeBtn.hidden = false;
       if (p.helpToggle) setAccordion(p, false);
@@ -1351,7 +1391,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else {
       p.input.value = '';
       p.input.classList.remove('secured');
-      updateStatus(p.status, false);
+      updateStatus(p.status, false, p.isLocal ? 'Not connected' : undefined);
       p.hint.hidden = true;
       if (p.removeBtn) p.removeBtn.hidden = true;
       if (p.helpToggle) setAccordion(p, true);
@@ -1447,23 +1487,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (eyeClosed) eyeClosed.style.display = 'none';
   }
 
-  function updateStatus(badge, state) {
+  function updateStatus(badge, state, label) {
     if (!badge) return;
     if (state === true) {
       badge.className = 'status-badge configured';
       badge.textContent = 'Connected';
     } else if (state === 'invalid') {
       badge.className = 'status-badge invalid';
-      badge.textContent = 'Invalid key';
+      badge.textContent = label || 'Invalid key';
     } else {
       badge.className = 'status-badge not-configured';
-      badge.textContent = 'No key yet';
+      badge.textContent = label || 'No key yet';
     }
   }
 
   let toastTimeout;
-  function showToast(message) {
+  function showToast(message, isProblem = false) {
     clearTimeout(toastTimeout);
+    toast.classList.toggle('is-problem', isProblem);
     toastMessage.textContent = message;
     toast.classList.add('show');
     toastTimeout = setTimeout(() => toast.classList.remove('show'), 2500);
@@ -1630,7 +1671,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const parsed = normalizeEndpoint(cpEndpoint.value);
     if (parsed.error) {
       flashInvalid(cpEndpoint);
-      showToast(parsed.error);
+      showToast(parsed.error, true);
       return;
     }
     const endpoint = parsed.url;
@@ -1641,7 +1682,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         parsedHeaders = JSON.parse(cpHeaders.value.trim());
       } catch (e) {
         flashInvalid(cpHeaders);
-        showToast('Invalid JSON in headers');
+        showToast('Invalid JSON in headers', true);
         return;
       }
     }
@@ -1668,7 +1709,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     requestEndpointAccess(parsed.origin).then((granted) => {
       if (!granted) {
         flashInvalid(cpEndpoint);
-        showToast(`Chrome needs permission to reach ${new URL(endpoint).origin}`);
+        showToast(`Chrome needs permission to reach ${new URL(endpoint).origin}`, true);
         return;
       }
       saveCustomProvider(newProvider, cpApiKey.value.trim());
@@ -2202,7 +2243,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     //                the gear in the panel and Chrome's own Options menu without
     //                either of them having to know about the flow.
     (async () => {
-      if (location.hash === '#settings') return;
+      if (location.hash === '#settings' || resumeId) return;
       if (location.hash === '#setup') { openSetup(); return; }
       const stored = await new Promise((r) => chrome.storage.local.get(null, r));
       if (!configuredProviders(stored).length) openSetup();

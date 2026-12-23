@@ -225,6 +225,28 @@ async function sendProgress(request, phase, extra = {}) {
   });
 }
 
+// A worker that was running when the helper permission was allowed cannot reach
+// the helper until it restarts (see helperUnavailable in subscription-client.js).
+// Reloading the extension is the only restart it can ask for. It waits for other
+// tabs to finish generating, and never runs twice in a row: if one restart did
+// not help, another won't, and the panel should say something else.
+const HELPER_RESTART_GAP_MS = 5 * 60 * 1000;
+let helperRestartPending = false;
+async function scheduleHelperRestart() {
+  if (helperRestartPending) return true;
+  const { HELPER_RESTARTED_AT } = await chrome.storage.local.get(['HELPER_RESTARTED_AT']);
+  if (Date.now() - (HELPER_RESTARTED_AT || 0) < HELPER_RESTART_GAP_MS) return false;
+  helperRestartPending = true;
+  await chrome.storage.local.set({ HELPER_RESTARTED_AT: Date.now() });
+  const restart = () => {
+    if (activeRequests.size) setTimeout(restart, 1000);
+    else chrome.runtime.reload();
+  };
+  // Late enough for the panel to receive the message that explains it.
+  setTimeout(restart, 500);
+  return true;
+}
+
 // Every analysis failure leaves through here. It categorises the error once and
 // gives the panel what it needs to recover: a persistent explanation, the flag
 // that decides whether "Open settings" is offered, and a sanitized message for
@@ -234,6 +256,10 @@ async function failAnalysis(request, sendResponse, input, context = {}) {
   // Release the tab's claim before answering: a run that has reported a failure
   // is over, and the panel's retry must not be turned away as a duplicate.
   endRequest(request.tabId, request.requestId);
+  if (input?.code === ERROR_CODES.HELPER_RESTART && !(await scheduleHelperRestart())) {
+    input = apiError(ERROR_CODES.HELPER_PERMISSION,
+      'The subscription helper is allowed but still unreachable after restarting the extension.');
+  }
   const error = classifyError(input, context);
   if (request.condensed && input?.cutDetail) error.cutDetail = input.cutDetail;
   console.warn(`Analysis failed [${error.code}] at ${error.stage || 'unknown'} stage:`, error.raw);

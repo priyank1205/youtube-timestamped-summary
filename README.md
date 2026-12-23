@@ -400,6 +400,15 @@ Almost always a stale model id: a provider retired the model your settings named
 </details>
 
 <details>
+<summary><b>"One refresh to finish connecting" after adding a subscription</b></summary>
+
+<br>
+
+Some browsers only give a newly allowed permission to parts of the extension that start afterwards. The extension restarts itself to pick it up, which closes its settings tab. Refresh the YouTube page and generate again. If the panel then says the browser hasn't connected your subscription, open settings and click **Connect** again, or quit and reopen the browser.
+
+</details>
+
+<details>
 <summary><b>Timestamps look wrong or the summary skips a chunk of the video</b></summary>
 
 <br>
