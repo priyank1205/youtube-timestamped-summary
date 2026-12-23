@@ -200,3 +200,44 @@ test('Gemini errors keep Google\'s own reason, before or during the stream', asy
     (err) => err.code === 'provider_down' && err.status === 502
   );
 });
+
+test('Gemini uses JSON for cuts, requests structured review decisions and leaves ordinary summaries alone', async t => {
+  const { GeminiClient } = await import('../scripts/gemini-client.js');
+  const client = new GeminiClient();
+  const sent = [];
+  t.mock.method(client, 'modelInfo', async () => null);
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    const config = JSON.parse(init.body).generationConfig;
+    sent.push(config);
+    if (config.responseJsonSchema) {
+      return new Response(JSON.stringify({ error: { message: 'Schema generates too many states' } }), { status: 400 });
+    }
+    return sse(
+      { candidates: [{ content: { parts: [{ text: '{"decisions":' }] } }] },
+      { candidates: [{ content: { parts: [{ text: '[[0,4,0]]}' }] }, finishReason: 'STOP' }] }
+    );
+  });
+  await client.callAPI('test', 'transcript');
+  await client.callAPI('test', '[]', { editorInstruction: 'Select clips' });
+  const responseJsonSchema = { type: 'object' };
+  const result = await client.callAPI('test', '{}', { editorInstruction: 'Review clips', responseJsonSchema });
+  assert.equal(sent.length, 4);
+  assert.equal(sent[0].responseMimeType, undefined);
+  assert.equal(sent[1].responseMimeType, 'application/json');
+  assert.deepEqual(sent[2].responseJsonSchema, responseJsonSchema);
+  assert.equal(sent[3].responseJsonSchema, undefined);
+  assert.equal(sent[3].responseMimeType, 'application/json');
+  assert.deepEqual(JSON.parse(result.text).decisions, [[0, 4, 0]]);
+});
+
+test('Gemini does not re-send a structured review on a rejected key', async t => {
+  const { GeminiClient } = await import('../scripts/gemini-client.js');
+  const client = new GeminiClient();
+  t.mock.method(client, 'modelInfo', async () => null);
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(
+    JSON.stringify({ error: { message: 'Invalid API key' } }), { status: 400 }));
+  await assert.rejects(client.callAPI('bad', '{}', {
+    editorInstruction: 'Review clips', responseJsonSchema: { type: 'object' }
+  }), { code: 'auth' });
+  assert.equal(fetch.mock.callCount(), 1);
+});

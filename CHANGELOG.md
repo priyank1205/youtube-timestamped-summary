@@ -9,6 +9,71 @@ section under the new version number when you release.
 
 ## Unreleased
 
+### Added
+
+- **Catch the question you missed.** A condensed cut can bring back a
+  question from the skipped dialogue, recall an earlier point or show a
+  definition with the original timestamp. A question can start just before
+  the jump and stay on screen as the answer begins.
+- **See the size of a change.** A key figure can stand out in the caption
+  text. When the speaker compares two measurements in the same unit, the
+  overlay can animate bars scaled to the actual numbers. The editor picks
+  these cards in the existing transition request.
+- **Preview a bridge on the video.** Press **Preview bridge** beside
+  **Why this clip?** to see a six-second sample, even while paused. The
+  preview identifies the clip and leaves your position and settings alone.
+- **See why a passage made the cut.** Open **Why this clip?** under the
+  player title to see the role and editorial note for each passage as it
+  plays. **Edit cut** previews these notes and the planned transitions.
+- **Follow the thread across big jumps.** After the cut is assembled, the
+  editor can use one extra AI request to write questions, context or
+  contrasts for the actual joins. Major changes of subject can still show
+  topic labels if that request fails. **Bridges** shows the count and lets
+  you turn the overlays off. They add no time to the cut.
+- **Keep the argument and its caveats together.** The editor checks nearby
+  captions for missing context and gives more room to demonstrations,
+  objections and conclusions when repeated examples compete for time.
+- **See what you’ll watch and how much time you’ll save.** Open **Edit cut**
+  to bookmark or skip clips, undo changes and adjust the timing. During
+  playback, jump between clips, preview a spot on the timeline or switch
+  back to the full summary while the cut keeps playing.
+- **Soften the jump between clips.** Condensed cuts and instant highlights
+  briefly dissolve from the last picture of one clip into the next. Turn
+  off **Dissolve** during playback for straight cuts. The effect respects
+  reduced motion and leaves captions, audio and playback speed alone.
+- **Choose a time limit once for both cuts.** Pick a length before creating
+  a condensed cut, then compare how many key points fit at each length.
+  **Fit all** finds the shortest limit that covers every reviewed key point
+  when the clips fit together. **Keep** and **Skip** let you change what
+  makes the cut without another AI call. Play missing key points separately
+  when you have more time.
+- **Turn a long video into a shorter watch with Condensed cut.** Press
+  **Create cut** to have your provider pick complete passages and check the
+  draft for missing context. This uses extra AI requests. Change the length,
+  give a topic more time or play every mention of a phrase without spending
+  more calls. See which key points fell outside the cut, scrub through the
+  selected clips or go deeper on one before continuing. If the model misses
+  a decision, the editor rechecks the affected clips once. Try again reuses
+  completed reviews when the draft is unchanged.
+- **Watch highlights at a length that fits the video.** Choose a length under
+  the overview to play a selection of moments in the original YouTube player.
+  Short videos get choices down to 30 seconds. Every cut saves at least half
+  the captioned runtime.
+  Open the chevron to see the clips and their times before you start. Skip a
+  clip, exit to keep watching, or return to where you started when the last
+  clip ends. The cuts use the same summary request, so changing the length
+  doesn't spend another call.
+
+### Fixed
+
+- **Show context bridges automatically as clips change.** A pause during a
+  jump could make a planned card disappear before you saw it. The card now
+  appears as the cut advances, with time to read it when playback resumes.
+- **One unreadable clip list no longer ends a cut immediately.** Gemini
+  gets a structured format for clip selection. If a reply is malformed or
+  cut short, the editor retries just that part, splitting long parts in two.
+  If you need to press **Try again**, completed halves can be reused.
+
 ## 1.11.0 — 2026-11-26
 
 ### Added

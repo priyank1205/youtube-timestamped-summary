@@ -319,3 +319,19 @@ test('uses captions arriving during failed URL requests', async () => {
   env.context.window[Symbol.for('yt-transcript-ext.caption-capture')] = { read: () => entries };
   assert.equal((await env.read()).success, true);
 });
+
+test('captured-only edit reads keep word breaks in milliseconds without replaying a request', async () => {
+  const env = setup();
+  const missing = await env.context.readPlayerCaptions(id, true);
+  assert.equal(missing.success, false);
+  assert.equal(env.calls.length, 0);
+  const body = JSON.stringify({ events: [{ tStartMs: 1200, segs: [
+    { utf8: 'First.' }, { tOffsetMs: 850, utf8: ' Next' },
+    { tOffsetMs: 1020, utf8: ' line' }, { tOffsetMs: 2600, utf8: ' after a pause.' }
+  ] }] });
+  env.context.window[Symbol.for('yt-transcript-ext.caption-capture')] = { read: () => [{ videoId: id, body }] };
+  const result = await env.context.readPlayerCaptions(id, true);
+  assert.equal(result.data, '[0:01] First. Next line after a pause.\n');
+  assert.deepEqual(JSON.parse(JSON.stringify(result.timings)), [[1200, 'First.'], [2050, 'Next line'], [3800, 'after a pause.']]);
+  assert.equal(env.calls.length, 0);
+});

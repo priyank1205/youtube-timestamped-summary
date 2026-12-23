@@ -205,6 +205,12 @@ function getCurrentVideoId() {
     return new URLSearchParams(window.location.search).get('v');
 }
 
+// A watch page can also contain silent preview players.
+function summaryVideo() {
+    return document.querySelector('#movie_player video.html5-main-video') ||
+        document.querySelector('#movie_player video') || document.querySelector('video');
+}
+
 // Entries keep the request metadata that produced them (video, detail level,
 // model), so a restore renders the summary the way it was generated instead of
 // re-reading whatever the global settings happen to say now.
@@ -387,6 +393,7 @@ let _pbOnScroll = null;
 let _pbAttachTimer = null;
 let _pbLastTime = null;      // to tell playback drift from a seek
 let _headerObserver = null;
+let _highlights = null;
 
 // A row becomes current the moment the playhead reaches it. Seeking is not
 // frame-exact — setting currentTime lands on the nearest keyframe, which can be
@@ -519,7 +526,7 @@ function buildPlaybackDock(panel) {
 function syncPlaybackDock() {
     if (!_pbDock || !_pbScroll) return;
 
-    if (!_pbActive || _pbScroll.classList.contains('collapsed')) {
+    if (!_pbActive || _pbScroll.matches('.collapsed, .yt-hl-active, .yt-hl-editing')) {
         setDockVisible(false);
         return;
     }
@@ -629,7 +636,7 @@ function updatePlaybackIndicator() {
 function attachPlaybackVideo(attempt) {
     // Same lookup the row's seek handler uses. If the two ever disagreed, the
     // indicator would follow one element while clicks moved another.
-    const video = document.querySelector('video');
+    const video = summaryVideo();
     if (!video) {
         // YouTube swaps the media element around navigation and the miniplayer.
         // Wait a few beats, then leave the panel as it is — an unmarked list is
@@ -661,6 +668,8 @@ function startPlaybackTracking(points, panel, scrollContainer) {
 }
 
 function stopPlaybackTracking() {
+    _highlights?.destroy();
+    _highlights = null;
     if (_pbAttachTimer) {
         clearTimeout(_pbAttachTimer);
         _pbAttachTimer = null;
@@ -749,7 +758,7 @@ let _detailEstimateKey = null;
 
 // The video's runtime in minutes, or null until the player reports it.
 function videoDurationMinutes() {
-    const video = document.querySelector('video');
+    const video = summaryVideo();
     return (video && Number.isFinite(video.duration) && video.duration > 0)
         ? video.duration / 60
         : null;
@@ -2430,7 +2439,8 @@ function renderTimestampsUI(summaryText, meta) {
             tsDiv.onmouseover = () => { glowBorder.style.opacity = '1'; };
             tsDiv.onmouseout = () => { glowBorder.style.opacity = '0'; };
             tsDiv.onclick = () => {
-                const video = document.querySelector('video');
+                _highlights?.reset(tsDiv);
+                const video = summaryVideo();
                 if (video) video.currentTime = sec;
                 // Quiet-skin seek confirmation: restart the row's pulse overlay
                 // (remove + reflow re-triggers the ::before animation). No-op in
@@ -2474,6 +2484,13 @@ function renderTimestampsUI(summaryText, meta) {
     // dock hangs off the header's height, and deciding whether the current row
     // is on screen means reading real rectangles.
     startPlaybackTracking(playbackPoints, panel, panelContent);
+    if (request?.highlights?.length || request?.canCondense) {
+        _highlights = mountHighlights(request, briefing, panel, panelContent, active => {
+            panelContent.classList.toggle('yt-hl-active', active);
+            measureDockAnchor(panel);
+            syncPlaybackDock();
+        });
+    }
 
     // Accordion toggle for the entire summary
     let isSummaryExpanded = true;

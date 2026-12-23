@@ -149,6 +149,7 @@ export function parseSummary(raw) {
   const sections = [];
   const points = [];
   const overview = [];
+  const picks = new Set();
   let current = null;
 
   const openSection = (heading) => {
@@ -167,6 +168,13 @@ export function parseSummary(raw) {
 
   for (let i = 0; i < lines.length; i++) {
     const clean = lines[i];
+
+    // One optional line per part. A nomination can never introduce a new
+    // timestamp. It travels only on the point that survives validation.
+    if (/^@highlights\b/i.test(clean)) {
+      for (const hit of clean.matchAll(/\[([\d:]+)\]/g)) picks.add(hit[1]);
+      continue;
+    }
 
     if (clean.startsWith('#')) {
       openSection(clean.replace(/^#+/, '').trim());
@@ -202,6 +210,9 @@ export function parseSummary(raw) {
     points.push(point);
   }
 
+  for (const point of points) {
+    if (picks.has(point.label)) point.highlight = true;
+  }
   return { overview: joinOverview(overview), sections, points };
 }
 

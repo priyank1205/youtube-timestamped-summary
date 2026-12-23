@@ -160,6 +160,7 @@ Use this exact format:
 >Overview sentences
 #Section Heading
 [timestamp] - Title: Description
+@highlights [timestamp] [timestamp]
 
 The overview line
 {{OVERVIEW_DIRECTIVE}}
@@ -185,6 +186,9 @@ Title should be short and specific.
 Description content should match the level of detail requested above.
 
 Be concise but accurate.
+
+Watch highlights
+After the last point, add one metadata line beginning with @highlights. Pick roughly one in three of your points that would be most rewarding to watch in the original video. Favor a self-contained explanation, a concrete example or a surprising conclusion that starts right at the point and makes sense within the next minute. Skip housekeeping, sponsorships and teasers. Copy only those points' bracketed timestamps in video order, separated by spaces. These are references to existing points, never additional points. If none stand out, omit the line.
 
 Accuracy of attribution
 The transcript records what people said. A summary of someone's argument must not read as a statement of fact.
@@ -213,7 +217,7 @@ The last summary timestamp is near T_end.
 
 All timestamps appear exactly in the transcript.
 
-Timestamps are strictly increasing.
+Point timestamps are strictly increasing. The final @highlights line only repeats timestamps from these points.
 
 No timestamp was recalculated from an earlier one.
 
@@ -403,7 +407,9 @@ function buildOverviewDirective(window) {
 // computed point/section counts; `language` selects an output-language directive;
 // `window` (when the video is long enough to be summarised in slices) scopes the
 // request to one of them. All fall back to safe defaults so callers can pass nothing.
-export function composeSummaryPrompt({ length = 'standard', language = 'en', durationMinutes = null, window = null } = {}) {
+export function composeSummaryPrompt({ length = 'standard', language = 'en', durationMinutes = null, window = null, editorInstruction } = {}) {
+  // Constructed only by the worker. Every provider appends the source data.
+  if (editorInstruction) return editorInstruction;
   const densityDirective = buildDensityDirective(length, durationMinutes);
   const languageDirective = CONSTANTS.PROMPTS.LANGUAGE_DIRECTIVES[language] || '';
 

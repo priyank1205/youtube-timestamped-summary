@@ -251,3 +251,161 @@ test('a keyless local custom provider clears the badge too', async () => {
   await flush();
   assert.equal(badgeText, '');
 });
+
+test('a bound condensed request uses the provider twice and never replaces the summary or exposes a key', async t => {
+  reset();
+  Object.assign(state, { OPENAI_API_KEY: 'secret-openai', SELECTED_MODEL: 'openai' });
+  const request = { action: 'START_CONDENSED', videoId: 'abc', requestId: 'cut-1', editorInstruction: 'page instruction' };
+  const prompts = [];
+  t.mock.method(chrome.tabs, 'get', async () => ({ url: panelSender.url }));
+  t.mock.method(chrome.tabs, 'sendMessage', async (tab, msg) => {
+    assert.equal(tab, panelSender.tab.id);
+    sentToTabs.push(msg);
+    if (msg.action === 'GET_TRANSCRIPT') {
+      return { success: true, data: Array.from({ length: 40 }, (_, i) =>
+        '[' + Math.floor(i / 20) + ':' + String(i % 20 * 3).padStart(2, '0') + '] Line ' + i + '.').join('\n') };
+    }
+  });
+  t.mock.method(globalThis, 'fetch', async (_, { signal, headers, body }) => {
+    assert.equal(signal.aborted, false);
+    assert.equal(headers.Authorization, 'Bearer secret-openai');
+    prompts.push(JSON.parse(body).messages[0].content);
+    const content = JSON.stringify(prompts.length === 1 ? { ideas: [
+      { title: 'A', core: [0, 3], priority: 4 }, { title: 'B', core: [27, 29], priority: 5 }
+    ] } : { decisions: [[0, 4, 0], [1, 5, 0]] });
+    return new Response(JSON.stringify({ choices: [{ message: { content }, finish_reason: 'stop' }] }));
+  });
+  assert.equal((await send({ ...request, videoId: 'other' })).success, false);
+  assert.equal((await send(request, { ...panelSender, frameId: 4 })).success, false);
+  assert.equal(prompts.length, 0);
+  const result = await send(request);
+  assert.equal(result.success, true);
+  assert.equal(result.videoId, 'abc');
+  assert.equal(result.requestId, 'cut-1');
+  assert.equal(result.cut.ideas.length, 2);
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /cue ID/);
+  assert.match(prompts[1], /Review the provisional edit/);
+  assert.doesNotMatch(prompts.join(''), /page instruction/);
+  assert.ok(sentToTabs.every(m => m.videoId === 'abc' && (m.action === 'GET_TRANSCRIPT'
+    ? m.editId === 'cut-1' : m.action === 'CONDENSED_PROGRESS' && m.requestId === 'cut-1')));
+  assert.doesNotMatch(JSON.stringify([result, sentToTabs]), /secret-openai|Line 27/);
+  assert.equal(state.SUMMARIES_COUNT, undefined);
+});
+
+test('cancelling an edit aborts its actual provider fetch before review', async t => {
+  reset();
+  Object.assign(state, { OPENAI_API_KEY: 'test', SELECTED_MODEL: 'openai' });
+  t.mock.method(chrome.tabs, 'get', async () => ({ url: panelSender.url }));
+  t.mock.method(chrome.tabs, 'sendMessage', async (_, msg) => {
+    if (msg.action === 'GET_TRANSCRIPT') {
+      return { success: true, duration: 68, data: '[0:00] Hello.\n[0:05] Again.\n[1:00] Goodbye.' };
+    }
+  });
+  const binding = { videoId: 'abc', requestId: 'cut-2' };
+  const fetch = t.mock.method(globalThis, 'fetch', async (_, { signal }) => {
+    await send({ action: 'CANCEL_ANALYSIS', ...binding, requestId: 'other' });
+    assert.equal(signal.aborted, false);
+    await send({ action: 'CANCEL_ANALYSIS', ...binding });
+    assert.equal(signal.aborted, true);
+    signal.throwIfAborted();
+  });
+  assert.deepEqual(await send({ action: 'START_CONDENSED', ...binding }), { success: false, cancelled: true });
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test('Gemini API repairs an unreadable clip selection 3/5 without regenerating the other parts', async t => {
+  reset();
+  Object.assign(state, { GEMINI_API_KEY: 'secret-gemini', SELECTED_MODEL: 'gemini' });
+  const transcript = { success: true, duration: 7500,
+    timings: Array.from({ length: 3750 }, (_, i) => [i * 2000, 'Private line ' + i + '.']) };
+  t.mock.method(chrome.tabs, 'get', async () => ({ url: panelSender.url }));
+  t.mock.method(chrome.tabs, 'sendMessage', async (_, msg) => {
+    sentToTabs.push(msg);
+    if (msg.action === 'GET_TRANSCRIPT') return transcript;
+  });
+  const requests = [];
+  let reviewed = 0;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (!url.includes(':streamGenerateContent')) return new Response('{}');
+    const { contents, generationConfig } = JSON.parse(init.body);
+    const [instruction, data] = contents[0].parts[0].text.split('Here is the transcript: ');
+    const rows = JSON.parse(data);
+    let text;
+    if (Array.isArray(rows)) {
+      const schema = generationConfig.responseJsonSchema.properties.ideas.items;
+      assert.ok(schema.required.includes('core'));
+      assert.equal(schema.properties.core.maxItems, 2);
+      assert.ok(schema.properties.reason);
+      const [, first, last] = instruction.match(/IDs (\d+) through (\d+)/).map(Number);
+      requests.push([first, last]);
+      const take = { title: 'Take ' + first, topic: first ? 'Ideology' : 'Leadership', role: 'claim', priority: 5, core: [first, first + 2] };
+      text = first === 1500 && last === 2249 ? '{"ideas":[{"title":"unreadable' : JSON.stringify({ ideas: [take] });
+    } else if (rows.joins) {
+      assert.equal(reviewed, 1);
+      assert.equal(rows.joins.length, 1);
+      assert.ok(generationConfig.responseJsonSchema.properties.bridges);
+      assert.ok(init.signal instanceof AbortSignal);
+      text = JSON.stringify({ bridges: [{ id: 1, style: 'question', text: 'What is line 750?', anchor: 'line 750' }] });
+    } else {
+      reviewed++;
+      assert.equal(rows.options.length, 6);
+      text = JSON.stringify({ decisions: rows.options.map(o => [o.id, 5, 0]) });
+    }
+    const events = [text.slice(0, 9), text.slice(9)].map((chunk, i) =>
+      'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: chunk }] }, finishReason: i ? 'STOP' : undefined }] }));
+    return new Response(events.join('\n\n') + '\n\n');
+  });
+  const result = await send({ action: 'START_CONDENSED', requestId: 'eight-min', videoId: 'abc', budget: 480 });
+  assert.equal(result.success, true);
+  assert.equal(reviewed, 1);
+  assert.equal(Object.values(result.cut.transitions)[0].text, 'What is line 750?');
+  assert.deepEqual(requests.sort((a,b) => a[0] - b[0]), [
+    [0,749], [750,1499], [1500,2249], [1500,1874], [1875,2249], [2250,2999], [3000,3749]
+  ]);
+  assert.deepEqual(result.cut.ideas.map(i => i.versions[0].start), [0, 1500, 3000, 3750, 4500, 6000]);
+  assert.ok(sentToTabs.some(m => m.message === 'Retrying clip selection · 3/5 · half 2/2'));
+  assert.doesNotMatch(JSON.stringify([sentToTabs, result]), /secret-gemini|Private line|unreadable/);
+});
+
+test('Gemini API recovers a missing decision in review 1/2 through the real worker and streamed client', async t => {
+  reset();
+  Object.assign(state, { GEMINI_API_KEY: 'secret-gemini', SELECTED_MODEL: 'gemini' });
+  const reviews = [];
+  const transcript = { success: true, duration: 1200,
+    timings: Array.from({ length: 600 }, (_, i) => [i * 2000, 'Line ' + i + '.']) };
+  t.mock.method(chrome.tabs, 'get', async () => ({ url: panelSender.url }));
+  t.mock.method(chrome.tabs, 'sendMessage', async (_, msg) => {
+    sentToTabs.push(msg);
+    if (msg.action === 'GET_TRANSCRIPT') return transcript;
+  });
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (!url.includes(':streamGenerateContent')) return new Response('{}');
+    const { contents, generationConfig } = JSON.parse(init.body);
+    assert.equal(generationConfig.responseMimeType, 'application/json');
+    const data = JSON.parse(contents[0].parts[0].text.split('Here is the transcript: ').at(-1));
+    let reply;
+    if (Array.isArray(data)) {
+      reply = { ideas: Array.from({ length: 50 }, (_, i) =>
+        ({ title: 'Topic ' + i, core: [i * 10, i * 10 + 2], priority: 5 })) };
+    } else {
+      const ids = data.options.map(o => o.id);
+      assert.equal(data.draft.length, 20, 'the chosen two minutes fit twenty six-second takes');
+      reviews.push(ids);
+      assert.equal(generationConfig.responseJsonSchema.properties.decisions.maxItems, ids.length);
+      reply = { decisions: ids.filter(id => reviews.length !== 1 || id !== 8).map(id => [id, 5, 0]) };
+    }
+    const text = JSON.stringify(reply);
+    const events = [text.slice(0, 12), text.slice(12)].map((chunk, i) =>
+      'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: chunk }] }, finishReason: i ? 'STOP' : undefined }] }));
+    return new Response(events.join('\n\n') + '\n\n');
+  });
+  const result = await send({ action: 'START_CONDENSED', requestId: 'gemini-cut', videoId: 'abc', budget: 120 });
+  assert.equal(result.success, true);
+  assert.equal(result.cut.ideas.length, 50);
+  assert.equal(reviews.length, 3);
+  assert.deepEqual(reviews[1], [8]);
+  assert.deepEqual(reviews[2], [45, 46, 47, 48, 49]);
+  assert.ok(sentToTabs.some(m => m.message === 'Rechecking 1 clip · 1/2'));
+  assert.doesNotMatch(JSON.stringify([sentToTabs, result]), /secret-gemini|Line 50/);
+});

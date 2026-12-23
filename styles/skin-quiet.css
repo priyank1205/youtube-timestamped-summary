@@ -406,6 +406,18 @@
   padding: 2px 0 10px;
 }
 
+.yt-timestamps-container.yt-skin-quiet {
+  --hl-bg: var(--q-surface);
+  --hl-ink: var(--q-text-1);
+  --hl-muted: var(--q-text-2);
+  --hl-line: var(--q-divider);
+  --hl-well: var(--q-chip);
+  --hl-chip: #424242;
+  --hl-red: var(--q-accent-text);
+}
+.yt-timestamps-container.yt-skin-quiet.yt-theme-light { --hl-chip: #fff; }
+.yt-timestamps-container.yt-skin-quiet .yt-hl-entry { padding: 12px 16px 9px; }
+
 /* Briefing card: the panel's first block. Surfaces over strokes, so the card is
    a step of elevation and a hairline — the shadow the Classic skin would use
    here reads as a modal at this width. */

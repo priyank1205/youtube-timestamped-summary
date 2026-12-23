@@ -21,6 +21,15 @@
   #transport input[type=range] { width: 320px; }
   html:not([dark]) #transport { color: #606060; }
   #fake-player { display: none; }
+  #movie_player {
+    float: right; position: relative; width: calc(100% - 426px); aspect-ratio: 16 / 9;
+    background: radial-gradient(ellipse at 75% 90%, #775655, #2e2d38 65%, #15151a);
+    border-radius: 12px; overflow: hidden;
+  }
+  #movie_player output {
+    position: absolute; bottom: 12%; left: 10%; right: 10%; text-align: center;
+    color: white; font-size: clamp(14px, 1.4vw, 30px); text-shadow: 0 1px 3px black;
+  }
 </style>
 </head>
 <body>
@@ -35,9 +44,9 @@
   <button id="p-toggle">Play</button>
   <input id="p-scrub" type="range" min="0" max="4362" step="1" value="0">
   <span id="p-clock">0:00 / 1:12:42</span>
-  <span>25&times;</span>
+  <select id="rate" aria-label="Simulation speed"><option>1</option><option>5</option><option selected>25</option></select>×
 </div>
-<video id="fake-player" muted></video>
+<div id="movie_player" hidden><video id="fake-player" muted></video><output></output></div>
 <div id="secondary"></div>
 
 <script>
@@ -61,8 +70,131 @@
     "#India's Future and Leadership",
     '[06:28] - India as a Spiritual Capital: The speaker argues India\'s soft power will come from its spiritual traditions rather than manufacturing output.',
     '[07:47] - Rahu in the Tenth House: An astrological reading connects planetary positions to upcoming political transitions.',
-    '[1:03:34] - Long-Horizon Forecast: A closing hour-mark segment stress-tests the h:mm:ss timestamp path with a long-form prediction about the coming decade.'
+    '[14:40] - Trade and Currency: The speaker weighs how trade policy shapes exchange rates.',
+    '[21:08] - Changing Supply Chains: A comparison of supply chains across regions.',
+    '#Testing the Forecast',
+    '[33:40] - Reading Past Cycles: The speaker compares the current cycle with earlier forecasts.',
+    '[41:34] - The Counterargument: A competing interpretation of the same trends.',
+    '[52:15] - What Would Change the Prediction: The speaker names two possible exceptions.',
+    '[1:03:34] - Long-Horizon Forecast: A closing hour-mark segment stress-tests the h:mm:ss timestamp path with a long-form prediction about the coming decade.',
+    '@highlights [03:57] [14:40] [41:34] [1:03:34]'
   ].join('\n');
+
+  // Exercise the same nomination, validation and clip planning as a live run.
+  // Try ?v=short to exercise the short-video controls with a 5:01 example.
+  const SHORT_DEMO = new URLSearchParams(location.search).get('v') === 'short';
+  const KEYNOTE = new URLSearchParams(location.search).get('v') === 'keynote';
+  const DEMO_DURATION = SHORT_DEMO ? 301 : KEYNOTE ? 7200 : 4362;
+  const LAUNCH_SUMMARY = [
+    '>The team introduced a new camera, a smaller recorder and an editor that isolates voices. They demonstrated each one and announced the prices and release dates.',
+    '#Camera',
+    '[04:10] - Pocket camera: The camera now fits in a jacket pocket.',
+    '[11:20] - A larger sensor: The sensor captures more light.',
+    '[18:32] - Night footage: The team shows the same scene at night on both cameras.',
+    '[32:04] - Camera pricing: The camera starts at $699.',
+    '#Sound',
+    '[43:30] - Field recorder: The new recorder weighs 90 grams.',
+    '[53:00] - Outdoor recording: The team demonstrates wind reduction.',
+    '[1:02:00] - Battery life: Recording time rises from 6 hours to 12 hours.',
+    '[1:15:02] - Recorder pricing: The recorder costs $149.',
+    '#Editing and release',
+    '[1:19:18] - Voice isolation: Select a speaker to remove background noise.',
+    '[1:28:34] - Side-by-side demo: The presenter switches between two voices.',
+    '[1:41:00] - Offline support: Voice isolation runs on the device.',
+    '[1:57:32] - Shipping dates: Both devices ship on Friday.'
+  ].join('\n');
+  const SHORT_SUMMARY = [
+    '>A product team simplifies signup, then discovers why finishing setup did not lead to more sales.',
+    '#The signup experiment',
+    '[00:08] - Fewer steps: The team removes four of the seven steps.',
+    '[01:42] - More people finish: Completion rises while sales stay flat.',
+    '[03:30] - The missing invite: New users need someone to collaborate with.',
+    '@highlights [01:42] [03:30]'
+  ].join('\n');
+  const sample = Promise.all([
+    import('../scripts/summary-validator.js'), import('../scripts/highlight-planner.js')
+  ]).then(([{ validateSummary, formatTimestamp }, { planHighlights }]) => {
+    const cues = Array.from({ length: DEMO_DURATION + 1 }, (_, seconds) => ({
+      seconds, label: formatTimestamp(seconds), text: seconds % 6 === 5 ? 'end.' : 'word'
+    }));
+    const summary = validateSummary(SHORT_DEMO ? SHORT_SUMMARY : KEYNOTE ? LAUNCH_SUMMARY : SAMPLE_SUMMARY, cues);
+    return { summary, highlights: planHighlights(summary, cues) };
+  });
+
+  // Fake only the model and media clock. Use the real windowing, review,
+  // validation, selection, search and playback code.
+  async function previewEdit(msg, cb) {
+    const { createCondensedCut } = await import('../scripts/condensed-editor.js');
+    // ?v=short&review=repair misses one decision. review=fail misses it twice.
+    const query = new URLSearchParams(location.search);
+    const review = query.get('review');
+    // ?v=keynote&selection=repair simulates malformed JSON in part 3 of 5.
+    const selection = query.get('selection');
+    let selectionFailures = 0;
+    let reviewCalls = 0;
+    const { summary } = await sample;
+    const { videoId, requestId } = msg;
+    const timings = Array.from({ length: DEMO_DURATION }, (_, i) => [i * 1000, 'Speech.']);
+    const ideas = summary.sections.flatMap(({ heading, points }) => points.map(p => {
+      const i = summary.points.indexOf(p);
+      const a = p.seconds, n = SHORT_DEMO ? [12, 19, 8][i] : [21, 13, 38, 7][i % 4];
+      timings[a][1] = p.description;
+      if (KEYNOTE && i === 4) {
+        timings[a - 1][1] = 'How light is the new recorder?';
+        if (query.get('bridges') === 'compare') timings[a][1] = 'Recorder weight drops from 150 grams to 90 grams.';
+      }
+      return { title: p.title, topic: SHORT_DEMO ? (i < 2 ? 'Signup' : 'Collaboration') : heading,
+        role: KEYNOTE ? ['reveal', 'evidence', 'demo', 'result'][i % 4] : undefined,
+        reason: KEYNOTE ? {
+          3: 'Gives the starting price before the next product announcement.',
+          4: 'Puts a number on the recorder’s portability.',
+          8: 'Shows how to clean up audio without isolating each track by hand.'
+        }[i] : undefined,
+        priority: i % 4 === 1 ? 3 : 5, quote: p.description,
+        core: [a, a + n - 1], context: [a - 3, a + n + 6], full: [a - 8, a + n + (SHORT_DEMO ? 21 : 66)] };
+    }));
+    const transcript = { timings, duration: DEMO_DURATION };
+    if (!_highlights?.isEditing(requestId)) return cb({ cancelled: true });
+    _highlights.setSource(YTCutPlanner.source(transcript));
+    try {
+      const cut = await createCondensedCut(transcript, {
+        budget: msg.budget,
+        signal: new AbortController().signal,
+        progress: message => { if (_highlights?.isEditing(requestId)) _highlights.progress(message); },
+        async ask(instruction, data) {
+          await new Promise(resolve => setTimeout(resolve, 800));
+          if (!_highlights?.isEditing(requestId)) throw new Error('Cancelled');
+          const range = instruction.match(/IDs (\d+) through (\d+)/);
+          if (range) {
+            if (instruction.includes('editing part 3 of 5') &&
+                (selection === 'fail' || (selection === 'repair' && selectionFailures++ === 0))) return '{"ideas":[';
+            const rows = ideas.filter(p => p.core[0] >= +range[1] && p.core[0] <= +range[2]);
+            return JSON.stringify({ ideas: rows, empty: !rows.length });
+          }
+          const { options, joins } = JSON.parse(data);
+          if (joins) {
+            if (query.get('bridges') === 'fail') return '{';
+            return JSON.stringify({ bridges: joins.map(({ id, incoming, skipped, opening }) => {
+              if (incoming.speech.includes('from 150 grams') || incoming.speech.includes('from 6 hours')) {
+                return { id, style: 'comparison', cue: opening[0][0] };
+              }
+              if (incoming.speech.includes('90 grams')) return { id, style: 'setup',
+                cue: skipped.find(([, text]) => text.includes('How light'))?.[0], anchor: 'recorder' };
+              if (incoming.speech.includes('background noise')) return { id, style: 'context',
+                text: 'Selecting a speaker removes background noise.', anchor: 'background noise' };
+              return { id, style: 'topic' };
+            }) });
+          }
+          reviewCalls++;
+          if (review === 'fail' || (review === 'repair' && reviewCalls === 1)) options.pop();
+          return JSON.stringify({ decisions: options.map(p => [p.id, p.priority, p.id === 1 ? 1 : 0]) });
+        }
+      });
+      cb({ success: true, videoId, requestId, cut });
+    } catch (error) {
+      cb({ success: false, error: { title: error.message, cutDetail: error.cutDetail, code: error.code } });
+    }
+  }
 
   window.chrome = {
     runtime: {
@@ -74,18 +206,23 @@
         } else if (msg && msg.action === 'SET_PANEL_PREF') {
           window.__prefs[msg.name] = msg.value;
           if (cb) cb();
+        } else if (msg && msg.action === 'START_CONDENSED') {
+          previewEdit(msg, cb);
         } else if (msg && msg.action === 'START_ANALYSIS') {
           // Echo the request binding the way the background does, so the
           // panel's own stale-message checks are exercised here too.
           const meta = {
             videoId: msg.videoId, requestId: msg.requestId,
-            provider: 'demo', modelId: 'demo-model-1', length: msg.length, points: 8,
+            provider: 'demo', modelId: 'demo-model-1', length: msg.length,
             // The briefing rail reads the video's length and the summary's age.
-            durationMinutes: 72.7, generatedAt: Date.now()
+            durationMinutes: DEMO_DURATION / 60, captionSpan: DEMO_DURATION, generatedAt: Date.now()
           };
           window.__lastRequest = meta;
           setTimeout(() => updateGenerateButton('calling_api'), 600);
-          setTimeout(() => renderTimestampsUI(SAMPLE_SUMMARY, meta), 2200);
+          setTimeout(async () => {
+            const { summary, highlights } = await sample;
+            renderTimestampsUI(summary.text, { ...meta, canCondense: true, highlights, points: summary.points.length });
+          }, 2200);
           setTimeout(() => cb && cb({ success: true }), 2300);
         } else if (msg && msg.action === 'GET_DETAIL_ESTIMATE') {
           // The real function, not a copy of it: the Detail field's counts have
@@ -104,9 +241,16 @@
 </script>
 <link rel="stylesheet" href="../styles/content.css">
 <link rel="stylesheet" href="../styles/skin-quiet.css">
+<script src="../scripts/cut-planner.js"></script>
+<script src="../scripts/condensed-panel.js"></script>
+<script src="../scripts/highlight-player.js"></script>
 <script src="../scripts/ui-builder.js"></script>
 <script>
   // Boot: apply the stubbed skin pref, then inject like content-main would.
+  const previewWidth = Number(new URLSearchParams(location.search).get('width'));
+  if (previewWidth >= 280 && previewWidth <= 600) {
+    document.getElementById('secondary').style.width = previewWidth + 'px';
+  }
   setPanelSkinPref(window.__prefs.skin);
   injectSidebar(document.getElementById('secondary'));
 
@@ -127,16 +271,22 @@
     setPanelSkinPref('quiet');
   };
   // --- stub player ----------------------------------------------------------
-  // The panel follows the playhead (backlog #16), so the harness needs a <video>
-  // to follow. A media-less element keeps whatever currentTime is written to it
-  // (the spec's "default playback start position"), which is all the tracker
-  // reads; `timeupdate` is dispatched here at the ~4Hz a real player uses, and
-  // `duration` is defined so the last point's progress hairline has a bound.
+  // Keep the regular media events so row jumps, scrubs and the highlights
+  // transport all move the same clock, including while paused.
   const fake = document.getElementById('fake-player');
-  const DEMO_DURATION = 4362;
+  // ?v=keynote&stage=1 shows the real overlay above simulated captions.
+  const stage = document.getElementById('movie_player');
+  const stageCaption = stage.querySelector('output');
+  let stagePoints = [];
+  if (new URLSearchParams(location.search).has('stage')) {
+    stage.hidden = false;
+    sample.then(({ summary }) => { stagePoints = summary.points; });
+  }
   Object.defineProperty(fake, 'duration', { get: () => DEMO_DURATION });
+  Object.defineProperty(fake, 'readyState', { get: () => 4 });
 
   const scrub = document.getElementById('p-scrub');
+  scrub.max = String(DEMO_DURATION);
   const clock = document.getElementById('p-clock');
   const toggle = document.getElementById('p-toggle');
   let timer = null;
@@ -149,27 +299,49 @@
   };
 
   const emit = () => {
+    if (stagePoints.length) {
+      const text = stagePoints.findLast(p => p.seconds <= position + 8)?.description || '';
+      if (stageCaption.textContent !== text) stageCaption.textContent = text;
+    }
     scrub.value = String(Math.round(fake.currentTime));
     clock.textContent = hms(fake.currentTime) + ' / ' + hms(DEMO_DURATION);
     fake.dispatchEvent(new Event('timeupdate'));
   };
 
-  scrub.addEventListener('input', () => { fake.currentTime = +scrub.value; emit(); });
-
-  toggle.onclick = () => {
-    if (timer) {
-      clearInterval(timer);
-      timer = null;
-      toggle.textContent = 'Play';
-      return;
+  let position = 0;
+  Object.defineProperty(fake, 'currentTime', {
+    get: () => position,
+    set: value => {
+      position = value;
+      queueMicrotask(() => {
+        fake.dispatchEvent(new Event('seeking'));
+        fake.dispatchEvent(new Event('seeked'));
+        emit();
+      });
     }
+  });
+  scrub.addEventListener('input', () => { fake.currentTime = +scrub.value; });
+
+  Object.defineProperty(fake, 'paused', { get: () => timer === null });
+  fake.pause = () => {
+    clearInterval(timer);
+    timer = null;
+    toggle.textContent = 'Play';
+    fake.dispatchEvent(new Event('pause'));
+    emit();
+  };
+  fake.play = async () => {
+    if (timer) return;
     // 25x, so a 72-minute video crosses its points while you watch.
     timer = setInterval(() => {
-      fake.currentTime = (fake.currentTime + 6.25) % DEMO_DURATION;
+      position = Math.min(DEMO_DURATION, position + Number(document.getElementById('rate').value) / 50);
       emit();
-    }, 250);
+    }, 20);
     toggle.textContent = 'Pause';
+    fake.dispatchEvent(new Event('play'));
+    emit();
   };
+  toggle.onclick = () => fake.paused ? fake.play() : fake.pause();
 
   fake.currentTime = 0;
   emit();

@@ -32,10 +32,13 @@ export class LLMClient {
    * @param {number} retries - Number of retry attempts (default: 3)
    * @returns {Promise<Object>} The transcript response
    */
-  async fetchTranscriptWithRetry(tabId, videoId, retries = 3) {
+  async fetchTranscriptWithRetry(tabId, videoId, retries = 3, { signal, editId } = {}) {
     while (retries > 0) {
+      signal?.throwIfAborted();
       try {
-        const transcriptResponse = await chrome.tabs.sendMessage(tabId, { action: "GET_TRANSCRIPT", videoId });
+        const transcriptResponse = await chrome.tabs.sendMessage(tabId, {
+          action: "GET_TRANSCRIPT", videoId, ...(editId ? { editId } : {})
+        });
         return transcriptResponse;
       } catch (err) {
         if (err.message.includes("Receiving end does not exist") && retries > 1) {

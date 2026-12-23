@@ -6,6 +6,8 @@ import { getPlayerCaptions } from '../scripts/caption-reader.js';
 import { apiError, classifyError, ERROR_CODES } from '../scripts/errors.js';
 import { parseTranscriptCues, unwrap, validateSummary } from '../scripts/summary-validator.js';
 import { planWindows } from '../scripts/transcript-windows.js';
+import { planHighlights } from '../scripts/highlight-planner.js';
+import { createCondensedCut } from '../scripts/condensed-editor.js';
 import { detailEstimate } from '../scripts/constants.js';
 
 // Content scripts can read chrome.storage.local by default, and this store
@@ -215,7 +217,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
 async function sendProgress(request, phase, extra = {}) {
   if (!request.tabId) return;
   await sendTabMessage(request.tabId, {
-    action: "PROGRESS_UPDATE",
+    action: request.condensed ? 'CONDENSED_PROGRESS' : 'PROGRESS_UPDATE',
     phase,
     requestId: request.requestId,
     videoId: request.videoId,
@@ -233,6 +235,7 @@ async function failAnalysis(request, sendResponse, input, context = {}) {
   // is over, and the panel's retry must not be turned away as a duplicate.
   endRequest(request.tabId, request.requestId);
   const error = classifyError(input, context);
+  if (request.condensed && input?.cutDetail) error.cutDetail = input.cutDetail;
   console.warn(`Analysis failed [${error.code}] at ${error.stage || 'unknown'} stage:`, error.raw);
   if (request.tabId) await sendProgress(request, "error", { error });
   sendResponse({ success: false, error });
@@ -713,7 +716,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
     return;
   }
-  if (request.action === "START_ANALYSIS") {
+  if (request.action === "START_ANALYSIS" || request.action === 'START_CONDENSED') {
     // Resolving which video the tab is on is asynchronous, so the port has to
     // be held open for the response.
     startAnalysis(request, sender, sendResponse);
@@ -756,7 +759,11 @@ async function startAnalysis(request, sender, sendResponse) {
   // first await), so the duplicate check above cannot be raced from here.
   // No provider is passed: the panel cannot read settings any more, so the
   // choice is resolved from storage inside handleAnalysis.
-  const binding = { tabId, videoId, requestId };
+  const binding = {
+    tabId, videoId, requestId, condensed: request.action === 'START_CONDENSED',
+    budget: Number.isInteger(request.budget) && request.budget > 0 && request.budget <= 1800
+      ? request.budget : null
+  };
   handleAnalysis(binding, sendResponse, request.length).catch(err => {
     console.warn('Unhandled error in handleAnalysis:', err);
     endRequest(tabId, requestId);
@@ -765,7 +772,7 @@ async function startAnalysis(request, sender, sendResponse) {
 }
 
 async function handleAnalysis(binding, sendResponse, length) {
-  const { tabId, videoId, requestId } = binding;
+  const { tabId, videoId, requestId, condensed } = binding;
 
   const entry = beginRequest(binding);
   const signal = entry.controller.signal;
@@ -788,6 +795,7 @@ async function handleAnalysis(binding, sendResponse, length) {
 
   try {
     const allProviders = await loadProviders();
+    if (stale()) return cancelled();
 
     // Fetch all storage keys dynamically based on registry
     const storageKeys = Object.values(allProviders).map(p => p.storageKey);
@@ -795,6 +803,7 @@ async function handleAnalysis(binding, sendResponse, length) {
     storageKeys.push('SUMMARY_LENGTH', 'SELECTED_MODEL');
     storageKeys.push(...modelKeys);
     const storage = await chrome.storage.local.get(storageKeys);
+    if (stale()) return cancelled();
 
     // Which provider to use is a stored setting, read here rather than in the
     // panel: the page side has no access to settings and no business knowing
@@ -844,7 +853,7 @@ async function handleAnalysis(binding, sendResponse, length) {
 
     console.log('Fetching transcript...');
     const transcriptResponse = await getClient(resolvedModel, allProviders)
-      .fetchTranscriptWithRetry(tabId, videoId);
+      .fetchTranscriptWithRetry(tabId, videoId, 3, { signal, editId: condensed ? requestId : null });
     console.log('Transcript fetched successfully:', transcriptResponse?.success);
     if (stale()) return cancelled();
 
@@ -904,10 +913,10 @@ async function handleAnalysis(binding, sendResponse, length) {
           throw apiError(ERROR_CODES.PERMISSION,
             `Chrome has not granted access to the endpoint saved for ${provider.name}.`);
         }
+        if (stale()) return cancelled();
         console.log(`Calling ${providerId} API with model ${summaryOptions.modelId}...`);
         const client = getClient(providerId, allProviders);
         const apiKey = storage[provider.storageKey];
-        const windows = planFor(provider);
         // A streaming client reports each chunk it receives. Forwarded at most
         // every few seconds, that keeps the panel's idle timeout from cutting
         // off a model that is visibly still writing.
@@ -918,6 +927,29 @@ async function handleAnalysis(binding, sendResponse, length) {
           lastBeat = now;
           sendProgress(binding, "alive").catch(() => {});
         };
+        if (condensed) {
+          const progress = message => sendProgress(binding, 'editing', { message });
+          const cut = await createCondensedCut(transcriptResponse, {
+            signal, progress, windowing: provider.windowing, budget: binding.budget,
+            cache: partCacheFor(JSON.stringify({ edit: 1, videoId, providerId, model: summaryOptions.modelId })),
+            // Do not delay a finished edit with retries for optional transition copy.
+            askBridges: (editorInstruction, data, responseJsonSchema) => client.callAPI(apiKey, data, {
+              ...summaryOptions, editorInstruction, responseJsonSchema, onActivity,
+              signal: AbortSignal.any([signal, AbortSignal.timeout(30000)])
+            }),
+            ask: (editorInstruction, data, responseJsonSchema) => callWithRetries(
+              () => client.callAPI(apiKey, data, {
+                ...summaryOptions, editorInstruction, responseJsonSchema, signal, onActivity
+              }),
+              { signal, shouldStop: stale, label: 'Video edit',
+                onWait: (code, ms) => progress(retryMessage(code, ms)) })
+          });
+          if (stale()) return cancelled();
+          endRequest(tabId, requestId);
+          sendResponse({ success: true, requestId, videoId, cut });
+          return;
+        }
+        const windows = planFor(provider);
         const reply = windows.length
           ? await generateWindowed(client, apiKey, windows, {
               ...summaryOptions, signal, onActivity,
@@ -983,6 +1015,9 @@ async function handleAnalysis(binding, sendResponse, length) {
       length: summaryOptions.length,
       language: summaryOptions.language || 'en',
       points: summary.points.length,
+      highlights: planHighlights(summary, cues),
+      canCondense: cues.length > 1 && cues.at(-1).seconds - cues[0].seconds >= 60,
+      captionSpan: cues.length ? cues.at(-1).seconds - cues[0].seconds : 0,
       // The panel's briefing rail reports the video's length. It reads the
       // player when there is one; this covers a render that beats the player.
       durationMinutes: summaryOptions.durationMinutes,
@@ -996,6 +1031,7 @@ async function handleAnalysis(binding, sendResponse, length) {
       videoId,
       meta
     });
+    if (stale()) return cancelled();
 
     // 6. Send response
     console.log('Sending success response');

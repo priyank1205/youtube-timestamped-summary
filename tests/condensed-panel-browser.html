@@ -1,0 +1,120 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Condensed cut panel checks</title>
+<pre id="report">Testing the preview…</pre>
+<iframe title="Sidebar" width="520" height="690" src="../dev/preview.html?v=short&amp;width=320"></iframe>
+<script>
+  // Serve the repository root and open this file. Only the preview's simulated
+  // player and model are used. Exercise the actual panel and both scroll views.
+  const frame = document.querySelector('iframe');
+  const report = document.querySelector('#report');
+  function check(result, label) {
+    if (!result) throw new Error(label);
+    report.textContent += '\nPass · ' + label;
+  }
+  frame.onload = async () => {
+    const get = selector => frame.contentDocument.querySelector(selector);
+    const visible = selector => !!get(selector)?.getClientRects().length;
+    async function until(selector, ready = () => true) {
+      const end = performance.now() + 10000;
+      while (!visible(selector) || !ready(get(selector))) {
+        if (performance.now() > end) throw new Error('Missing ' + selector);
+        await new Promise(requestAnimationFrame);
+      }
+      return get(selector);
+    }
+    try {
+      // The provider preference arrives after the button is mounted.
+      (await until('.yt-timestamps-generate-button', button => !!button.onclick)).click();
+      (await until('.yt-hl-choice:nth-child(2)')).click();
+      get('.yt-hl-create').click();
+      (await until('.yt-hl-edit')).click();
+      check(!visible('.yt-gist') && visible('.yt-hl-item'), 'The editor takes the place of the outline');
+      const first = get('.yt-hl-jump').textContent;
+      get('.yt-hl-skip').click();
+      check(get('.yt-hl-jump').textContent !== first, 'Skip removes a clip');
+      get('.yt-hl-undo').click();
+      check(get('.yt-hl-jump').textContent === first, 'Undo restores that clip');
+      get('.yt-hl-editor .yt-hl-watch').click();
+      get('.yt-hl-toggle').click();
+      get('.yt-hl-track:nth-child(2)').click();
+      check(visible('.yt-hl-track:nth-child(2)[aria-current=true]') && get('video').paused, 'Queue preserves pause');
+      get('.yt-hl-player .yt-hl-tab:nth-child(2)').click();
+      check(visible('.yt-gist') && !visible('.yt-hl-playlist'), 'Summary opens during the cut');
+      get('.yt-hl-player .yt-hl-tab').click();
+      get('.yt-hl-toggle').click();
+      (await until('.yt-hl-finished .yt-hl-watch')).click();
+      check(visible('.yt-hl-exit'), 'Replay retains Exit');
+      get('.yt-hl-exit').click();
+      check(visible('.yt-hl-item') && !visible('.yt-hl-player'), 'Exit returns to editing');
+      get('.yt-hl-editor .yt-hl-watch').click();
+      get('.yt-hl-player .yt-hl-tab:nth-child(2)').click();
+      get('.yt-timestamp-item').click();
+      check(visible('.yt-gist') && !visible('.yt-hl-player'), 'A summary jump stays in the outline');
+      await new Promise(resolve => {
+        frame.onload = resolve;
+        frame.width = 1130;
+        frame.src = '../dev/preview.html?v=keynote&stage=1&width=320';
+      });
+      get('#rate').value = '5';
+      (await until('.yt-timestamps-generate-button', button => !!button.onclick)).click();
+      (await until('.yt-hl-choice:nth-child(2)')).click();
+      get('.yt-hl-create').click();
+      (await until('.yt-hl-edit')).click();
+      const question = (await until('.yt-hl-join .yt-hl-bridge-preview')).textContent;
+      check(question === 'How light is the new recorder?', 'Editor previews the question for this join');
+      check(get('.yt-hl-editor .yt-hl-status').textContent.includes('bridges'), 'Bridge count appears before playback');
+      const start = [...frame.contentDocument.querySelectorAll('.yt-hl-jump')]
+        .find(item => item.textContent.includes('Camera pricing'));
+      start.click();
+      check(!visible('.yt-cut-bridge'), 'Manual start has no bridge');
+      const card = await until('.yt-cut-bridge', el =>
+        +frame.contentWindow.getComputedStyle(el).opacity > 0.9 && get('#movie_player output').textContent.includes('90 grams'));
+      check(!card.textContent.includes('Preview') && card.querySelector('strong')?.textContent === question,
+        'Question appears automatically over the incoming clip with captions intact');
+      check(card.textContent.includes('Skipped · 43:29'), 'The omitted question carries its original time');
+      get('.yt-hl-why').click();
+      check(visible('.yt-hl-reason') && get('.yt-hl-reason').textContent.includes('portability') &&
+        get('.yt-hl-notes .yt-hl-bridge-preview').textContent === question, 'Clip explanation follows playback');
+      check(+get('.yt-hl-scrub').max <= 120, 'Bridges respect the two-minute limit');
+      get('.yt-hl-bridges').click();
+      check(!get('.yt-cut-bridge') && get('.yt-hl-blend').getAttribute('aria-pressed') === 'true',
+        'Turning off bridges clears the question independently of Dissolve');
+      get('.yt-hl-toggle').click();
+      const position = get('video').currentTime;
+      get('.yt-hl-show-bridge').click();
+      const preview = await until('.yt-cut-bridge');
+      check(preview.textContent.includes('Preview · Clip 3') && preview.querySelector('strong').textContent === question &&
+        get('video').paused && get('video').currentTime === position, 'Preview works while paused with automatic bridges off');
+      get('.yt-hl-exit').click();
+      await new Promise(resolve => {
+        frame.onload = resolve;
+        frame.src = '../dev/preview.html?v=keynote&stage=1&width=320&bridges=compare';
+      });
+      get('#rate').value = '5';
+      (await until('.yt-timestamps-generate-button', button => !!button.onclick)).click();
+      (await until('.yt-hl-choice:nth-child(2)')).click();
+      get('.yt-hl-create').click();
+      (await until('.yt-hl-edit')).click();
+      [...frame.contentDocument.querySelectorAll('.yt-hl-jump')]
+        .find(item => item.textContent.includes('Camera pricing')).click();
+      const chart = await until('.yt-cut-comparison', el => {
+        const [first, second] = el.querySelectorAll('i');
+        return first?.offsetWidth > 0 && second?.offsetWidth > 0 &&
+          el.getAnimations({ subtree: true }).every(a => a.playState === 'finished');
+      });
+      const bars = chart.querySelectorAll('i');
+      check(bars.length === 2 && Math.abs(bars[1].offsetWidth / bars[0].offsetWidth - 0.6) < 0.01 &&
+        chart.textContent.includes('150 grams') && chart.textContent.includes('90 grams'),
+        'The automatic comparison scales both bars to the spoken values');
+      get('.yt-hl-toggle').click();
+      get('.yt-hl-show-bridge').click();
+      check(visible('.yt-cut-comparison'), 'Paused preview shows the same comparison');
+      get('.yt-hl-exit').click();
+      check(!get('.yt-cut-bridge'), 'Exit clears the overlay');
+      report.textContent += '\nAll checks passed.';
+    } catch (error) {
+      report.textContent += '\nFailed · ' + error.message;
+    }
+  };
+</script>
