@@ -9,6 +9,8 @@ section under the new version number when you release.
 
 ## Unreleased
 
+## 1.12.0 — 2026-12-24
+
 ### Added
 
 - **Watch the summary being written.** The wait used to be a spinner. Now the

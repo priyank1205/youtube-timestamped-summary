@@ -2151,12 +2151,12 @@
        detail pill, copy and the collapse chevron) and only restyle them. */
     .pv-head {
       display: flex; align-items: center; min-height: 50px; box-sizing: border-box;
-      padding: 8px 6px 8px 16px; background: var(--head); border-bottom: 1px solid var(--dv);
+      padding: 8px 6px 8px 14px; background: var(--head); border-bottom: 1px solid var(--dv);
     }
-    .pv-head b { font-size: 14.5px; font-weight: 600; color: var(--t1); white-space: nowrap; }
+    .pv-head b { font-size: 13.5px; font-weight: 600; color: var(--t1); white-space: nowrap; }
     .pv-chip {
-      display: inline-flex; align-items: center; gap: 7px; height: 28px; margin-left: 8px;
-      padding: 0 9px; border-radius: 999px; background: var(--chip); color: var(--t2);
+      display: inline-flex; align-items: center; gap: 5px; height: 26px; margin-left: 7px;
+      padding: 0 8px; border-radius: 999px; background: var(--chip); color: var(--t2);
       font-size: 12px; font-weight: 500; white-space: nowrap;
     }
     .pv-chip svg { display: block; opacity: 0.65; }
@@ -2241,7 +2241,7 @@
       background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
       border-bottom: 2px solid #591010; border-radius: 16px 16px 0 0;
     }
-    .pv.classic .pv-head b { font-size: 15px; font-weight: 700; color: #fff; }
+    .pv.classic .pv-head b { font-size: 13.5px; font-weight: 700; color: #fff; }
     .pv.classic .pv-bars { display: none; }
     .pv.classic .pv-chip {
       height: 20px; gap: 4px; padding: 0 8px; border: 1px solid rgba(255,255,255,0.14);
@@ -2670,8 +2670,8 @@
             <div class="su-mrow"><span class="su-time">12:03</span><p>Why Inference Costs Collapse</p></div>
           </div>
           <ul class="su-facts">
-            <li><span class="su-ic hot"><svg viewBox="0 0 24 24"><path d="M20 7h-2.2A3 3 0 0 0 12 4.2 3 3 0 0 0 6.2 7H4a1 1 0 0 0-1 1v3h9V7h-1a1 1 0 1 1 1-1zM4 12v7a1 1 0 0 0 1 1h6v-8H4zm9 8h6a1 1 0 0 0 1-1v-7h-7v8zm8-13a1 1 0 0 1 0 2h-8V8a1 1 0 1 1 1-1h7z"/></svg></span><span><b>Free</b> — no card, no billing setup, nothing to cancel.</span></li>
-            <li><span class="su-ic"><svg viewBox="0 0 24 24"><path d="M17 9V7a5 5 0 0 0-10 0v2H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-1zM9 7a3 3 0 0 1 6 0v2H9V7zm4 8.7V17a1 1 0 1 1-2 0v-1.3a1.8 1.8 0 1 1 2 0z"/></svg></span><span>The key <b>stays on this computer</b>. It isn't sent to us — there is no “us”.</span></li>
+            <li><span class="su-ic hot"><svg viewBox="0 0 24 24"><path d="M20 7h-2.2A3 3 0 0 0 12 4.2 3 3 0 0 0 6.2 7H4a1 1 0 0 0-1 1v3h9V7h-1a1 1 0 1 1 1-1zM4 12v7a1 1 0 0 0 1 1h6v-8H4zm9 8h6a1 1 0 0 0 1-1v-7h-7v8zm8-13a1 1 0 0 1 0 2h-8V8a1 1 0 1 1 1-1h7z"/></svg></span><span><b>Free</b>, with no card, no billing setup, nothing to cancel.</span></li>
+            <li><span class="su-ic"><svg viewBox="0 0 24 24"><path d="M17 9V7a5 5 0 0 0-10 0v2H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-1zM9 7a3 3 0 0 1 6 0v2H9V7zm4 8.7V17a1 1 0 1 1-2 0v-1.3a1.8 1.8 0 1 1 2 0z"/></svg></span><span>The key <b>stays on this computer</b>. It isn't sent to us. There is no “us”.</span></li>
             <li><span class="su-ic"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.4V7a1 1 0 1 0-2 0v6a1 1 0 0 0 .5.87l3.5 2a1 1 0 1 0 1-1.74L13 12.4z"/></svg></span><span>About <b>two minutes</b>, and you never do it again.</span></li>
           </ul>
         </aside>
@@ -2695,7 +2695,7 @@
               <span class="su-c-tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10h-8.35A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H13l2 2 2-2 2 2 4-4.04L21 10zM7 15c-1.65 0-3-1.35-3-3s1.35-3 3-3 3 1.35 3 3-1.35 3-3 3z"/></svg></span>
               <span class="su-c-body">
                 <span class="su-c-h">I already have an API key</span>
-                <span class="su-c-s">From OpenAI, Anthropic, or any other provider — including a model running on your own machine.</span>
+                <span class="su-c-s">From OpenAI, Anthropic, or any other provider, including a model running on your own machine.</span>
               </span>
               <span class="su-c-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
             </button>
@@ -2703,7 +2703,7 @@
 
           <div class="su-quiet">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-            <p>A ChatGPT Plus or Claude Pro subscription doesn't include an API key — those are billed separately. If that's all you have, take the free option.</p>
+            <p>A ChatGPT Plus or Claude Pro subscription doesn't include an API key. Those are billed separately. If that's all you have, take the free option.</p>
           </div>
 
           <div class="su-links">
@@ -2711,7 +2711,7 @@
             <button type="button" class="su-link mut" id="su-skip">Skip for now</button>
           </div>
           <div class="su-drawer" id="su-what" hidden>
-            <p>It's a long password that lets this extension use <b>your</b> Google account's AI — and nothing else. Google hands them out free.</p>
+            <p>It's a long password that lets this extension use <b>your</b> Google account's AI, and nothing else. Google hands them out free.</p>
             <p>It is stored in this browser, on this computer. It isn't sent to whoever made this extension; there is no server here for it to go to. Delete it whenever you like and summaries simply stop.</p>
           </div>
         </div>
@@ -2738,7 +2738,7 @@
               <div class="su-sl-sub">
                 <span class="su-gbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10h-8.35A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H13l2 2 2-2 2 2 4-4.04L21 10zM7 15c-1.65 0-3-1.35-3-3s1.35-3 3-3 3 1.35 3 3-1.35 3-3 3z"/></svg>Create API key</span>
               </div>
-              <div class="su-sl"><span class="su-sn">3</span><p>Copy the line it shows you</p><span class="su-gkey">AIzaSyD————————————</span></div>
+              <div class="su-sl"><span class="su-sn">3</span><p>Copy the line it shows you</p><span class="su-gkey">AIzaSyD••••••••••••</span></div>
             </div>
           </div>
 
@@ -2748,12 +2748,12 @@
               <div class="su-prov"><span class="su-pi">O</span><b>OpenAI</b><code>sk-…</code></div>
               <div class="su-prov"><span class="su-pi">A</span><b>Anthropic</b><code>sk-ant-…</code></div>
             </div>
-            <p class="su-pnote">Anything else works through a custom endpoint — including a model running on your own machine.</p>
+            <p class="su-pnote">Anything else works through a custom endpoint, including a model running on your own machine.</p>
           </div>
 
           <ul class="su-facts">
             <li class="su-only-gem"><span class="su-ic"><svg viewBox="0 0 24 24"><path d="M17 9V7a5 5 0 0 0-10 0v2H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-1zM9 7a3 3 0 0 1 6 0v2H9V7zm4 8.7V17a1 1 0 1 1-2 0v-1.3a1.8 1.8 0 1 1 2 0z"/></svg></span><span>No billing, no project setup. <b>Nothing on that page needs filling in.</b></span></li>
-            <li class="su-only-byo"><span class="su-ic"><svg viewBox="0 0 24 24"><path d="M17 9V7a5 5 0 0 0-10 0v2H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-1zM9 7a3 3 0 0 1 6 0v2H9V7zm4 8.7V17a1 1 0 1 1-2 0v-1.3a1.8 1.8 0 1 1 2 0z"/></svg></span><span>The key <b>stays on this computer</b>. It isn't sent to us — there is no “us”.</span></li>
+            <li class="su-only-byo"><span class="su-ic"><svg viewBox="0 0 24 24"><path d="M17 9V7a5 5 0 0 0-10 0v2H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-1zM9 7a3 3 0 0 1 6 0v2H9V7zm4 8.7V17a1 1 0 1 1-2 0v-1.3a1.8 1.8 0 1 1 2 0z"/></svg></span><span>The key <b>stays on this computer</b>. It isn't sent to us. There is no “us”.</span></li>
           </ul>
         </aside>
 
@@ -2767,7 +2767,7 @@
             <div>
               <h5>Open Google AI Studio</h5>
               <button type="button" class="su-btn" id="su-open-studio">Open Google AI Studio</button>
-              <p class="su-hint">Opens in a new tab — this page waits.</p>
+              <p class="su-hint">Opens in a new tab. This page waits.</p>
             </div>
           </div>
 
@@ -2845,7 +2845,7 @@
           <div class="su-chip-row su-rise" style="--su-d: 0.58s"><span class="su-chip" id="su-done-chip">Google Gemini</span></div>
           <!-- No placeholder time: the only number that ever appears here is the one that was measured. -->
           <p class="su-stat su-rise" style="--su-d: 0.66s" id="su-stat" hidden>Setup took <b id="su-elapsed"></b> · you never do this again</p>
-          <p class="setup-lead su-rise" style="--su-d: 0.72s" id="su-done-lead">Open any YouTube video with captions and the panel is waiting in the sidebar — no refresh needed.</p>
+          <p class="setup-lead su-rise" style="--su-d: 0.72s" id="su-done-lead">Open any YouTube video with captions and the panel is waiting in the sidebar, no refresh needed.</p>
           <ul class="su-facts su-rise" style="--su-d: 0.80s">
             <li><span class="su-ic"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg></span><span>Change the model, the detail level or add a second provider any time from <b>the gear in the panel</b>.</span></li>
             <li><span class="su-ic"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg></span><span>Already-open YouTube tabs need one refresh; new ones are ready straight away.</span></li>
@@ -2907,10 +2907,10 @@
             <p class="bz-k">Detail</p>
             <div class="bz-opts c3" id="detail-options" role="radiogroup" aria-label="Detail">
               <button type="button" class="bz-o" role="radio" data-detail="brief" data-label="Brief" aria-checked="false">
-                <b>Brief</b><span>Major sections only &mdash; a quick skim</span>
+                <b>Brief</b><span>Major sections only, for a quick skim</span>
               </button>
               <button type="button" class="bz-o" role="radio" data-detail="standard" data-label="Standard" aria-checked="true">
-                <b>Standard</b><span>Balanced coverage &mdash; the best default</span>
+                <b>Standard</b><span>Balanced coverage, the best default</span>
               </button>
               <button type="button" class="bz-o" role="radio" data-detail="detailed" data-label="In-depth" aria-checked="false">
                 <b>In-depth</b><span>Every topic, with concrete specifics</span>
@@ -2955,7 +2955,7 @@
                     <i class="t"></i><i class="r"></i><i class="r short"></i><i class="r"></i>
                   </span>
                 </span>
-                <b>Original</b><span>The first design &mdash; more colour, more motion</span>
+                <b>Original</b><span>The first design, with more colour and motion</span>
               </button>
             </div>
             <p class="bz-hint">Refined is the current design. Original is kept for anyone who preferred it, and both show the same summary.</p>
@@ -2982,13 +2982,13 @@
           <span class="banner-icon" id="banner-icon">
             <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
           </span>
-          <p id="intro-banner-text">Add an API key from <strong>either provider</strong> below to start generating summaries — both offer a free tier.</p>
+          <p id="intro-banner-text">Add an API key from <strong>either provider</strong> below to start generating summaries. Both offer a free tier.</p>
         </div>
 
         <div class="setting-section" id="model-selector-container" hidden>
           <div class="setting-header">
             <span class="setting-title">Summaries written by</span>
-            <span class="setting-sub">Which AI generates your summaries — Auto falls back between providers</span>
+            <span class="setting-sub">Which AI generates your summaries. Auto falls back between providers</span>
           </div>
           <button class="selector-btn" id="model-selector-btn">
             <div class="selector-btn-content">
@@ -3112,12 +3112,12 @@
           <p class="bz-k">What you put in, and what you read</p>
           <div class="stat-squeeze">
             <div class="stat-flow">
-              <b id="stat-video">&mdash;</b><i>of video</i>
+              <b id="stat-video">0h</b><i>of video</i>
               <s aria-hidden="true">&rarr;</s>
-              <b class="out" id="stat-read">&mdash;</b><i>of reading</i>
+              <b class="out" id="stat-read">0h</b><i>of reading</i>
             </div>
             <div class="stat-ratio">
-              <b id="stat-shorter">&mdash;</b>
+              <b id="stat-shorter">Soon</b>
               <span id="stat-shorter-lab">than watching it all</span>
             </div>
             <div class="stat-bar" aria-hidden="true">
@@ -3129,15 +3129,15 @@
         <div class="sec">
           <div class="stat-grid">
             <div class="stat-cell">
-              <span class="stat-val" id="stat-longest">&mdash;</span>
+              <span class="stat-val" id="stat-longest">None yet</span>
               <span class="stat-lab">longest video you have summarised</span>
             </div>
             <div class="stat-cell">
-              <span class="stat-val" id="stat-points">&mdash;</span>
+              <span class="stat-val" id="stat-points">0</span>
               <span class="stat-lab">timestamps written for you</span>
             </div>
             <div class="stat-cell">
-              <span class="stat-val" id="stat-films">&mdash;</span>
+              <span class="stat-val" id="stat-films">0</span>
               <span class="stat-lab">two-hour films, roughly</span>
             </div>
           </div>
@@ -3158,7 +3158,7 @@
       <section class="pane" id="pane-about" role="tabpanel">
         <div class="pane-head">
           <div class="pane-title">About</div>
-          <div class="pane-sub">There is no server of mine. Your keys, preferences and statistics live in this browser&rsquo;s local storage &mdash; and only the extension&rsquo;s own pages can read them, not the YouTube page.</div>
+          <div class="pane-sub">There is no server of mine. Your keys, preferences and statistics live in this browser&rsquo;s local storage, and only the extension&rsquo;s own pages can read them, not the YouTube page.</div>
         </div>
 
         <div class="sec">
@@ -3180,7 +3180,7 @@
               <span class="dest none">nowhere</span>
             </div>
           </div>
-          <p class="bz-hint">Summarizing runs on the provider&rsquo;s servers &mdash; a key living on your machine is not the same as AI running on it. With more than one AI configured, Auto sends the transcript, title and description to the next one when the first fails, members-only videos included.</p>
+          <p class="bz-hint">Summarizing runs on the provider&rsquo;s servers. A key living on your machine is not the same as AI running on it. With more than one AI configured, Auto sends the transcript, title and description to the next one when the first fails, members-only videos included.</p>
         </div>
 
         <div class="sec">
@@ -3191,12 +3191,12 @@
             <span class="bz-host">api.openai.com</span>
             <span class="bz-host">api.anthropic.com</span>
           </div>
-          <p class="bz-hint">Adding your own endpoint asks Chrome for that one host, and removing it hands the access back. Remote endpoints must use https &mdash; plain http is allowed only for localhost.</p>
+          <p class="bz-hint">Adding your own endpoint asks Chrome for that one host, and removing it hands the access back. Remote endpoints must use https. Plain http is allowed only for localhost.</p>
         </div>
 
         <div class="sec">
           <p class="bz-k">Captions</p>
-          <p class="bz-para">When YouTube&rsquo;s transcript panel is unavailable, the extension reads the caption track the player already loaded for the video you are watching. Those responses stay in that page&rsquo;s memory &mdash; at most four tracks, cleared as soon as you navigate &mdash; and go nowhere except to your chosen AI, as the transcript.</p>
+          <p class="bz-para">When YouTube&rsquo;s transcript panel is unavailable, the extension reads the caption track the player already loaded for the video you are watching. Those responses stay in that page&rsquo;s memory (at most four tracks, cleared as soon as you navigate) and go nowhere except to your chosen AI, as the transcript.</p>
         </div>
 
         <div class="colophon">

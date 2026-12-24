@@ -17,7 +17,7 @@ A sectioned, timestamped AI summary lives in the YouTube sidebar — click any l
 
 [**Install**](#install) · [**Set up a key**](#step-3--add-an-api-key) · [**Troubleshooting**](#troubleshooting) · [**How it works**](#how-it-works) · [**Privacy**](#privacy-and-data-handling) · [**Development**](#development)
 
-<img src="docs/screenshots/panel-on-video-page.webp" alt="The Timestamped Summary panel in the YouTube sidebar beside a playing video, showing an overview card above a list of clickable timestamped points">
+<img src="docs/screenshots/panel-on-video-page.webp" alt="The Timestamped Summary panel in the YouTube sidebar beside a playing video, showing the main point in bold, two timed claims, and a list of clickable timestamped points">
 
 </div>
 
@@ -43,14 +43,14 @@ This extension builds the index. It reads the video's own transcript, sends it t
 ## A guided tour
 
 <div align="center">
-<img src="docs/screenshots/summary-generated.webp" width="340" alt="The full panel after generating: an overview card holding a paragraph about the video, with Show more, Copy and an In-depth badge, above sectioned rows such as 02:04 China's Strategic Preparations and 02:29 India-US Relations">
+<img src="docs/screenshots/summary-generated.webp" width="340" alt="The full panel after generating: the main point in one bold sentence, two claims with their times, a Watch the 5 min version link, then sectioned rows such as 02:04 China's Strategic Preparations and 02:29 India-US Relations">
 </div>
 
 <p align="center"><sup>The whole panel. Below, what each part of it does.</sup></p>
 
 <table>
 <tr>
-<td width="45%"><img src="docs/screenshots/panel-empty-state.webp" alt="The panel's empty state: a Timestamped Summary header with an In-depth detail chip carrying a small density mark, and a settings gear, two placeholder rows, the line 'An overview, then chapters linked to the video', and a Generate summary button"></td>
+<td width="45%"><img src="docs/screenshots/panel-empty-state.webp" alt="The panel before generating: a Timestamped Summary header with a Standard detail pill and a settings gear, two placeholder rows, the line 'An overview, then chapters linked to the video', and a round Generate summary button"></td>
 <td valign="top">
 
 ### Already in the sidebar
@@ -62,7 +62,19 @@ One button, and nothing is sent anywhere until you press it.
 </td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/detail-selector.webp" alt="The Detail selector open on In-depth: a field of marks across the video's runtime reading about 36 points, a 0:00 to 1:12:42 scale beneath it, and Brief, Standard and In-depth as three stops, over a dimmed panel"></td>
+<td><img src="docs/screenshots/writing-live.webp" alt="A summary being written: a strip of bars drawn from the captions with the finished points lit in red, the line Writing, 3 points beside a Stop button, and the points that have arrived so far"></td>
+<td valign="top">
+
+### Watch it being written
+
+The button becomes a small picture of the whole video, drawn from its captions. As your AI writes a point, its place in the video lights up and the point joins the list, ready to click.
+
+Each time is checked against the captions before you see it. **Stop** cancels at any moment.
+
+</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/detail-selector.webp" alt="The detail selector open on In-depth: a field of marks across the video's runtime reading about 36 points, a 0:00 to 1:12:42 scale beneath it, and Brief, Standard and In-depth as three stops"></td>
 <td valign="top">
 
 ### Three levels of detail
@@ -76,7 +88,7 @@ Counts come from the video's real runtime, so a two-hour talk earns more rows th
 </td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/overview.webp" alt="The overview card: a paragraph summarising the whole video, with Show less, Copy and an In-depth badge beneath it"></td>
+<td><img src="docs/screenshots/overview.webp" alt="The overview: 'The next boom will come from defence, not consumer technology.' in bold, then two supporting claims with the times 3:57 and 6:28"></td>
 <td valign="top">
 
 ### An overview before the outline
@@ -88,7 +100,7 @@ Enough to decide in five seconds whether to keep going.
 </td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/click-timestamp.webp" alt="A cursor hovering a summary row whose timestamp reads 4:32 in red with a play triangle, between the rows for 2:53 and 6:11"></td>
+<td><img src="docs/screenshots/click-timestamp.webp" alt="A list of points, with the one playing now, 04:29 Purchase commitments as a moat, marked by a red pill with a play triangle"></td>
 <td valign="top">
 
 ### Every row jumps the video
@@ -100,7 +112,7 @@ The point playing now stays marked as the video moves, so the list always shows 
 </td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/timestamp-row-expanded.webp" alt="A timestamp row expanded to show its explanation beneath the heading"></td>
+<td><img src="docs/screenshots/timestamp-row-expanded.webp" alt="An open point with its explanation, and beneath it a short note on the underlined word CoWoS, labelled Background from AI, not from the video"></td>
 <td valign="top">
 
 ### Open a point for the detail
@@ -112,7 +124,7 @@ Often that answers the question, and the video never has to play at all. Words y
 </td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/panel-collapsed.webp" alt="The panel collapsed to a single header row reading Timestamped Summary with a Start over control"></td>
+<td><img src="docs/screenshots/panel-collapsed.webp" alt="The panel collapsed to a single header row with its detail pill, a copy button and an arrow to open it again"></td>
 <td valign="top">
 
 ### Collapse it when you're watching

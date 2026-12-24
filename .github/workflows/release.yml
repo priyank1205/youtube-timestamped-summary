@@ -61,7 +61,7 @@ jobs:
           1. Download the `.zip` below and unzip it.
           2. Open `chrome://extensions` and turn on **Developer mode**.
           3. Click **Load unpacked** and choose the unzipped folder.
-          4. Open a YouTube video — the **Timestamped Summary** panel appears in the sidebar.
+          4. Open a YouTube video. The **Timestamped Summary** panel appears in the sidebar.
 
           Then open the extension's settings and paste an API key for one provider
           (Gemini, OpenAI, Anthropic, or your own OpenAI-compatible endpoint).
@@ -72,7 +72,7 @@ jobs:
           ### Updating from an earlier version
 
           Unzip over the same folder, click the reload arrow on the extension's card
-          in `chrome://extensions`, then **refresh any open YouTube tab** — caption
+          in `chrome://extensions`, then **refresh any open YouTube tab**. Caption
           capture starts with the page, so an already-open tab is still running the
           previous version.
           NOTES

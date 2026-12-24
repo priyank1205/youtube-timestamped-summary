@@ -681,7 +681,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     { title: "Nvidia's core philosophy",
       brief: 'Accelerate whole workloads.',
       standard: 'Argues that accelerating whole workloads, not single operations, is what compounded.',
-      detailed: "Argues that accelerating whole workloads, not single operations, is what has compounded — citing CUDA's fifteen-year head start as the reason." },
+      detailed: "Argues that accelerating whole workloads, not single operations, is what has compounded, citing CUDA's fifteen-year head start as the reason." },
     { title: 'Why inference costs collapse',
       brief: 'A claimed 30× cost drop.',
       standard: 'Claims a 30× drop in cost per token over two hardware generations.',
@@ -1047,9 +1047,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       // the pair is always describing the same videos — including on a profile
       // that had a long history before either counter existed.
       const haveRatio = video > 0 && read > 0 && video > read;
-      setStat('stat-video', video ? wholeHours(video) : '—', !video);
-      setStat('stat-read', haveRatio ? wholeHours(read) : '—', !haveRatio);
-      setStat('stat-shorter', haveRatio ? `${(video / read).toFixed(1).replace(/\.0$/, '')}× shorter` : '—', !haveRatio);
+      setStat('stat-video', video ? wholeHours(video) : '0h', !video);
+      setStat('stat-read', haveRatio ? wholeHours(read) : '0h', !haveRatio);
+      setStat('stat-shorter', haveRatio ? `${(video / read).toFixed(1).replace(/\.0$/, '')}× shorter` : 'Soon', !haveRatio);
       const shorterLab = document.getElementById('stat-shorter-lab');
       if (shorterLab) {
         shorterLab.textContent = haveRatio ? 'than watching it all'
@@ -1058,10 +1058,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       const bar = document.getElementById('stat-bar-read');
       if (bar) bar.style.width = haveRatio ? `${(read / video * 100).toFixed(1)}%` : '0%';
 
-      setStat('stat-longest', longest ? formatDuration(longest) : '—', !longest);
-      setStat('stat-points', points ? points.toLocaleString() : '—', !points);
+      setStat('stat-longest', longest ? formatDuration(longest) : 'None yet', !longest);
+      setStat('stat-points', points ? points.toLocaleString() : '0', !points);
       const films = saved / FILM_SECONDS;
-      setStat('stat-films', !count ? '—' : films < 1 ? films.toFixed(1) : Math.round(films).toLocaleString(), !count);
+      setStat('stat-films', !count ? '0' : films < 1 ? films.toFixed(1) : Math.round(films).toLocaleString(), !count);
 
       // The next round number, so the flower has somewhere to be going.
       const next = MILESTONES.find((m) => m > count) || null;
@@ -1315,8 +1315,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const replacement = reachable.length ? pickModel(reachable, p) : p.defaultModel;
       updates[`${p.id}_MODEL`] = replacement;
       savedMessage = replacement && replacement !== result.model
-        ? `Key saved — ${result.model} isn't available to this key, so ${replacement} is set instead`
-        : `Key saved — ${result.model} is unavailable, so pick another model`;
+        ? `Key saved. ${result.model} isn't available to this key, so ${replacement} is set instead`
+        : `Key saved. ${result.model} is unavailable, so pick another model`;
     } else if (!stored[`${p.id}_MODEL`]) {
       const defaultVal = p.modelSelect?.value || p.defaultModel;
       if (defaultVal) updates[`${p.id}_MODEL`] = defaultVal;
@@ -1377,7 +1377,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       // is connected with while the form stays out of the way.
       if (p.subline) {
         p.subline.textContent = p.isLocal
-          ? 'Connected · uses your plan, not API credits'
+          ? 'Connected · uses your plan'
           : key
           ? `••••••••${String(key).slice(-4)}`
           : 'No key needed for this endpoint';
@@ -2054,7 +2054,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     function restingHint() {
       return chosen === 'gemini'
         ? 'A Gemini key starts with <code>AIza</code> and runs about 39 characters.'
-        : "Paste your key \u2014 we'll work out which provider it came from.";
+        : "Paste your key and we'll work out which provider it came from.";
     }
 
     function setHint(text, tone) {
@@ -2082,10 +2082,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       const detected = detectKeyProvider(value);
       if (detected && PROVIDERS[detected]) {
         const name = PROVIDERS[detected].name;
-        setHint(`Recognised — that looks like ${article(name)} ${name} key.`, 'ok');
+        setHint(`Recognised. That looks like ${article(name)} ${name} key.`, 'ok');
       } else if (chosen && PROVIDERS[chosen]) {
         const name = PROVIDERS[chosen].name;
-        setHint(`Doesn't look like ${article(name)} ${name} key yet — check the whole line was copied.`, '');
+        setHint(`Doesn't look like ${article(name)} ${name} key yet. Check the whole line was copied.`, '');
       } else {
         setHint("That doesn't match a key shape we know. Connect anyway and we'll ask the provider.", '');
       }
@@ -2183,7 +2183,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       showError(provider.name + ' did not accept that key.',
         'The key was read but came back unauthorised. Nothing was saved. Two things cause this almost every time:',
         [
-          `Only part of the key was copied — yours is ${key.length} characters.`,
+          `Only part of the key was copied. Yours is ${key.length} characters.`,
           'The key belongs to an account or project where this model is not enabled.'
         ]);
     }
@@ -2200,7 +2200,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       if (substituted) {
         document.getElementById('su-done-lead').textContent =
-          `Your key works. ${provider.defaultModelName || provider.defaultModel} isn't on your plan, so it's set to ${model} instead — change it any time under AI providers.`;
+          `Your key works. ${provider.defaultModelName || provider.defaultModel} isn't on your plan, so it's set to ${model} instead. Change it any time under AI providers.`;
       }
       showScreen(3);
       // The layer has no size until the screen it lives on is laid out, and
