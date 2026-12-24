@@ -9,6 +9,8 @@ section under the new version number when you release.
 
 ## Unreleased
 
+## 1.13.0 — 2026-12-24
+
 ### Added
 
 - **Live asides.** While the video plays, a short aside comes up as a name or
