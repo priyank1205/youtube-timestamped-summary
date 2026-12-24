@@ -699,7 +699,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       standard: 'Closes on why small teams should rent capacity rather than build it.',
       detailed: 'Closes on why small teams should rent capacity rather than build it, and which parts of the stack he expects to commoditise first.' }
   ];
-  const PREVIEW_GIST = 'Huang argues the industry is shifting from selling chips to selling tokens, and that inference cost falls fast enough to reprice the whole stack.';
+  // The overview the panel leads with: the main point, then a claim behind it
+  // with the time it is said, which is the third point's.
+  const PREVIEW_LEAD = 'AI is becoming a business of selling tokens, not chips.';
+  const PREVIEW_CLAIM = 'Huang argues that running costs fall fast enough to reprice everything built on top.';
+  const PREVIEW_CLAIM_POINT = 2;
   const DETAIL_META = {
     brief:    { label: 'Brief',    rows: 3 },
     standard: { label: 'Standard', rows: 4 },
@@ -741,14 +745,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     return n;
   };
 
-  // The two glyphs the panel draws as SVG. Copied path-for-path from
+  // The glyphs the panel draws as SVG, copied path for path from
   // ui-builder.js so the miniature does not approximate them with borders.
-  function undoIcon() {
-    const node = svg('svg', { width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none',
-      stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round',
+  function copyIcon() {
+    const node = svg('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round',
       'stroke-linejoin': 'round', 'aria-hidden': 'true' });
-    node.append(svg('path', { d: 'M9 14 4 9l5-5' }),
-      svg('path', { d: 'M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11' }));
+    node.append(svg('rect', { x: 8.5, y: 8.5, width: 11, height: 11, rx: 2.5 }),
+      svg('path', { d: 'M15.5 5.5a2 2 0 0 0-2-1h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 1 2' }));
     return node;
   }
 
@@ -761,9 +765,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // A miniature of the real panel. The two skins restyle one layout rather than
-  // each bringing their own, so this builds that one layout — header, overview
-  // card, sections, rows — and lets the .pv CSS do the same job skin-quiet.css
-  // does over content.css. The first point is both playing and open, which is
+  // each bringing their own, so this builds that one layout (header, overview,
+  // sections, rows) and lets the .pv CSS do the same job skin-quiet.css does
+  // over content.css. The first point is both playing and open, which is
   // the state the panel spends most of a video in.
   function renderPreview(host, { light }) {
     if (!host) return;
@@ -775,30 +779,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // ---- header ----
     const head = el('div', 'pv-head');
-    const left = el('div', 'pv-headleft');
-    const over = el('span', 'pv-startover');
-    over.append(undoIcon(), el('span', null, 'Start over'));
-    left.append(el('b', null, 'Timestamped Summary'), over);
-    head.append(left, el('span', 'pv-collapse', '›'));
+    const chip = el('span', 'pv-chip');
+    const bars = el('span', 'pv-bars');
+    const lit = { brief: 1, standard: 3, detailed: 5 }[level];
+    for (let i = 0; i < 5; i += 1) bars.append(el('i', i < lit ? 'on' : null));
+    chip.append(bars, el('span', null, DETAIL_META[level].label), caretIcon());
+    const copy = el('span', 'pv-copy');
+    copy.append(copyIcon());
+    head.append(el('b', null, 'Timestamped Summary'), chip, copy, el('span', 'pv-collapse', '›'));
     pv.append(head);
 
     const list = el('div', 'pv-list');
 
-    // ---- overview card ----
-    const gist = el('div', 'pv-gist');
-    const brief = el('div', 'pv-brief');
-    brief.append(el('p', 'pv-text', PREVIEW_GIST));
-
-    const acts = el('div', 'pv-acts');
-    acts.append(el('span', 'pv-link', 'Show more'), el('span', 'pv-dot', '·'),
-      el('span', 'pv-link', 'Copy'));
-    const chip = el('span', 'pv-chip');
-    chip.append(el('span', null, DETAIL_META[level].label), caretIcon());
-    acts.append(chip);
-    brief.append(acts);
-
-    gist.append(brief);
-    list.append(gist);
+    // ---- overview ----
+    const over = el('div', 'pv-over');
+    const claim = el('p', null, `${PREVIEW_CLAIM} `);
+    claim.append(el('span', 'pv-at', clockAt(0.7 + PREVIEW_CLAIM_POINT * shape.gap)));
+    over.append(el('h4', null, PREVIEW_LEAD), claim);
+    list.append(over);
 
     list.append(el('div', 'pv-sec', 'The economics of inference'));
 
@@ -843,7 +841,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const count = document.createElement('b');
     count.textContent = `${shape.target} points across ${shape.sections} `
       + `section${shape.sections === 1 ? '' : 's'}`;
-    density.append(count, ` on a ${PREVIEW_MINUTES}-minute video — one about every `
+    density.append(count, ` on a ${PREVIEW_MINUTES}-minute video, one about every `
       + `${Math.round(shape.gap)} minute${Math.round(shape.gap) === 1 ? '' : 's'}.`);
 
     const themeLine = prefTheme === 'light'
@@ -854,7 +852,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const look = document.createElement('span');
     const design = document.createElement('b');
     design.textContent = prefSkin === 'classic' ? 'Original' : 'Refined';
-    look.append(design, ' — ', themeLine);
+    look.append(design, '. ', themeLine);
 
     cap.replaceChildren(density, look);
   }

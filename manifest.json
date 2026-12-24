@@ -52,7 +52,7 @@
     },
     {
       "matches": ["*://*.youtube.com/*"],
-      "js": ["scripts/transcript-engine.js", "scripts/cut-planner.js", "scripts/condensed-panel.js", "scripts/highlight-player.js", "scripts/ui-builder.js", "scripts/dom-observer.js", "scripts/content-main.js"],
+      "js": ["scripts/transcript-engine.js", "scripts/short-version.js", "scripts/live-view.js", "scripts/ui-builder.js", "scripts/dom-observer.js", "scripts/content-main.js"],
       "css": ["styles/content.css", "styles/skin-quiet.css"]
     }
   ]

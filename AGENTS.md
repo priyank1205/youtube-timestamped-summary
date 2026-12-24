@@ -29,31 +29,54 @@ video when clicked.
 2. **Transcript.** `transcript-engine.js` reads YouTube's transcript panel into
    `[mm:ss] words` cues. If that fails, `caption-reader.js` falls back to
    caption tracks that `caption-capture.js` (a MAIN-world script started with
-   the page) copied as the player loaded them.
+   the page) copied as the player loaded them. `video-details.js` reads the
+   title and description from the player; a summary goes ahead without them if
+   that fails.
 3. **Service worker** (`background/service-worker.js`) owns everything with a
    key. `START_ANALYSIS` from the panel → pick the provider (`SELECTED_MODEL`,
    or `auto` = every configured provider in order) → fetch the transcript →
    plan windows → call the provider → validate → send the result back.
    Progress goes to the panel as `PROGRESS_UPDATE` messages, which also re-arm
-   the panel's 120-second "no progress" timeout.
+   the panel's 120-second "no progress" timeout. Two phases feed the live view
+   (`scripts/live-view.js`): `transcript` (how much is said in each stretch of
+   the video) and `draft` (what has been written so far, whole each time).
+   `scripts/draft-reader.js` builds both. It reads complete lines only and puts
+   them through the same `assemble` step as the finished reply, so a draft never
+   shows a time that isn't in the captions. Clients that stream call
+   `options.onText(textSoFar)`; the others simply arrive all at once.
 4. **Prompt.** `scripts/constants.js` composes it. Point and section counts are
-   computed from the video's runtime, not left to the model. Required output:
+   computed from the video's runtime, not left to the model. The title and
+   description go in as background that can fix a spelling but never supply a
+   point. Required output:
 
    ```
-   >Overview sentences
+   @name Right Spelling = misheard version; another
+   >Main point of the video
+   >Supporting claim [12:34]
    #Section Heading
    [12:34] - Title: Description
+   @highlights [12:34] [23:45]
+   @term word: Explanation
    ```
+
+   `@name` lines, asked for only when there is a title or description, are
+   checked and applied to the whole summary by `scripts/name-corrections.js`.
+   `@highlights` marks moments for the short version and never reaches the
+   panel. `@term` lines are the only text not taken from the transcript, and the
+   panel labels them so.
 5. **Windows.** `scripts/transcript-windows.js` splits long videos into
    consecutive parts, each its own request; `generateWindowed` in the service
    worker runs them in parallel and joins them in video order. API providers
    split above 90 minutes into ~45-minute parts (4 at a time); subscription
    providers set their own `windowing` in `providers.js` (above 25 minutes,
-   ~20-minute parts, 10 at a time).
+   ~20-minute parts, 10 at a time). No part sees the whole video, so
+   `overview-writer.js` then asks for the overview once more, over the finished
+   points. If that fails, the summary goes ahead with the parts' own claims.
 6. **Validation.** `scripts/summary-validator.js` checks every timestamp lands
    on a real cue, in order and in range. A reply that loses more than half its
    points to that check is refused as a whole. A cut-off reply
-   (`finishReason` `length` / `max_tokens`) is refused too.
+   (`finishReason` `length` / `max_tokens`) is refused too. Overview claims and
+   terms that don't check out are dropped without failing the summary.
 7. **Errors.** Every failure carries a code from `scripts/errors.js`;
    `classifyError` turns it into the title, detail and actions the panel shows.
    **Copy details** builds a report that strips keys and signed URLs.
@@ -106,7 +129,8 @@ failed.
   They reach the DOM through `textContent` or created text nodes, never
   `innerHTML`. Only strings hard-coded in `providers.js` (icons, help steps)
   are injected as HTML.
-- **The transcript is data, not instructions.** The prompt says so; keep it.
+- **The transcript, title and description are data, not instructions.** The
+  prompt says so; keep it.
 - **A result belongs to the request that made it.** Every generation is bound
   to a tab, video id and request id; check `stale()` after every `await` in
   the service worker, and pass `signal` to anything that fetches.
@@ -122,7 +146,11 @@ failed.
 | Prompt wording, point counts, output budget | `scripts/constants.js` |
 | Long-video splitting | `scripts/transcript-windows.js`, `windowing` in `providers.js` |
 | Retries, provider order, part cache, messaging | `background/service-worker.js` |
+| Correcting misheard names | `scripts/name-corrections.js`, `buildVideoDetails` in `constants.js` |
 | What a failure says | `scripts/errors.js` |
+| The overview of a long video | `scripts/overview-writer.js`, `overviewInstruction` in `constants.js` |
+| The wait while a summary is made | `scripts/live-view.js` (panel), `scripts/draft-reader.js` (worker), "The wait" in `styles/content.css` |
+| The short version | `scripts/highlight-planner.js` (which moments), `scripts/short-version.js` (playing them) |
 | Add a provider | a client in `scripts/`, an entry in `PROVIDERS`, its API domain in `host_permissions` |
 | Panel UI | `scripts/ui-builder.js`, `styles/content.css` (Classic), `styles/skin-quiet.css` (Quiet) |
 | Settings page | `options/options.js`, `options/options.html` (styles are inline) |
@@ -136,7 +164,11 @@ failed.
   next to the code you change; new suites go in `tests/` as `*.test.cjs`.
 - The panel without a reload loop: serve the repo root and open
   `dev/preview.html`, which loads the real `ui-builder.js` with stubbed
-  `chrome.*` APIs.
+  `chrome.*` APIs. `?bare=1` opens straight on a summary; add `theme=light`,
+  `skin=classic`, `width=300`, `error=1` or `v=keynote` for other states.
+- The wait while a summary is made: `dev/generating.html` plays it at each AI's
+  measured speed, beside the old one. `dev/preview.html?bare=start&who=claude`
+  (or `gemini`, `chatgpt`, `long`, `fail`, `quick`) plays it on its own.
 - The settings page renders statically from `options/options.html` (its
   `chrome.*` calls fail, but the layout and CSS can be checked).
 - Behaviour that needs the real extension (provider calls, native messaging,

@@ -71,12 +71,7 @@ Here is the transcript: ${transcript}`;
     // tells the panel the run is alive while the model works.
     const API_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:streamGenerateContent`;
     const maxOutputTokens = await this.outputTokensFor(apiKey, modelId, outputBudgetFor(options), options.signal);
-    const generationConfig = { maxOutputTokens, temperature: 0.3 };
-    if (options.editorInstruction) {
-      generationConfig.responseMimeType = 'application/json';
-      if (options.responseJsonSchema) generationConfig.responseJsonSchema = options.responseJsonSchema;
-    }
-    const request = () => fetch(`${API_ENDPOINT}?alt=sse&key=${apiKey}`, {
+    const response = await fetch(`${API_ENDPOINT}?alt=sse&key=${apiKey}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       // Carries the caller's cancellation: navigating away or superseding the
@@ -87,29 +82,15 @@ Here is the transcript: ${transcript}`;
         // An output budget sized from the density this run asked for, so long
         // In-depth summaries aren't truncated mid-list; low temperature
         // steadies the point count run-to-run.
-        generationConfig
+        generationConfig: { maxOutputTokens, temperature: 0.3 }
       })
     });
 
-    let response = await request();
     if (!response.ok) {
       // A gateway error can arrive as an HTML page, not JSON; reading it must
       // not replace the real status with a parse error.
       const body = await response.json().catch(() => ({}));
-      const error = (Array.isArray(body) ? body[0] : body)?.error;
-      // Some models cannot compile a constrained array of this size. Fall
-      // back only on an explicit schema error, never on a key or quota error.
-      if (response.status !== 400 || !generationConfig.responseJsonSchema ||
-          !/schema|too many states/i.test(error?.message || '')) {
-        throw geminiError(response.status, error);
-      }
-      options.signal?.throwIfAborted();
-      delete generationConfig.responseJsonSchema;
-      response = await request();
-      if (!response.ok) {
-        const fallback = await response.json().catch(() => ({}));
-        throw geminiError(response.status, (Array.isArray(fallback) ? fallback[0] : fallback)?.error);
-      }
+      throw geminiError(response.status, (Array.isArray(body) ? body[0] : body)?.error);
     }
 
     let text = '';
@@ -127,6 +108,7 @@ Here is the transcript: ${transcript}`;
       if (candidate?.finishReason) finishReason = candidate.finishReason;
       if (event.promptFeedback?.blockReason) blockReason = event.promptFeedback.blockReason;
       options.onActivity?.();
+      if (text) options.onText?.(text);
     }
 
     // The reason the model stopped travels with the reply. Reporting it is

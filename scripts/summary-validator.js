@@ -11,6 +11,7 @@
 // instructions; it is read purely as `[time] words` cue data.
 
 import { apiError, ERROR_CODES } from './errors.js';
+import { nameCorrector, readNameLine } from './name-corrections.js';
 
 // How far a model timestamp may sit from the nearest real cue before the point
 // is treated as invented rather than rounded. Widened for sparse transcripts —
@@ -35,10 +36,18 @@ const TIME_PATTERN = /^(?:(\d{1,3}):)?(\d{1,2}):(\d{2})$/;
 const OVERVIEW_LINE = /^>+\s*(.+)$/;
 const OVERVIEW_LABEL = /^overview\s*[:\u2014-]\s*(.+)$/i;
 
-// The overview is a glance, not a second summary. Anything past this is a model
-// that misread the instruction, and the panel would have to clamp it anyway —
-// so it is cut here, at a sentence boundary where one is available.
-const MAX_OVERVIEW_CHARS = 600;
+// The panel shows the overview whole, so its size is held here: one main point
+// and at most three claims, each about a sentence long. Text past these lengths
+// is a model that misread the instruction, and is cut at a sentence it finished.
+const MAX_LEAD_CHARS = 160;
+const MAX_CLAIM_CHARS = 220;
+const MAX_CLAIMS = 3;
+
+// Explanations of terms: how many a summary may carry, and how long each may be.
+const MAX_TERMS = 8;
+const MAX_TERM_CHARS = 60;
+const MAX_EXPLANATION_CHARS = 280;
+const TERM_LINE = /^@term\s+([^:]+):\s*(.+)$/i;
 
 // A windowed run contributes one line per part; more than this many is not a
 // video summarised in parts, it is a stray ">" on every paragraph.
@@ -122,20 +131,100 @@ export function unwrap(raw) {
   return text.trim();
 }
 
-// Join the overview lines a reply carried into the single paragraph the panel
-// shows, and hold it to a length that belongs above a chapter list.
-function joinOverview(parts) {
-  // Each part of a windowed run contributes its own sentence; a model that
-  // ended one without a full stop would otherwise run it into the next.
-  const text = parts
-    .map((part) => (/[.!?…]$/.test(part) ? part : `${part}.`))
-    .join(' ').replace(/\s+/g, ' ').trim();
-  if (!text) return null;
-  if (text.length <= MAX_OVERVIEW_CHARS) return text;
-  const head = text.slice(0, MAX_OVERVIEW_CHARS);
-  // Prefer ending on a sentence the model actually finished.
+// Cut text to a length that belongs in the panel, preferring to end on a
+// sentence the model actually finished.
+function clip(text, limit) {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= limit) return clean;
+  const head = clean.slice(0, limit);
   const stop = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
-  return stop > MAX_OVERVIEW_CHARS / 2 ? head.slice(0, stop + 1) : `${head.trimEnd()}…`;
+  return stop > 0 ? head.slice(0, stop + 1) : `${head.slice(0, head.lastIndexOf(' ')).trimEnd()}…`;
+}
+
+const sentence = (text) => (/[.!?…।。]["'”’)]*$/u.test(text) ? text : `${text}.`);
+
+// Read the ">" lines as a main point and the claims behind it. A windowed run
+// has no main point of its own: every line is one part's claim.
+function readOverview(lines, windowed) {
+  let lead = null;
+  const claims = [];
+  for (const line of lines) {
+    const label = /\[(\d{1,3}:\d{1,2}(?::\d{2})?)\]/.exec(line)?.[1] || null;
+    const text = line.replace(/\s*\[[\d:]+\]/g, '').replace(/\s+([.,!?])/g, '$1').trim();
+    if (!text) continue;
+    if (!windowed && lead === null) lead = clip(sentence(text), MAX_LEAD_CHARS);
+    else if (label) claims.push({ text: clip(sentence(text), MAX_CLAIM_CHARS), label, seconds: parseTimestamp(label) });
+  }
+  return lead || claims.length ? { lead, claims } : null;
+}
+
+// Keep a few of many, spread from first to last.
+function spread(items, count) {
+  if (items.length <= count) return items;
+  return Array.from({ length: count }, (_, i) => items[Math.round(i * (items.length - 1) / (count - 1))]);
+}
+
+// A claim's time has to be a real moment in the video, like a point's. One that
+// isn't is dropped: a claim that can't be checked is not worth showing.
+function checkOverview(overview, cues, tolerance) {
+  if (!overview) return null;
+  const claims = overview.claims.flatMap((claim) => {
+    if (claim.seconds === null) return [];
+    if (!cues.length) return [claim];
+    const cue = nearestCue(cues, claim.seconds);
+    return Math.abs(cue.seconds - claim.seconds) <= tolerance
+      ? [{ ...claim, seconds: cue.seconds, label: cue.label }] : [];
+  });
+  return overview.lead || claims.length
+    ? { lead: overview.lead, claims: nameSpeaker(spread(claims, MAX_CLAIMS)) } : null;
+}
+
+// "He argues" is only readable once someone has been named. The prompt asks for
+// a name or "The speaker"; this catches the replies that open with a pronoun.
+const SAYS = '(?:argues|claims|predicts|says|warns|advises|believes|explains|suggests|thinks|recommends|describes)';
+function nameSpeaker(claims) {
+  let named = false;
+  return claims.map((claim) => {
+    const text = named ? claim.text : claim.text.replace(new RegExp(`^(?:He|She) (?=(?:also )?${SAYS}\\b)`), 'The speaker ');
+    named ||= new RegExp(`\\b${SAYS}\\b`).test(text);
+    return text === claim.text ? claim : { ...claim, text };
+  });
+}
+
+const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Only a term the viewer will actually meet is kept: it has to appear, as a
+// whole word, in the description of a point that survived.
+function checkTerms(terms, points) {
+  const seen = new Set();
+  return terms.filter(({ term }) => {
+    // "open weights" and "open-weights" are one term.
+    const key = term.toLowerCase().replace(/[\s\p{Pd}]+/gu, ' ');
+    if (seen.has(key)) return false;
+    const whole = new RegExp(`(?<![\\p{L}\\p{N}])${escaped(term)}(?![\\p{L}\\p{N}])`, 'iu');
+    if (!points.some((point) => whole.test(point.description))) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * Read the short reply that carries only an overview (see overviewInstruction)
+ * and check it against the points it was written from.
+ *
+ * @returns {{lead: string|null, claims: Array}|null}
+ */
+export function parseOverview(raw, points) {
+  const lines = unwrap(raw).split('\n').map(cleanLine)
+    .map((line) => OVERVIEW_LINE.exec(line)?.[1]).filter(Boolean);
+  const overview = checkOverview(readOverview(lines, false), points, 0);
+  return overview?.lead ? overview : null;
+}
+
+// The same normalisation the panel applies, so what validates here is what
+// renders there: no backticks, list bullets or bold markers.
+function cleanLine(line) {
+  return line.replace(/`+/g, '').trim().replace(/^[-*•]\s+/, '').replace(/\*\*/g, '').trim();
 }
 
 /**
@@ -143,12 +232,14 @@ function joinOverview(parts) {
  * judging whether the timestamps are real. Exported so the shape can be tested
  * on its own.
  *
- * @returns {{overview: string|null, sections: Array<{heading: string|null, points: Array}>, points: Array}}
+ * @returns {{overview: {lead: string|null, claims: Array}|null, terms: Array, names: Array, sections: Array<{heading: string|null, points: Array}>, points: Array}}
  */
-export function parseSummary(raw) {
+export function parseSummary(raw, { windowed = false } = {}) {
   const sections = [];
   const points = [];
   const overview = [];
+  const terms = [];
+  const names = [];
   const picks = new Set();
   let current = null;
 
@@ -159,12 +250,8 @@ export function parseSummary(raw) {
   };
 
   // Normalised up front rather than in the loop, because an overview line is
-  // recognised partly by what follows it. Same normalisation the renderer
-  // applies, so what validates here is what renders there: no backticks, list
-  // bullets or bold markers.
-  const lines = unwrap(raw).split('\n')
-    .map((line) => line.replace(/`+/g, '').trim().replace(/^[-*•]\s+/, '').replace(/\*\*/g, '').trim())
-    .filter(Boolean);
+  // recognised partly by what follows it.
+  const lines = unwrap(raw).split('\n').map(cleanLine).filter(Boolean);
 
   for (let i = 0; i < lines.length; i++) {
     const clean = lines[i];
@@ -173,6 +260,18 @@ export function parseSummary(raw) {
     // timestamp. It travels only on the point that survives validation.
     if (/^@highlights\b/i.test(clean)) {
       for (const hit of clean.matchAll(/\[([\d:]+)\]/g)) picks.add(hit[1]);
+      continue;
+    }
+
+    // Any other "@" line is a directive that drifted, never a point.
+    if (clean.startsWith('@')) {
+      const name = readNameLine(clean);
+      if (name) { names.push(name); continue; }
+      const hit = TERM_LINE.exec(clean);
+      const term = hit?.[1].replace(/^["'“‘]|["'”’]$/g, '').trim();
+      if (term && term.length <= MAX_TERM_CHARS) {
+        terms.push({ term, explanation: clip(sentence(hit[2].trim()), MAX_EXPLANATION_CHARS) });
+      }
       continue;
     }
 
@@ -189,7 +288,7 @@ export function parseSummary(raw) {
     const gist = OVERVIEW_LINE.exec(clean) || OVERVIEW_LABEL.exec(clean);
     if (gist) {
       const opensAPart = !current || current.points.length === 0 ||
-        (lines[i + 1] || '').startsWith('#');
+        /^[#>]/.test(lines[i + 1] || '');
       if (opensAPart && overview.length < MAX_OVERVIEW_LINES) overview.push(gist[1].trim());
       continue;
     }
@@ -213,16 +312,17 @@ export function parseSummary(raw) {
   for (const point of points) {
     if (picks.has(point.label)) point.highlight = true;
   }
-  return { overview: joinOverview(overview), sections, points };
+  return { overview: readOverview(overview, windowed), terms, names, sections, points };
 }
 
 // Rebuild the canonical text the renderer parses, from the overview and the
-// validated points. The overview travels inside the summary text rather than
-// beside it because that text is the one thing every consumer already carries:
-// the render message, the panel's per-video cache, and a copy of the summary.
-function toText(sections, overview) {
+// validated points. The overview and the terms travel inside the summary text
+// rather than beside it because that text is the one thing every consumer
+// already carries: the render message, the panel's per-video cache, a restore.
+export function toText({ sections, overview, terms = [] }) {
   const lines = [];
-  if (overview) lines.push(`>${overview}`);
+  if (overview?.lead) lines.push(`>${overview.lead}`);
+  for (const claim of overview?.claims || []) lines.push(`>${claim.text} [${claim.label}]`);
   for (const section of sections) {
     if (!section.points.length) continue;
     if (section.heading) lines.push(`#${section.heading}`);
@@ -232,6 +332,7 @@ function toText(sections, overview) {
         : `[${point.label}] - ${point.title}`);
     }
   }
+  for (const { term, explanation } of terms) lines.push(`@term ${term}: ${explanation}`);
   return lines.join('\n');
 }
 
@@ -251,40 +352,25 @@ function coverageGap(points, first, last) {
 }
 
 /**
- * Validate a model response against the transcript it summarises.
+ * Check a parsed reply against the transcript, keeping only what holds up. Never
+ * refuses anything itself, so a reply that is still being written can be read
+ * with it too (see draft-reader.js).
  *
- * Throws a categorised error (see scripts/errors.js) when the output is empty,
- * truncated, unparseable, or timestamped against a timeline that isn't this
- * video's. Otherwise returns the repaired summary: points snapped to their real
- * cues, out-of-range and out-of-order rows dropped, empty sections removed, and
- * the overview line (when the model wrote one) carried in the returned text.
- *
- * @param {string} raw            the model's reply
- * @param {Array}  cues           parseTranscriptCues(transcript)
- * @param {{finishReason?: string}} options
+ * @param {object} parsed  parseSummary(text)
  */
-export function validateSummary(raw, cues = [], options = {}) {
-  const finish = String(options.finishReason || '').toLowerCase();
-  if (finish === 'length' || finish === 'max_tokens') {
-    throw apiError(ERROR_CODES.TRUNCATED, 'The model stopped at its output limit before finishing the summary.');
+export function assemble(parsed, cues, options = {}) {
+  // Names the captions misheard, put right from the uploader's own spelling
+  // before anything below reads the text.
+  const fix = nameCorrector(parsed.names, options.video, cues);
+  for (const section of parsed.sections) if (section.heading) section.heading = fix(section.heading);
+  for (const point of parsed.points) {
+    point.title = fix(point.title);
+    point.description = fix(point.description);
   }
-  if (finish === 'safety' || finish === 'recitation' || finish === 'content_filter' ||
-      finish === 'prohibited_content' || finish === 'blocklist') {
-    throw apiError(ERROR_CODES.BLOCKED, `The provider stopped the response (${finish}).`);
-  }
+  if (parsed.overview?.lead) parsed.overview.lead = fix(parsed.overview.lead);
+  for (const claim of parsed.overview?.claims || []) claim.text = fix(claim.text);
+  for (const entry of parsed.terms) entry.term = fix(entry.term);
 
-  const text = unwrap(raw);
-  if (!text) {
-    throw apiError(ERROR_CODES.BAD_OUTPUT, 'The model returned an empty summary.');
-  }
-
-  const parsed = parseSummary(text);
-  if (parsed.points.length === 0) {
-    throw apiError(ERROR_CODES.BAD_OUTPUT,
-      `No timestamped points could be read from the model's ${text.length}-character reply.`);
-  }
-
-  const warnings = [];
   const tolerance = Math.min(MAX_SNAP_SECONDS, Math.max(BASE_SNAP_SECONDS, medianGap(cues) * 2));
   const first = cues.length ? cues[0].seconds : null;
   const last = cues.length ? cues[cues.length - 1].seconds : null;
@@ -327,6 +413,56 @@ export function validateSummary(raw, cues = [], options = {}) {
   }
 
   const points = sections.flatMap((section) => section.points);
+  // Neither the overview nor the terms can fail a summary. A claim whose time is
+  // not in the video and a term that no description uses are dropped, and a
+  // summary left without either simply renders its chapter list.
+  const overview = checkOverview(parsed.overview, cues, tolerance);
+  const terms = spread(checkTerms(parsed.terms, points), MAX_TERMS);
+  return { sections, points, dropped, overview, terms, names: fix.count || 0 };
+}
+
+/**
+ * Validate a model response against the transcript it summarises.
+ *
+ * Throws a categorised error (see scripts/errors.js) when the output is empty,
+ * truncated, unparseable, or timestamped against a timeline that isn't this
+ * video's. Otherwise returns the repaired summary: points snapped to their real
+ * cues, out-of-range and out-of-order rows dropped, empty sections removed, and
+ * the overview and explained terms (when the model wrote them) carried in the
+ * returned text.
+ *
+ * @param {string} raw            the model's reply
+ * @param {Array}  cues           parseTranscriptCues(transcript)
+ * @param {{finishReason?: string, windowed?: boolean, video?: object}} options
+ *   `windowed` when the reply is several parts joined, each opening with a line
+ *   about its own stretch; `video` is the title and description names are
+ *   corrected from
+ */
+export function validateSummary(raw, cues = [], options = {}) {
+  const finish = String(options.finishReason || '').toLowerCase();
+  if (finish === 'length' || finish === 'max_tokens') {
+    throw apiError(ERROR_CODES.TRUNCATED, 'The model stopped at its output limit before finishing the summary.');
+  }
+  if (finish === 'safety' || finish === 'recitation' || finish === 'content_filter' ||
+      finish === 'prohibited_content' || finish === 'blocklist') {
+    throw apiError(ERROR_CODES.BLOCKED, `The provider stopped the response (${finish}).`);
+  }
+
+  const text = unwrap(raw);
+  if (!text) {
+    throw apiError(ERROR_CODES.BAD_OUTPUT, 'The model returned an empty summary.');
+  }
+
+  const parsed = parseSummary(text, { windowed: options.windowed });
+  if (parsed.points.length === 0) {
+    throw apiError(ERROR_CODES.BAD_OUTPUT,
+      `No timestamped points could be read from the model's ${text.length}-character reply.`);
+  }
+
+  const { sections, points, dropped, overview, terms } = assemble(parsed, cues, options);
+  const warnings = [];
+  const first = cues.length ? cues[0].seconds : null;
+  const last = cues.length ? cues[cues.length - 1].seconds : null;
   const minimum = Math.max(1, Math.ceil(parsed.points.length * MIN_SURVIVING_SHARE));
   if (points.length < minimum) {
     throw apiError(ERROR_CODES.BAD_OUTPUT,
@@ -347,10 +483,5 @@ export function validateSummary(raw, cues = [], options = {}) {
       `${formatTimestamp(largestGap.to)} (${Math.round(largestGap.seconds / 60)} minutes uncovered).`);
   }
 
-  // The overview is the model's own prose about the video, never a timestamp
-  // claim, so nothing here can verify it the way a point is verified. It is
-  // shown as what it is — a summary of what was said — and its absence is not a
-  // failure: an older cached summary, or a reply that skipped the line, simply
-  // renders the chapter list on its own.
-  return { text: toText(sections, parsed.overview), overview: parsed.overview, sections, points, dropped, warnings, largestGap };
+  return { text: toText({ sections, overview, terms }), overview, terms, sections, points, dropped, warnings, largestGap };
 }

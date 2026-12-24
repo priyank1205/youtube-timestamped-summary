@@ -2125,96 +2125,82 @@
     .pane-stick { position: sticky; top: 34px; display: flex; flex-direction: column; }
     .bz-prevwrap { max-width: 412px; }
 
-    /* Refined skin (the default) — tokens are 1:1 with --q-* in
+    /* Refined skin (the default). The tokens are the --q-* ones in
        styles/skin-quiet.css, so the miniature inherits that skin's decisions
        rather than approximating them. */
     .pv {
-      --s: #181818; --raised: #212121; --bd: rgba(255,255,255,0.09);
-      --dv: rgba(255,255,255,0.06); --chip: rgba(255,255,255,0.08);
-      --hov: rgba(255,255,255,0.05);
-      --t1: #f1f1f1; --t2: #aaaaaa; --t3: #8a8a8a;
-      --acc: #cc0000; --acc-t: #ff5c5c; --acc-tint: rgba(255,70,70,0.12);
-      --on-acc: #ffffff;
-      background: var(--s); border: 1px solid var(--bd); border-radius: 12px;
+      --s: #101013; --head: linear-gradient(#1a1a1e, #101013); --bd: rgba(255,255,255,0.1);
+      --dv: rgba(255,255,255,0.075); --chip: rgba(255,255,255,0.08);
+      --t1: #f4f4f6; --t2: #a8a8b1; --t3: #92929c; --body: #cacad2;
+      --acc: #e0182d; --acc-t: #ff7873; --on-acc: #ffffff;
+      background: var(--s); border: 1px solid var(--bd); border-radius: 14px;
       overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.35);
       /* The panel lives inside YouTube and inherits its stack, so the miniature
          asks for the same one instead of the settings page's. */
       font-family: Roboto, Arial, sans-serif; font-size: 13px;
     }
     .pv.lt {
-      --s: #ffffff; --raised: #ffffff; --bd: #e5e5e5; --dv: rgba(0,0,0,0.07);
-      --chip: rgba(0,0,0,0.05); --hov: rgba(0,0,0,0.035);
-      --t1: #0f0f0f; --t2: #606060; --t3: #909090;
-      --acc-t: #cc0000; --acc-tint: rgba(204,0,0,0.07);
+      --s: #ffffff; --head: #ffffff; --bd: rgba(20,20,40,0.13); --dv: rgba(20,20,40,0.09);
+      --chip: rgba(20,20,40,0.055);
+      --t1: #111114; --t2: #5b5b65; --t3: #686873; --body: #3b3b44;
+      --acc: #d3132a; --acc-t: #c00f23;
       box-shadow: 0 1px 3px rgba(0,0,0,0.1);
     }
 
-    /* Header. Both skins draw the same three things — the extension's name,
-       Start over, and the collapse chevron — and only restyle them. */
-    .pv-head { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--dv); }
-    .pv-headleft { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .pv-head b { font-size: 14px; font-weight: 500; color: var(--t1); }
-    .pv-startover {
-      display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto;
-      padding: 3px 9px 3px 7px; border: 1px solid transparent; border-radius: 999px;
-      font-size: 11px; font-weight: 500; line-height: 1; color: var(--t3);
+    /* Header. Both skins draw the same four things (the extension's name, the
+       detail pill, copy and the collapse chevron) and only restyle them. */
+    .pv-head {
+      display: flex; align-items: center; min-height: 50px; box-sizing: border-box;
+      padding: 8px 6px 8px 16px; background: var(--head); border-bottom: 1px solid var(--dv);
     }
-    .pv-startover svg { display: block; flex: 0 0 auto; position: relative; top: -0.5px; }
-    .pv-collapse {
-      margin-left: auto; padding-left: 8px; margin-right: 8px; font-size: 18px;
-      line-height: 1; color: var(--t3); transform: rotate(-90deg);
-    }
-
-    .pv-list { padding: 2px 0 10px; }
-
-    /* The overview card: .yt-gist wrapping .yt-brief. The gist of the whole video
-       in a paragraph and nothing else — Quiet raises it as a slab with the
-       controls under a rule, Classic keeps its bordered card, exactly as the
-       panel does. */
-    .pv-gist { padding: 12px 12px 14px; border-bottom: 1px solid var(--dv); }
-    .pv-brief {
-      background: var(--raised); border: 0; border-radius: 14px;
-      padding: 18px 17px 15px; box-shadow: 0 1px 2px rgba(0,0,0,0.28);
-    }
-    .pv.lt .pv-brief {
-      background: #fbfbfb;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.05);
-    }
-    /* Clamped to three lines, which is what puts Show more there. */
-    .pv-text {
-      font-size: 13.5px; line-height: 1.58; color: var(--t1); margin: 0;
-      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
-    }
-    .pv-acts {
-      display: flex; align-items: center; gap: 8px;
-      margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--dv);
-    }
-    .pv-link { font-size: 12px; line-height: 1.4; color: var(--t3); }
-    .pv-dot { font-size: 12px; color: var(--t3); opacity: 0.6; }
+    .pv-head b { font-size: 14.5px; font-weight: 600; color: var(--t1); white-space: nowrap; }
     .pv-chip {
-      margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
-      padding: 3px 8px; border: 1px solid transparent; border-radius: 999px;
-      background: var(--chip); color: var(--t2);
-      font-size: 11px; font-weight: 500; line-height: 1; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 7px; height: 28px; margin-left: 8px;
+      padding: 0 9px; border-radius: 999px; background: var(--chip); color: var(--t2);
+      font-size: 12px; font-weight: 500; white-space: nowrap;
     }
     .pv-chip svg { display: block; opacity: 0.65; }
+    .pv-bars { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 10px; }
+    .pv-bars i { width: 1.5px; height: 3px; border-radius: 0.5px; background: var(--acc-t); opacity: 0.35; }
+    .pv-bars i.on { height: 6px; opacity: 1; }
+    .pv-bars i.on:nth-child(2) { height: 10px; }
+    .pv-bars i.on:nth-child(3) { height: 5px; }
+    .pv-bars i.on:nth-child(4) { height: 9px; }
+    .pv-bars i.on:nth-child(5) { height: 7px; }
+    .pv-copy { margin-left: auto; padding: 0 4px; color: var(--t2); }
+    .pv-copy svg { display: block; }
+    .pv-collapse {
+      padding: 0 4px; font-size: 18px; line-height: 1; color: var(--t3); transform: rotate(-90deg);
+    }
+
+    .pv-list { padding: 0 0 12px; }
+
+    /* The overview: the main point, then a claim with the time it is said. */
+    .pv-over { padding: 18px 16px 16px; border-bottom: 1px solid var(--dv); }
+    .pv-over h4 {
+      margin: 0; font-size: 17px; line-height: 24px; font-weight: 600;
+      letter-spacing: -0.014em; color: var(--t1); text-wrap: balance;
+    }
+    .pv-over p { margin: 8px 0 0; font-size: 14px; line-height: 23px; color: var(--body); }
+    .pv-at {
+      padding: 2px 6px; border-radius: 999px; background: var(--chip); color: var(--t2);
+      font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; vertical-align: 1px;
+    }
 
     .pv-sec {
-      font-size: 11px; font-weight: 500; color: var(--t3); letter-spacing: 0.7px;
-      text-transform: uppercase; padding: 20px 16px 6px;
+      font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2);
+      padding: 24px 16px 6px;
     }
     .pv-row { display: flex; align-items: center; padding: 12px 16px; position: relative; }
     .pv-row + .pv-row, .pv-desc + .pv-row { border-top: 1px solid var(--dv); }
     .pv-time {
-      position: relative; font-size: 12px; font-weight: 500; color: var(--t2); background: var(--chip);
-      padding: 3px 9px; border-radius: 999px; margin-right: 12px; min-width: 50px;
+      position: relative; font-size: 12px; line-height: 22px; font-weight: 500; color: var(--body); background: var(--chip);
+      padding: 0 7px; border-radius: 999px; margin-right: 12px; min-width: 58px;
       box-sizing: border-box; text-align: center; font-variant-numeric: tabular-nums; flex: 0 0 auto;
     }
     .pv-timetext { display: inline-block; }
-    .pv-row.open .pv-time { background: var(--acc-tint); color: var(--acc-t); }
-    /* The point playing right now, with the hairline showing progress through
-       it — the state the panel is in for most of a video. */
-    .pv-row.now { background: var(--hov); box-shadow: inset 2px 0 0 var(--acc); }
+    /* The point playing right now, with a line showing progress through it:
+       the state the panel is in for most of a video. */
     .pv-row.now .pv-time { background: var(--acc); color: var(--on-acc); }
     /* Refined holds its hover affordance open on the current point: the play
        glyph in, the digits nudged across. */
@@ -2226,11 +2212,10 @@
     }
     .pv-row.now .pv-timetext { transform: translateX(3px); }
     .pv-row.now::after {
-      content: ''; position: absolute; left: 0; bottom: 0; height: 1.5px;
-      width: 38%; background: var(--acc); opacity: 0.55;
+      content: ''; position: absolute; left: 0; bottom: 0; height: 2px;
+      width: 38%; background: var(--acc);
     }
-    .pv-t { font-size: 14px; font-weight: 400; color: var(--t1); line-height: normal; flex: 1; min-width: 0; }
-    .pv-row.open .pv-t, .pv-row.now .pv-t { font-weight: 500; }
+    .pv-t { font-size: 14px; font-weight: 500; color: var(--t1); line-height: normal; flex: 1; min-width: 0; }
     /* One element for the expand control: Refined blanks the glyph and draws a
        chevron over it, which is exactly what the skin does to .yt-expand-btn. */
     .pv-plus { flex: 0 0 auto; font-size: 0; color: var(--t3); padding: 8px 10px; margin-left: 8px; }
@@ -2241,8 +2226,8 @@
     }
     .pv-row.open .pv-plus::after { transform: rotate(-135deg); }
     .pv-desc {
-      font-size: 13px; line-height: 1.55; color: var(--t2);
-      margin: 0 0 0 16px; padding: 2px 16px 14px 12px; border-left: 2px solid var(--dv);
+      font-size: 13.5px; line-height: 21px; color: var(--body);
+      margin: 8px 16px 14px; padding: 1px 0 1px 12px; border-left: 2px solid var(--dv);
     }
     /* Not part of the panel — the rows are trimmed here, and this says by how
        many, so the point count above still means something. */
@@ -2251,28 +2236,22 @@
     /* Original skin — values from styles/content.css: a 16px shell on #0d0d0d
        under a gradient header bar, rows as #1a1a1a cards on #333 at 8px, the
        red time pill, and a section rule that is 12px/700 white at half opacity. */
-    .pv.classic { --s: #0d0d0d; --bd: #333; border-radius: 16px; }
+    .pv.classic { --s: #0d0d0d; --bd: #333; --dv: #333; --t1: #fff; --t2: #b0b0b0; --body: #d4d4d4; border-radius: 16px; }
     .pv.classic .pv-head {
       background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
       border-bottom: 2px solid #591010; border-radius: 16px 16px 0 0;
     }
     .pv.classic .pv-head b { font-size: 15px; font-weight: 700; color: #fff; }
-    .pv.classic .pv-startover { color: #888; opacity: 0.85; }
+    .pv.classic .pv-bars { display: none; }
+    .pv.classic .pv-chip {
+      height: 20px; gap: 4px; padding: 0 8px; border: 1px solid rgba(255,255,255,0.14);
+      font-size: 11px; color: #ededed;
+    }
     .pv.classic .pv-collapse { font-size: 22px; font-weight: 700; color: #888; }
     .pv.classic .pv-list { padding: 0 14px 14px; }
-    .pv.classic .pv-gist { padding: 12px 0; margin-bottom: 4px; border-bottom: 1px solid #333; }
-    .pv.classic .pv-brief {
-      background: #171717; border: 1px solid #333; border-radius: 10px;
-      padding: 13px 14px 11px; box-shadow: none;
-    }
-    .pv.classic .pv-text { color: #e0dcdc; }
-    .pv.classic .pv-acts { margin-top: 8px; padding-top: 0; border-top: 0; }
-    .pv.classic .pv-link { color: #8a8a8a; }
-    .pv.classic .pv-dot { color: #5a5a5a; opacity: 1; }
-    .pv.classic .pv-chip {
-      background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.14); color: #ededed;
-    }
+    .pv.classic .pv-over { padding: 14px 0 12px; }
     .pv.classic .pv-sec {
+      text-transform: uppercase;
       font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.5); letter-spacing: 0.5px;
       padding: 8px 0; margin: 12px 0 8px; border-bottom: 1px solid #333;
     }
@@ -2303,17 +2282,12 @@
     /* Original in light is not the dark panel lightened: content.css turns the
        header into a solid red bar and drops the shell to grey with white cards
        on top, the way YouTube's own light side panels work. */
-    .pv.classic.lt { --s: #f2f2f2; --bd: #dcdcdc; }
+    .pv.classic.lt { --s: #f2f2f2; --bd: #dcdcdc; --dv: #d4d4d4; --t1: #0f0f0f; --t2: #5b5b5b; --body: #383838; }
+    .pv.classic.lt .pv-copy { color: #fff; }
     .pv.classic.lt .pv-head { background: #e41d1d; border-bottom: 1px solid #d2d2d2; }
     .pv.classic.lt .pv-head b { color: #fcfcfc; }
-    .pv.classic.lt .pv-startover { color: #fff; opacity: 0.9; border-color: rgba(255,255,255,0.35); }
     .pv.classic.lt .pv-collapse { color: #fcfcfc; }
-    .pv.classic.lt .pv-gist { border-bottom-color: #d4d4d4; }
-    .pv.classic.lt .pv-brief { background: #fbfbfb; border-color: #e0dcdc; }
-    .pv.classic.lt .pv-text { color: #212121; }
-    .pv.classic.lt .pv-link { color: #606060; }
-    .pv.classic.lt .pv-dot { color: #b0b0b0; }
-    .pv.classic.lt .pv-chip { background: rgba(0,0,0,0.05); border-color: rgba(0,0,0,0.1); color: #3f3f3f; }
+    .pv.classic.lt .pv-chip { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.35); color: #fff; }
     .pv.classic.lt .pv-sec { color: rgba(0,0,0,0.5); border-bottom-color: #d4d4d4; }
     .pv.classic.lt .pv-row { background: #fbfbfb; border-color: #e0e0e0; }
     .pv.classic.lt .pv-row + .pv-row, .pv.classic.lt .pv-desc + .pv-row { border-top-color: #e0e0e0; }
@@ -3099,7 +3073,7 @@
         <p class="privacy-note">
           <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
           Keys stay in this browser and are sent only to the provider they belong to.
-          The transcript goes to whichever provider generates the summary — with
+          The transcript, title and description go to whichever provider generates the summary, with
           <strong>Auto</strong>, that is any provider you have configured here, including
           for members-only videos. Summarizing happens on the provider's servers unless you
           point a custom provider at a local endpoint.
@@ -3192,7 +3166,7 @@
           <div class="bz-flow">
             <div class="bz-fl">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h7"/></svg>
-              <div><b>The transcript</b><span>Only when you press Generate</span></div>
+              <div><b>The transcript, title and description</b><span>Only when you press Generate</span></div>
               <span class="dest">to your AI</span>
             </div>
             <div class="bz-fl">
@@ -3202,11 +3176,11 @@
             </div>
             <div class="bz-fl">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
-              <div><b>Everything else</b><span>Preferences, statistics, what you watch</span></div>
+              <div><b>Everything else</b><span>Preferences, statistics, watch history</span></div>
               <span class="dest none">nowhere</span>
             </div>
           </div>
-          <p class="bz-hint">Summarizing runs on the provider&rsquo;s servers &mdash; a key living on your machine is not the same as AI running on it. With more than one AI configured, Auto sends the transcript to the next one when the first fails, members-only videos included.</p>
+          <p class="bz-hint">Summarizing runs on the provider&rsquo;s servers &mdash; a key living on your machine is not the same as AI running on it. With more than one AI configured, Auto sends the transcript, title and description to the next one when the first fails, members-only videos included.</p>
         </div>
 
         <div class="sec">

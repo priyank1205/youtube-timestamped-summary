@@ -3,11 +3,13 @@
 import { PROVIDERS, REMOVED_PROVIDERS, isRetiredModel, endpointOrigin, hasCredential } from '../scripts/providers.js';
 import { OpenAICompatibleClient } from '../scripts/openai-compatible-client.js';
 import { getPlayerCaptions } from '../scripts/caption-reader.js';
+import { getVideoDetails } from '../scripts/video-details.js';
 import { apiError, classifyError, ERROR_CODES } from '../scripts/errors.js';
 import { parseTranscriptCues, unwrap, validateSummary } from '../scripts/summary-validator.js';
 import { planWindows } from '../scripts/transcript-windows.js';
+import { createDraft, transcriptShape } from '../scripts/draft-reader.js';
 import { planHighlights } from '../scripts/highlight-planner.js';
-import { createCondensedCut } from '../scripts/condensed-editor.js';
+import { addOverview, OVERVIEW_TIMEOUT_MS } from '../scripts/overview-writer.js';
 import { detailEstimate } from '../scripts/constants.js';
 
 // Content scripts can read chrome.storage.local by default, and this store
@@ -217,12 +219,53 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
 async function sendProgress(request, phase, extra = {}) {
   if (!request.tabId) return;
   await sendTabMessage(request.tabId, {
-    action: request.condensed ? 'CONDENSED_PROGRESS' : 'PROGRESS_UPDATE',
+    action: "PROGRESS_UPDATE",
     phase,
     requestId: request.requestId,
     videoId: request.videoId,
     ...extra
   });
+}
+
+// Send the panel what has been written so far, a few times a second at most and
+// only when there is something new in it.
+const DRAFT_EVERY_MS = 120;
+function draftSender(binding, stale, draft) {
+  let timer = null;
+  let last = '';
+  const send = () => {
+    timer = null;
+    if (stale()) return;
+    const data = draft.read();
+    const text = JSON.stringify(data);
+    if (text === last) return;
+    last = text;
+    sendProgress(binding, 'draft', { data }).catch(() => {});
+  };
+  return {
+    onText(index, text, finished) {
+      draft.write(index, text, finished);
+      timer ??= setTimeout(send, DRAFT_EVERY_MS);
+    },
+    // The finished summary carries everything a last draft would.
+    stop() { clearTimeout(timer); }
+  };
+}
+
+// How long this AI usually takes on this computer, so a wait that is normal can
+// say so. The last few times, for videos short enough to be written in one go.
+const SECONDS_KEY = 'WRITING_SECONDS';
+async function usualSeconds(provider, length) {
+  const { [SECONDS_KEY]: all } = await chrome.storage.local.get([SECONDS_KEY]);
+  const past = all?.[`${provider}:${length}`];
+  if (!past?.length) return null;
+  const middle = past.slice().sort((a, b) => a - b)[Math.floor(past.length / 2)];
+  return Math.max(5, Math.round(middle / 5) * 5);
+}
+async function noteSeconds(provider, length, seconds) {
+  const { [SECONDS_KEY]: all = {} } = await chrome.storage.local.get([SECONDS_KEY]);
+  const key = `${provider}:${length}`;
+  await chrome.storage.local.set({ [SECONDS_KEY]: { ...all, [key]: [...(all[key] || []), Math.round(seconds)].slice(-5) } });
 }
 
 // A worker that was running when the helper permission was allowed cannot reach
@@ -261,7 +304,6 @@ async function failAnalysis(request, sendResponse, input, context = {}) {
       'The subscription helper is allowed but still unreachable after restarting the extension.');
   }
   const error = classifyError(input, context);
-  if (request.condensed && input?.cutDetail) error.cutDetail = input.cutDetail;
   console.warn(`Analysis failed [${error.code}] at ${error.stage || 'unknown'} stage:`, error.raw);
   if (request.tabId) await sendProgress(request, "error", { error });
   sendResponse({ success: false, error });
@@ -330,8 +372,8 @@ export async function callWithRetries(call, { shouldStop = () => false, signal, 
 export function retryMessage(code, ms) {
   const seconds = Math.max(1, Math.round(ms / 1000));
   return code === ERROR_CODES.PROVIDER_DOWN
-    ? `The model is busy, trying again in ${seconds}s...`
-    : `Retrying in ${seconds}s...`;
+    ? `The model is busy, trying again in ${seconds}s`
+    : `Trying again in ${seconds}s`;
 }
 
 // Parts that finished in a run that then failed. Without them, Try again after
@@ -385,13 +427,10 @@ export function partCacheFor(run, store = globalThis.chrome?.storage?.session) {
 }
 
 export async function generateWindowed(client, apiKey, windows, allOptions, onProgress, shouldStop) {
-  const { partCache, concurrency = WINDOW_CONCURRENCY, ...options } = allOptions;
+  const { partCache, concurrency = WINDOW_CONCURRENCY, onText, ...options } = allOptions;
   const parts = new Array(windows.length);
   let next = 0;
-  let completed = 0;
   let failure = null;
-
-  const report = () => onProgress(`Generating summary... ${completed}/${windows.length} parts`);
 
   // One window, with attempts held back for the transient case. Running four
   // calls at once is exactly what makes a per-minute limit likely, so the
@@ -402,7 +441,8 @@ export async function generateWindowed(client, apiKey, windows, allOptions, onPr
       // The window's own runtime prices its share of the points, so the
       // video's total is the sum of its parts rather than one capped number.
       durationMinutes: window.durationMinutes,
-      window
+      window,
+      onText: (text) => onText?.(window.index - 1, text)
     }),
     {
       shouldStop,
@@ -423,8 +463,7 @@ export async function generateWindowed(client, apiKey, windows, allOptions, onPr
         const kept = await partCache?.get(window);
         if (kept) {
           parts[index] = kept;
-          completed++;
-          await report();
+          onText?.(index, kept, true);
           continue;
         }
 
@@ -450,9 +489,8 @@ export async function generateWindowed(client, apiKey, windows, allOptions, onPr
         // Stored by index, not appended: parts finish out of order, and the
         // joined timeline has to be the video's order, not the network's.
         parts[index] = text;
+        onText?.(index, text, true);
         await partCache?.set(window, text);
-        completed++;
-        await report();
       } catch (err) {
         failure = failure || err;
         return;
@@ -460,7 +498,7 @@ export async function generateWindowed(client, apiKey, windows, allOptions, onPr
     }
   };
 
-  await report();
+  await onProgress(`Writing ${windows.length} parts at once`);
   await Promise.all(
     Array.from({ length: Math.min(concurrency, windows.length) }, worker)
   );
@@ -742,7 +780,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
     return;
   }
-  if (request.action === "START_ANALYSIS" || request.action === 'START_CONDENSED') {
+  if (request.action === "START_ANALYSIS") {
     // Resolving which video the tab is on is asynchronous, so the port has to
     // be held open for the response.
     startAnalysis(request, sender, sendResponse);
@@ -785,11 +823,7 @@ async function startAnalysis(request, sender, sendResponse) {
   // first await), so the duplicate check above cannot be raced from here.
   // No provider is passed: the panel cannot read settings any more, so the
   // choice is resolved from storage inside handleAnalysis.
-  const binding = {
-    tabId, videoId, requestId, condensed: request.action === 'START_CONDENSED',
-    budget: Number.isInteger(request.budget) && request.budget > 0 && request.budget <= 1800
-      ? request.budget : null
-  };
+  const binding = { tabId, videoId, requestId };
   handleAnalysis(binding, sendResponse, request.length).catch(err => {
     console.warn('Unhandled error in handleAnalysis:', err);
     endRequest(tabId, requestId);
@@ -798,7 +832,7 @@ async function startAnalysis(request, sender, sendResponse) {
 }
 
 async function handleAnalysis(binding, sendResponse, length) {
-  const { tabId, videoId, requestId, condensed } = binding;
+  const { tabId, videoId, requestId } = binding;
 
   const entry = beginRequest(binding);
   const signal = entry.controller.signal;
@@ -879,7 +913,7 @@ async function handleAnalysis(binding, sendResponse, length) {
 
     console.log('Fetching transcript...');
     const transcriptResponse = await getClient(resolvedModel, allProviders)
-      .fetchTranscriptWithRetry(tabId, videoId, 3, { signal, editId: condensed ? requestId : null });
+      .fetchTranscriptWithRetry(tabId, videoId, 3, { signal });
     console.log('Transcript fetched successfully:', transcriptResponse?.success);
     if (stale()) return cancelled();
 
@@ -896,6 +930,18 @@ async function handleAnalysis(binding, sendResponse, length) {
     const cues = parseTranscriptCues(transcriptResponse.data);
     summaryOptions.durationMinutes = cues.length ? cues[cues.length - 1].seconds / 60 : null;
     console.log(`Transcript cues: ${cues.length}, duration (min): ${summaryOptions.durationMinutes}`);
+
+    // What the panel draws the video from while it waits. Sent before anything
+    // else is asked for, so the wait has something true in it from the start.
+    const writer = allProviders[resolvedModel].name.replace(/ subscription$/, '');
+    await sendProgress(binding, "transcript", {
+      data: { ...transcriptShape(cues), writer, usual: await usualSeconds(resolvedModel, summaryOptions.length) }
+    });
+
+    // The uploader's title and description, as background for the summary.
+    summaryOptions.video = await getVideoDetails(tabId, videoId);
+    if (stale()) return cancelled();
+    console.log(`Video details: ${summaryOptions.video ? 'sent with the transcript' : 'not available'}`);
 
     // Long videos are summarised in windows rather than in one request; an
     // empty plan means this one is short enough to go whole. The plan depends
@@ -918,6 +964,7 @@ async function handleAnalysis(binding, sendResponse, length) {
 
     let summary = null;
     let firstFailure = null;
+    let stopDraft = () => {};
 
     for (let i = 0; i < candidates.length; i++) {
       const providerId = candidates[i];
@@ -927,7 +974,7 @@ async function handleAnalysis(binding, sendResponse, length) {
 
       if (i > 0) {
         console.log(`Falling back to ${providerId}...`);
-        await sendProgress(binding, "calling_api", { message: `Trying ${provider.name}...` });
+        await sendProgress(binding, "calling_api", { message: `Trying ${provider.name}` });
       }
       if (stale()) return cancelled();
 
@@ -953,56 +1000,49 @@ async function handleAnalysis(binding, sendResponse, length) {
           lastBeat = now;
           sendProgress(binding, "alive").catch(() => {});
         };
-        if (condensed) {
-          const progress = message => sendProgress(binding, 'editing', { message });
-          const cut = await createCondensedCut(transcriptResponse, {
-            signal, progress, windowing: provider.windowing, budget: binding.budget,
-            cache: partCacheFor(JSON.stringify({ edit: 1, videoId, providerId, model: summaryOptions.modelId })),
-            // Do not delay a finished edit with retries for optional transition copy.
-            askBridges: (editorInstruction, data, responseJsonSchema) => client.callAPI(apiKey, data, {
-              ...summaryOptions, editorInstruction, responseJsonSchema, onActivity,
-              signal: AbortSignal.any([signal, AbortSignal.timeout(30000)])
-            }),
-            ask: (editorInstruction, data, responseJsonSchema) => callWithRetries(
-              () => client.callAPI(apiKey, data, {
-                ...summaryOptions, editorInstruction, responseJsonSchema, signal, onActivity
-              }),
-              { signal, shouldStop: stale, label: 'Video edit',
-                onWait: (code, ms) => progress(retryMessage(code, ms)) })
-          });
-          if (stale()) return cancelled();
-          endRequest(tabId, requestId);
-          sendResponse({ success: true, requestId, videoId, cut });
-          return;
-        }
         const windows = planFor(provider);
+        const { onText, stop } = draftSender(binding, stale,
+          createDraft({ cues, video: summaryOptions.video, parts: windows.length }));
+        stopDraft = stop;
+        const askedAt = Date.now();
         const reply = windows.length
           ? await generateWindowed(client, apiKey, windows, {
-              ...summaryOptions, signal, onActivity,
+              ...summaryOptions, signal, onActivity, onText,
               concurrency: provider.windowing?.concurrency,
               partCache: partCacheFor(JSON.stringify({ videoId, providerId, ...summaryOptions }))
             },
               (message) => sendProgress(binding, "calling_api", { message }),
               stale)
           : await callWithRetries(
-              () => client.callAPI(apiKey, transcriptResponse.data, { ...summaryOptions, signal, onActivity }),
+              () => client.callAPI(apiKey, transcriptResponse.data, { ...summaryOptions, signal, onActivity, onText: (text) => onText(0, text) }),
               {
                 shouldStop: stale,
                 signal,
                 label: providerId,
                 onWait: (code, ms) => sendProgress(binding, "calling_api", { message: retryMessage(code, ms) })
               });
+        stopDraft();
         if (stale()) return cancelled();
+        if (!windows.length) noteSeconds(providerId, summaryOptions.length, (Date.now() - askedAt) / 1000).catch(() => {});
 
         // A reply is not a summary until its timestamps have been checked
         // against the cues above. Anything empty, cut off, unparseable or
         // timestamped against another timeline is refused here, before the
         // panel is told the run succeeded.
-        const validated = validateSummary(reply?.text ?? reply, cues, { finishReason: reply?.finishReason });
+        const validated = validateSummary(reply?.text ?? reply, cues, { finishReason: reply?.finishReason, windowed: windows.length > 0, video: summaryOptions.video });
         validated.warnings.forEach((warning) => console.warn(`[${providerId}] ${warning}`));
+        if (windows.length) {
+          await sendProgress(binding, "calling_api", { message: 'Writing the overview' });
+          await addOverview(validated, (instruction, points) => client.callAPI(apiKey, points, {
+            modelId: summaryOptions.modelId, instruction, onActivity,
+            signal: AbortSignal.any([signal, AbortSignal.timeout(OVERVIEW_TIMEOUT_MS)])
+          }));
+          if (stale()) return cancelled();
+        }
         summary = validated;
         break;
       } catch (apiErr) {
+        stopDraft();
         if (stale()) return cancelled();
         console.warn(`${providerId} failed:`, apiErr.message);
         if (!firstFailure) {
@@ -1041,12 +1081,11 @@ async function handleAnalysis(binding, sendResponse, length) {
       length: summaryOptions.length,
       language: summaryOptions.language || 'en',
       points: summary.points.length,
+      // How the panel names the model: a subscription's own default has no name
+      // of its own to show.
+      writer: summaryOptions.modelId === 'default'
+        ? allProviders[resolvedModel].name.replace(/ subscription$/, '') : summaryOptions.modelId,
       highlights: planHighlights(summary, cues),
-      canCondense: cues.length > 1 && cues.at(-1).seconds - cues[0].seconds >= 60,
-      captionSpan: cues.length ? cues.at(-1).seconds - cues[0].seconds : 0,
-      // The panel's briefing rail reports the video's length. It reads the
-      // player when there is one; this covers a render that beats the player.
-      durationMinutes: summaryOptions.durationMinutes,
       generatedAt: Date.now()
     };
     console.log('Sending RENDER_TIMESTAMPS');

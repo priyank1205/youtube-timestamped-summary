@@ -1,6 +1,6 @@
-// Build every cut from the same validated outline. Only clip ranges and titles
+// The short version: play the summary's best moments and skip the rest. Built
+// from the validated outline, with no extra request. Only clip ranges and titles
 // cross into the panel. The transcript stays in the generation pipeline.
-import './cut-planner.js';
 
 const MAX_CLIP = 120;
 const CUTS = [
@@ -91,8 +91,9 @@ function fitClips(selected, budget) {
 export function planHighlights(summary, cues) {
   if (!cues.length) return [];
   const duration = cues.at(-1).seconds - cues[0].seconds;
-  const options = globalThis.YTCutPlanner.presets(duration);
-  const cuts = CUTS.filter(cut => options.includes(cut.minutes * 60));
+  // Never longer than half the video, and never more than a few to choose from.
+  const fits = CUTS.filter(cut => cut.minutes * 60 <= Math.floor(duration / 2));
+  const cuts = fits.slice(fits.at(-1)?.minutes === 15 ? -4 : -3);
   if (!cuts.length) return [];
   const candidates = new Map();
   const plans = [];

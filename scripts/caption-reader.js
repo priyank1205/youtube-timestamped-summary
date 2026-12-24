@@ -2,7 +2,7 @@
 // inside this function: injected functions do not retain their module scope.
 // Only reads the current player's metadata and fetches its caption resources;
 // never toggles CC, seeks playback, or calls a separate player API.
-export async function readPlayerCaptions(videoId, capturedOnly = false) {
+export async function readPlayerCaptions(videoId) {
   // Codes are the string values of ERROR_CODES in scripts/errors.js. This
   // function is injected into the MAIN world, so it cannot reference imports:
   // the codes travel as literals and the service worker categorises them.
@@ -37,14 +37,9 @@ export async function readPlayerCaptions(videoId, capturedOnly = false) {
 
   function parseCaptions(body) {
     const cues = [];
-    function add(start, text, parts = [], duration) {
+    function add(start, text) {
       const clean = text.replace(/\s+/g, ' ').trim();
-      if (!Number.isFinite(start) || start < 0 || !clean) return;
-      const spans = parts.length ? parts : [[start, clean]];
-      if (Number.isFinite(duration) && duration > 0 && start + duration > spans.at(-1)[0]) {
-        spans.at(-1).push(start + duration);
-      }
-      cues.push({ start, text: clean, spans });
+      if (Number.isFinite(start) && start >= 0 && clean) cues.push({ start, text: clean });
     }
     if (body.trimStart().startsWith('{')) {
       const json = JSON.parse(body);
@@ -53,31 +48,7 @@ export async function readPlayerCaptions(videoId, capturedOnly = false) {
         if (typeof event.tStartMs !== 'number' || !Array.isArray(event.segs)) continue;
         // JSON3 includes window/formatting events without speech, and ASR
         // splits sentences into word segments. Preserve all spoken segments.
-        // Keep real word offsets at sentence, pause and speaker boundaries.
-        // The ordinary summary still receives the original whole cue.
-        let text = '', last = 0;
-        const parts = [];
-        for (const seg of event.segs) {
-          if (typeof seg.utf8 !== 'string') continue;
-          const offset = seg.tOffsetMs;
-          if (Number.isFinite(offset) && offset > last && offset < 60000) {
-            if (text.trim() && (/[.!?。！？।]["'”’)]*\s*$/u.test(text) ||
-                offset - last >= 1200 || /^\s*>>/.test(seg.utf8))) {
-              parts.push([event.tStartMs + offset, text.length]);
-            }
-            last = offset;
-          }
-          text += seg.utf8;
-        }
-        let cursor = 0, ms = event.tStartMs;
-        const spans = [];
-        for (const [next, end] of parts) {
-          spans.push([ms, text.slice(cursor, end).trim()]);
-          cursor = end;
-          ms = next;
-        }
-        if (parts.length) spans.push([ms, text.slice(cursor).trim()]);
-        add(event.tStartMs, text, spans, event.dDurationMs);
+        add(event.tStartMs, event.segs.map(s => typeof s.utf8 === 'string' ? s.utf8 : '').join(''));
       }
     } else {
       const xml = new DOMParser().parseFromString(body, 'text/xml');
@@ -89,25 +60,17 @@ export async function readPlayerCaptions(videoId, capturedOnly = false) {
         if (!rawStart?.trim()) continue;
         // SRV3 paragraphs may contain word-level <s> elements and <br>.
         for (const br of cue.querySelectorAll('br')) br.replaceWith(' ');
-        const factor = root === 'transcript' ? 1000 : 1;
-        const duration = Number(cue.getAttribute(root === 'transcript' ? 'dur' : 'd')) * factor;
-        add(Number(rawStart) * factor, cue.textContent || '', [], duration);
+        add(Number(rawStart) * (root === 'transcript' ? 1000 : 1), cue.textContent || '');
       }
     }
     cues.sort((a, b) => a.start - b.start);
     const seen = new Set();
-    const unique = cues.filter(cue => {
+    return cues.filter(cue => {
       const key = `${cue.start}\n${cue.text}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
-    });
-    if (!unique.length) return null;
-    return {
-      success: true,
-      data: unique.map(cue => `[${timestamp(cue.start)}] ${cue.text}\n`).join(''),
-      timings: unique.flatMap(cue => cue.spans)
-    };
+    }).map(cue => `[${timestamp(cue.start)}] ${cue.text}\n`).join('');
   }
 
   try {
@@ -148,7 +111,7 @@ export async function readPlayerCaptions(videoId, capturedOnly = false) {
           if (entry.videoId !== videoId || typeof entry.body !== 'string') continue;
           try {
             const data = parseCaptions(entry.body);
-            if (data) return data;
+            if (data) return { success: true, data };
           } catch { /* Another captured track may be readable. */ }
         }
       } catch { /* Capture is optional; older tabs can still try URL fallback. */ }
@@ -157,7 +120,6 @@ export async function readPlayerCaptions(videoId, capturedOnly = false) {
     if (stale()) return failure(changedError, 'video_changed');
     const captured = readCaptured();
     if (captured) return captured;
-    if (capturedOnly) return failure('No captured captions.');
     const candidates = [];
     const seenURLs = new Set();
     function enqueue(raw, preferJSON = false) {
@@ -199,7 +161,7 @@ export async function readPlayerCaptions(videoId, capturedOnly = false) {
         const body = await result.text();
         if (stale()) return failure(changedError, 'video_changed');
         const data = parseCaptions(body);
-        if (data) return data;
+        if (data) return { success: true, data };
       } catch { /* Expired signatures, blocked requests, empty/invalid responses: try next track. */ }
       finally { clearTimeout(timer); }
     }
@@ -250,7 +212,7 @@ export async function getPlayerCaptions(request, sender) {
       target: { tabId: sender.tab.id, frameIds: [0] },
       world: 'MAIN',
       func: readPlayerCaptions,
-      args: [request.videoId, request.capturedOnly === true]
+      args: [request.videoId]
     });
     return results[0]?.result || { success: false, error: 'Could not read player captions. Please refresh and try again.', code: 'captions_unreadable' };
   } catch {

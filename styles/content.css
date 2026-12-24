@@ -70,7 +70,8 @@
   position: relative; /* positioning context for the first-run settings hint */
 }
 
-.yt-timestamps-container.yt-has-summary {
+.yt-timestamps-container.yt-has-summary,
+.yt-timestamps-container:has(.yt-live-writing) {
   margin-bottom: 24px;
 }
 
@@ -152,48 +153,6 @@
   opacity: 1;
   transform: rotate(30deg);
   color: #ccc;
-}
-
-/* "Start over" — next to the title on the summary header. Labelled, because the
-   action discards a summary that cost an API call: an icon alone left people
-   guessing between "regenerate" and "refresh". */
-.yt-timestamps-panel-header .yt-reset-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px 3px 7px;
-  margin: 0;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  cursor: pointer;
-  color: #888;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  opacity: 0.85;
-  transition: opacity 0.2s ease, color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
-}
-
-.yt-timestamps-panel-header .yt-reset-btn svg {
-  display: block;
-  flex: 0 0 auto;
-  position: relative;
-  top: -0.5px;
-}
-
-.yt-timestamps-panel-header .yt-reset-btn:hover {
-  opacity: 1;
-  color: #ff6b6b;
-  background: rgba(255, 77, 77, 0.1);
-  border-color: rgba(255, 77, 77, 0.32);
-}
-
-.yt-timestamps-panel-header .yt-reset-btn:focus-visible {
-  outline: 2px solid #ff6b6b;
-  outline-offset: 2px;
 }
 
 /* Accordion Toggle Icon */
@@ -291,17 +250,6 @@
 .yt-detail-chip.open {
   background: rgba(255, 255, 255, 0.16);
   border-color: rgba(255, 77, 77, 0.65);
-}
-
-/* Static badge (generated-summary header) — read-only, no caret/hover. */
-.yt-detail-chip-static {
-  padding: 3px 9px;
-  cursor: default;
-}
-
-.yt-detail-chip-static:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
 }
 
 .yt-detail-chip-caret {
@@ -613,406 +561,6 @@
   padding: 0 14px 14px;
 }
 
-/* Watch highlights. The chooser scrolls with the overview. The small player
-   takes its place under the fixed header for the duration of a cut. */
-.yt-timestamps-container {
-  --hl-bg: #0d0d0d;
-  --hl-ink: #f2f2f2;
-  --hl-muted: #b5b5b5;
-  --hl-line: #333;
-  --hl-well: #202020;
-  --hl-chip: #424242;
-  --hl-red: #ff6868;
-}
-.yt-timestamps-container.yt-theme-light {
-  --hl-bg: #f2f2f2;
-  --hl-ink: #171717;
-  --hl-muted: #606060;
-  --hl-line: #e2e2e2;
-  --hl-well: #ededed;
-  --hl-chip: #fff;
-  --hl-red: #c00;
-}
-.yt-hl-entry, .yt-hl-player, .yt-hl-playlist {
-  --hl-tint: color-mix(in srgb, var(--hl-red) 11%, transparent);
-  color: var(--hl-ink);
-  font: 400 13px/1.4 Roboto, Arial, sans-serif;
-  font-variant-numeric: tabular-nums;
-  border-bottom: 1px solid var(--hl-line);
-  padding: 8px 0;
-}
-.yt-hl-player { flex: none; padding: 10px 16px 0; container-type: inline-size; }
-.yt-hl-entry { container-type: inline-size; }
-.yt-timestamps-panel :is(.yt-hl-entry,.yt-hl-player,.yt-hl-playlist)[hidden],
-.yt-timestamps-panel :is(.yt-hl-entry,.yt-hl-player,.yt-hl-playlist) [hidden] { display: none !important; }
-.yt-hl-line, .yt-hl-transport, .yt-hl-info {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.yt-hl-line { flex-wrap: wrap; }
-:is(.yt-hl-entry,.yt-hl-player,.yt-hl-playlist) button {
-  background: transparent;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 8px;
-  color: inherit;
-  font: inherit;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 30px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-:is(.yt-hl-entry,.yt-hl-player,.yt-hl-playlist) button:where(:hover:not(:disabled)) { background: var(--hl-well); }
-:is(.yt-hl-entry,.yt-hl-player,.yt-hl-playlist) button:focus-visible { outline: 2px solid var(--hl-red); outline-offset: 1px; }
-.yt-hl-watch { gap: 8px; }
-.yt-hl-watch::before, .yt-hl-cue::before, .yt-hl-next::before, .yt-hl-previous::after, .yt-hl-paused::before {
-  content: '';
-  width: 10px;
-  height: 12px;
-  background: currentColor;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-}
-.yt-hl-watch::before { color: var(--hl-red); }
-.yt-hl-picker { display: flex; align-items: center; gap: 8px; padding: 3px 0 8px; }
-.yt-hl-editor .yt-hl-picker { padding: 12px 0 0; }
-.yt-hl-caption { font-size: 12px; color: var(--hl-muted); white-space: nowrap; }
-.yt-hl-choices { display: flex; flex: 1; padding: 3px; background: var(--hl-well); border-radius: 10px; }
-.yt-hl-choices .yt-hl-choice {
-  flex: 1;
-  flex-direction: column;
-  min-height: 25px;
-  font-size: 12px;
-  border-radius: 7px;
-  padding: 4px;
-  color: var(--hl-muted);
-}
-.yt-hl-score { font-size: 11px; font-weight: 400; }
-.yt-hl-choice[aria-pressed=true] .yt-hl-score { color: var(--hl-red); }
-.yt-hl-quick .yt-hl-expand { margin-left: auto; }
-.yt-hl-choices .yt-hl-choice:hover { color: var(--hl-ink); }
-.yt-hl-choices button.yt-hl-choice[aria-pressed=true] {
-  background: var(--hl-chip);
-  color: var(--hl-ink);
-  box-shadow: 0 1px 4px #0002;
-}
-.yt-hl-expand[aria-expanded=true] svg { transform: rotate(180deg); }
-.yt-hl-notice:not(:empty), .yt-hl-duration { padding: 10px 6px 5px; color: var(--hl-muted); font-size: 12px; }
-.yt-hl-entry .yt-hl-clip {
-  display: grid;
-  grid-template-columns: 106px 1fr;
-  align-items: baseline;
-  padding: 7px 6px;
-  gap: 6px;
-  width: 100%;
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.yt-hl-range { color: var(--hl-muted); font-size: 12px; font-weight: 400; }
-.yt-hl-clip:hover .yt-hl-range, .yt-hl-number { color: var(--hl-red); }
-.yt-hl-number { font-weight: 500; white-space: nowrap; margin-right: 4px; }
-
-.yt-hl-info :is(.yt-hl-blend, .yt-hl-bridges) {
-  flex: none;
-  gap: 7px;
-  padding: 0 8px;
-  min-height: 23px;
-  font-size: 11px;
-  border-radius: 12px;
-  color: var(--hl-muted);
-}
-.yt-hl-blend::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  margin-right: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 5px 0 color-mix(in srgb, currentColor 45%, transparent);
-}
-.yt-hl-bridges::before {
-  content: '';
-  width: 3px;
-  height: 10px;
-  border-radius: 2px;
-  background: currentColor;
-}
-.yt-hl-info :is(.yt-hl-blend,.yt-hl-bridges)[aria-pressed=true] { color: var(--hl-ink); background: var(--hl-well); }
-:is(.yt-hl-blend,.yt-hl-bridges)[aria-pressed=true]::before { color: var(--hl-red); }
-#movie_player canvas.yt-cut-dissolve {
-  position: absolute;
-  pointer-events: none;
-  user-select: none;
-  z-index: 1;
-}
-#movie_player:is(.ad-showing, .ad-interrupting) canvas.yt-cut-dissolve { display: none; }
-:is(#movie_player, .html5-video-player) .yt-cut-bridge {
-  position: absolute;
-  inset: 10% 4% auto;
-  /* YouTube can stack the video container above low-index children. Keep
-     the card inside the player so it also works in theater and fullscreen. */
-  z-index: 2147483646;
-  display: block;
-  visibility: visible;
-  white-space: normal;
-  isolation: isolate;
-  pointer-events: none;
-  user-select: none;
-  container-type: inline-size;
-  color: white;
-  text-align: left;
-  font-family: Roboto, Arial, sans-serif;
-  animation: yt-bridge-in 300ms cubic-bezier(.18,.68,.32,1) both,
-    yt-bridge-out 250ms ease-in calc(var(--bridge-duration) - 250ms) forwards;
-}
-:is(#movie_player, .html5-video-player) .yt-cut-bridge::before {
-  content: '';
-  position: absolute;
-  inset: -1.65cqw auto -1.65cqw 0;
-  width: min(100%, max(300px, 48%));
-  z-index: -1;
-  background: linear-gradient(105deg, rgb(12 13 16 / 96%), rgb(12 13 16 / 84%));
-  border-radius: max(7px, 1.1cqw);
-  box-shadow: 0 5px 24px #0002;
-}
-:is(#movie_player, .html5-video-player) .yt-cut-bridge > * {
-  box-sizing: border-box;
-  width: min(100%, max(300px, 48%));
-  padding: 0 max(14px, 2cqw);
-}
-:is(#movie_player, .html5-video-player) .yt-cut-bridge.yt-cut-topic::before,
-:is(#movie_player, .html5-video-player) .yt-cut-bridge.yt-cut-topic > * {
-  width: min(100%, max(215px, 36%));
-}
-:is(#movie_player, .html5-video-player) .yt-cut-bridge > div {
-  display: flex;
-  gap: .65em;
-  align-items: center;
-  font-size: max(10px, 1.32cqw);
-  line-height: 1.2;
-  letter-spacing: .075em;
-  text-transform: uppercase;
-  font-weight: 600;
-  margin-bottom: .65em;
-}
-:is(#movie_player, .html5-video-player) .yt-cut-bridge > div::before {
-  content: '';
-  flex: 0 0 max(3px, .35cqw);
-  height: 1em;
-  background: #ff5b62;
-  border-radius: 2px;
-}
-:is(#movie_player, .html5-video-player) .yt-cut-bridge span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:is(#movie_player, .html5-video-player) .yt-cut-bridge span:first-child:not(:only-child) { color: #bdc0c7; }
-:is(#movie_player, .html5-video-player) .yt-cut-bridge b { color: #ff6970; flex: none; }
-:is(#movie_player, .html5-video-player) .yt-cut-bridge > div b + span { color: #dedfe4; }
-:is(#movie_player, .html5-video-player) .yt-cut-bridge strong {
-  display: block;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-  font-size: max(15px, 2.65cqw);
-  font-weight: 600;
-  letter-spacing: -.018em;
-  line-height: 1.26;
-  animation: yt-bridge-copy 300ms 75ms cubic-bezier(.18,.68,.32,1) both;
-}
-:is(#movie_player, .html5-video-player) .yt-cut-bridge mark {
-  color: #ff878b;
-  font: inherit;
-  background: transparent;
-}
-:is(#movie_player, .html5-video-player) .yt-cut-comparison {
-  display: grid;
-  gap: .45em;
-  margin-top: .8em;
-  font: 600 max(12px, 1.85cqw)/1.1 Roboto, Arial, sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-.yt-cut-comparison > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 8em;
-  gap: 1em;
-  align-items: center;
-}
-.yt-cut-comparison span { text-align: right; }
-.yt-cut-comparison i {
-  display: block;
-  height: .55em;
-  background: #c1c6ce;
-  border-radius: 2px;
-  max-width: 100%;
-  animation: yt-bridge-bar 480ms 220ms cubic-bezier(.2,.7,.3,1) both;
-}
-.yt-cut-comparison > div:last-child i { background: #ff6167; animation-delay: 380ms; }
-@container (max-width: 440px) {
-  :is(#movie_player, .html5-video-player) .yt-cut-bridge .yt-cut-comparison { display: none; }
-}
-:is(#movie_player, .html5-video-player):is(.ad-showing, .ad-interrupting) .yt-cut-bridge { display: none; }
-@keyframes yt-bridge-in {
-  from { opacity: 0; transform: translateY(.6cqw); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes yt-bridge-copy { from { opacity: 0; transform: translateY(.5em); } }
-@keyframes yt-bridge-bar { from { max-width: 0; } to { max-width: 100%; } }
-@keyframes yt-bridge-out { to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  :is(#movie_player, .html5-video-player) .yt-cut-bridge,
-  :is(#movie_player, .html5-video-player) .yt-cut-bridge :is(strong,i) { animation: none; }
-  #movie_player canvas.yt-cut-dissolve, .yt-hl-info .yt-hl-blend { display: none; }
-}
-.yt-hl-transport .yt-hl-toggle:hover:not(:disabled) { opacity: .86; }
-.yt-hl-transport button:disabled { opacity: 0.3; cursor: default; }
-.yt-hl-previous::after { transform: rotate(180deg); }
-.yt-hl-previous::before, .yt-hl-next::after { content: ''; width: 2px; height: 12px; background: currentColor; }
-.yt-hl-toggle:not(.yt-hl-paused)::before { content: ''; width: 4px; height: 12px; border-inline: 3px solid currentColor; box-sizing: content-box; }
-
-
-/* The briefing card — what this summary is, above the chapter list: the
-   overview, then a rail of the figures behind it. Three lines collapsed;
-   "Show more" is revealed by ui-builder.js only when the text is clipped. */
-.yt-gist {
-  padding: 12px 0 12px;
-  border-bottom: 1px solid #333;
-  margin-bottom: 4px;
-}
-
-/* The one raised surface in the panel: a fill and a hairline, never a shadow —
-   inside a 402px column a shadow reads as a modal. */
-.yt-brief {
-  background: #171717;
-  border: 1px solid #333;
-  border-radius: 10px;
-  padding: 13px 14px 11px;
-}
-
-.yt-gist-text {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #e0dcdc;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-
-.yt-brief.yt-gist-expanded .yt-gist-text {
-  display: block;
-  overflow: visible;
-  -webkit-line-clamp: none;
-}
-
-/* Detail level, next to the numbers it explains. Pressing it discloses the
-   model and the summary's age. */
-.yt-brief-detail {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.08);
-  color: #ededed;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease;
-}
-
-.yt-gist-actions-solo .yt-brief-detail { margin-left: 0; }
-
-.yt-brief-detail:hover,
-.yt-brief-detail.yt-open {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.26);
-}
-
-.yt-brief-detail-static {
-  cursor: default;
-}
-
-.yt-brief-detail-static:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
-}
-
-.yt-brief-detail:focus-visible {
-  outline: 2px solid #ff6b6b;
-  outline-offset: 2px;
-}
-
-.yt-brief-caret {
-  display: flex;
-  align-items: center;
-  opacity: 0.65;
-  transition: transform 0.18s ease;
-}
-
-.yt-brief-detail.yt-open .yt-brief-caret {
-  transform: rotate(180deg);
-}
-
-.yt-brief-meta {
-  margin-top: 9px;
-  font-size: 11px;
-  line-height: 1.45;
-  color: #8a8a8a;
-  word-break: break-word;
-}
-
-.yt-brief-meta[hidden] {
-  display: none;
-}
-
-.yt-gist-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-/* The toggle and its separator are hidden by the `hidden` property; say so at a
-   specificity YouTube's own button rules can't undo. */
-.yt-gist-actions [hidden] {
-  display: none;
-}
-
-.yt-gist-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  font-size: 12px;
-  line-height: 1.4;
-  color: #8a8a8a;
-  cursor: pointer;
-  transition: color 0.15s ease;
-}
-
-.yt-gist-link:hover {
-  color: #e0dcdc;
-  text-decoration: underline;
-}
-
-.yt-gist-link:focus-visible {
-  outline: 2px solid #ff6b6b;
-  outline-offset: 2px;
-  border-radius: 3px;
-}
-
-.yt-gist-sep {
-  color: #5a5a5a;
-  font-size: 12px;
-}
-
 /* Glow effect for timestamp items */
 .yt-glow-border {
   position: absolute;
@@ -1029,24 +577,6 @@
 
 .yt-timestamp-item:hover .yt-glow-border {
   box-shadow: 0 0 12px rgba(255, 0, 0, 0.5);
-}
-
-/* Spinner Animation */
-@keyframes yt-spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-.yt-spinner {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border: 2px solid #666;
-  border-top-color: #fff;
-  border-radius: 50%;
-  animation: yt-spin 0.6s linear infinite;
-  vertical-align: middle;
-  margin-right: 6px;
 }
 
 /* Generate Button States */
@@ -1192,20 +722,6 @@
   color: #fff;
 }
 
-/* "Start over" sits on the red light-theme header bar — keep it white. */
-.yt-timestamps-container.yt-theme-light .yt-timestamps-panel-header .yt-reset-btn {
-  color: #fff;
-  opacity: 0.9;
-  border-color: rgba(255, 255, 255, 0.35);
-}
-
-.yt-timestamps-container.yt-theme-light .yt-timestamps-panel-header .yt-reset-btn:hover {
-  color: #fff;
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.6);
-}
-
 .yt-timestamps-container.yt-theme-light .yt-accordion-toggle-icon {
   color: #fcfcfc;
 }
@@ -1215,54 +731,6 @@
   color: rgba(0, 0, 0, 0.5) !important;
   opacity: 1 !important;
   border-bottom-color: #d4d4d4 !important;
-}
-
-/* Briefing card */
-.yt-timestamps-container.yt-theme-light .yt-gist {
-  border-bottom-color: #d4d4d4;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-brief {
-  background: #fbfbfb;
-  border-color: #e0dcdc;
-}
-
-
-.yt-timestamps-container.yt-theme-light .yt-brief-detail {
-  background: rgba(0, 0, 0, 0.05);
-  border-color: rgba(0, 0, 0, 0.1);
-  color: #3f3f3f;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-brief-detail:hover,
-.yt-timestamps-container.yt-theme-light .yt-brief-detail.yt-open {
-  background: rgba(0, 0, 0, 0.09);
-  border-color: rgba(0, 0, 0, 0.18);
-}
-
-.yt-timestamps-container.yt-theme-light .yt-brief-detail-static:hover {
-  background: rgba(0, 0, 0, 0.05);
-  border-color: rgba(0, 0, 0, 0.1);
-}
-
-.yt-timestamps-container.yt-theme-light .yt-brief-meta {
-  color: #767676;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-gist-text {
-  color: #212121;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-gist-link {
-  color: #606060;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-gist-link:hover {
-  color: #0f0f0f;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-gist-sep {
-  color: #b0b0b0;
 }
 
 /* Accordion (expanded description) — nested detail under a white item, so a
@@ -1293,11 +761,6 @@
 .yt-timestamps-container.yt-theme-light .yt-detail-chip.open {
   background: rgba(255, 255, 255, 0.32);
   border-color: #fff;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-detail-chip-static:hover {
-  background: rgba(255, 255, 255, 0.18);
-  border-color: rgba(255, 255, 255, 0.4);
 }
 
 /* "Detail" popover — white card floating on the light panel */
@@ -1401,11 +864,6 @@
 }
 
 /* Spinner (shown inside the light button) */
-.yt-timestamps-container.yt-theme-light .yt-spinner {
-  border-color: #e0a0a0;
-  border-top-color: #cc0000;
-}
-
 /* Error block (light) */
 .yt-timestamps-container.yt-theme-light .yt-error-block {
   background: #fff5f5;
@@ -1807,365 +1265,937 @@
   background: #cc0000;
 }
 
-/* Condensed cut. Only one scroll area, whether reading, editing or playing. */
-.yt-hl-editing:not(.yt-hl-playing) .yt-timestamps-list > :not(.yt-hl-entry),
-.yt-hl-show-list > .yt-timestamps-list { display: none !important; }
-.yt-hl-editing, .yt-hl-playing { overflow-anchor: none; }
-.yt-hl-icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.yt-hl-editor > .yt-hl-line { gap: 10px; flex-wrap: nowrap; }
-.yt-hl-emblem {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  color: var(--hl-red);
-  background: var(--hl-tint);
-  border-radius: 11px;
-}
-.yt-hl-emblem .yt-hl-icon { width: 19px; height: 19px; }
-.yt-hl-heading { min-width: 0; margin-right: auto; }
-.yt-hl-cut-title, .yt-hl-title { font-size: 15px; font-weight: 600; letter-spacing: -.2px; }
-.yt-hl-status, .yt-hl-detail { font-size: 12px; color: var(--hl-muted); margin-top: 2px; overflow-wrap: anywhere; }
-.yt-hl-editor .yt-hl-create, .yt-hl-editor > .yt-hl-line .yt-hl-watch, .yt-hl-finished .yt-hl-watch {
-  background: var(--hl-ink);
-  color: var(--hl-bg);
-  padding: 0 15px;
-  border-radius: 20px;
-  min-height: 35px;
-  font-weight: 600;
-}
-.yt-hl-editor > .yt-hl-line .yt-hl-watch::before, .yt-hl-finished .yt-hl-watch::before {
-  color: currentColor;
-  width: 9px;
-  height: 11px;
-}
-.yt-hl-editor > .yt-hl-line button:hover:not(:disabled), .yt-hl-finished .yt-hl-watch:hover { opacity: .88; }
-.yt-hl-editor button:disabled { opacity: .5; cursor: default; }
-.yt-hl-editor .yt-hl-notice:not(:empty) { color: var(--hl-red); padding-left: 0; }
-.yt-hl-entry .yt-hl-quick { margin-top: 6px; }
-.yt-hl-quick .yt-hl-watch { padding: 0; font-size: 13px; }
-.yt-hl-quick .yt-hl-watch::before { width: 9px; height: 10px; }
-.yt-hl-quick .yt-hl-expand { gap: 4px; font-size: 12px; color: var(--hl-muted); padding-right: 1px; }
-.yt-hl-quick-time { color: var(--hl-muted); font-weight: 400; font-size: 12px; }
-.yt-hl-busy::after {
-  content: '';
-  display: block;
-  margin-top: 9px;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--hl-well) 25%, var(--hl-red), var(--hl-well) 75%);
-  background-size: 200% 100%;
-}
-.yt-hl-busy .yt-hl-create { color: var(--hl-ink); background: var(--hl-well); }
-.yt-hl-tools, .yt-hl-edits, .yt-hl-tabs, .yt-hl-source-map, .yt-hl-topic-label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.yt-hl-tools { flex-wrap: wrap; gap: 3px 9px; padding-top: 6px; }
-.yt-hl-editing .yt-hl-tools {
-  position: sticky;
-  top: 0;
-  padding-bottom: 6px;
-  z-index: 2;
-  background: var(--hl-bg);
-  box-shadow: 0 1px var(--hl-line);
-}
-.yt-hl-tools button, .yt-hl-edits button {
-  padding: 0;
-  font-size: 12px;
-  gap: 5px;
-}
-.yt-hl-tools .yt-hl-edit {
-  margin-left: auto;
-  padding: 0 9px;
-  background: var(--hl-well);
-  border-radius: 16px;
-}
-.yt-hl-tools .yt-hl-edit[aria-expanded=true] { background: var(--hl-ink); color: var(--hl-bg); }
-.yt-hl-tools .yt-hl-all { color: var(--hl-red); }
-.yt-hl-tools .yt-hl-all:disabled { color: var(--hl-muted); opacity: 1; }
-.yt-hl-tools .yt-hl-coverage { color: var(--hl-muted); }
-.yt-hl-ring {
-  width: 14px;
-  height: 14px;
-  background: conic-gradient(var(--hl-red) var(--coverage), var(--hl-chip) var(--coverage));
-  border-radius: 50%;
-  mask: radial-gradient(closest-side,transparent 60%,black 68%);
-}
-.yt-hl-tabs { border-bottom: 1px solid var(--hl-line); gap: 12px; }
-.yt-hl-tabs .yt-hl-tab {
-  gap: 4px;
-  min-height: 39px;
-  color: var(--hl-muted);
-  padding: 0 2px;
-  border-radius: 4px 4px 0 0;
-  border-bottom: 2px solid transparent;
-  font-size: 13px;
-}
-.yt-hl-tabs .yt-hl-tab[aria-pressed=true] { color: var(--hl-ink); border-color: var(--hl-red); }
-.yt-hl-badge { font-size: 12px; font-weight: 400; color: var(--hl-muted); }
-.yt-hl-tabs .yt-hl-adjust { margin-left: auto; gap: 4px; padding: 0 4px; color: var(--hl-muted); font-size: 12px; }
-.yt-hl-adjust[aria-expanded=true] { background: var(--hl-well); color: var(--hl-ink); }
-.yt-hl-custom { padding: 10px 0; font-size: 12px; border-bottom: 1px solid var(--hl-line); }
-.yt-hl-limit { margin-left: auto; font-weight: 500; }
-.yt-hl-budget { display: block; width: 100%; margin: 5px 0 10px; cursor: pointer; accent-color: var(--hl-red); }
-.yt-hl-topic, .yt-hl-search {
-  background: var(--hl-well);
-  border: 1px solid var(--hl-line);
-  border-radius: 9px;
-  color: var(--hl-ink);
-  padding: 7px 10px;
-  font: inherit;
-  min-width: 0;
-  box-sizing: border-box;
-  width: 100%;
-  text-overflow: ellipsis;
-}
-.yt-hl-source-map { margin-top: 10px; color: var(--hl-muted); }
-.yt-hl-map { position: relative; flex: 1; height: 6px; overflow: hidden; background: var(--hl-well); border-radius: 4px; }
-.yt-hl-mark { position: absolute; inset-block: 0; min-width: 2px; background: var(--hl-red); border-radius: 2px; }
-.yt-hl-edits { font-size: 12px; color: var(--hl-muted); border-bottom: 1px solid var(--hl-line); padding-block: 3px; }
-.yt-hl-edit-count { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.yt-hl-edits .yt-hl-undo { color: var(--hl-ink); margin-left: auto; }
-.yt-hl-search { margin-top: 10px; }
-.yt-hl-search::placeholder { color: var(--hl-muted); }
-.yt-hl-editor :is(input,select):focus-visible { outline: 2px solid var(--hl-red); }
-.yt-hl-editor .yt-hl-duration { padding: 9px 0 5px; }
-.yt-hl-duration:empty { display: none; }
-.yt-hl-item {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) auto auto;
-  align-items: center;
-  gap: 2px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--hl-line);
-}
-.yt-hl-item .yt-hl-jump, .yt-hl-playlist .yt-hl-track {
-  display: grid;
-  grid-template-columns: 26px minmax(0,1fr);
-  text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  gap: 3px 8px;
-  padding: 4px 0;
-}
-.yt-hl-jump:only-child { grid-column: 1 / -1; }
-.yt-hl-cue {
-  display: grid;
-  grid-row: 1 / 3;
-  place-items: center;
-  width: 25px;
-  height: 25px;
-  background: var(--hl-well);
-  border-radius: 50%;
-  color: var(--hl-muted);
-}
-.yt-hl-cue::before { width: 8px; height: 10px; margin-left: 2px; }
-.yt-hl-jump:hover .yt-hl-cue { color: var(--hl-red); }
-.yt-hl-item .yt-hl-keep, .yt-hl-item .yt-hl-skip, .yt-hl-info .yt-hl-exit {
-  color: var(--hl-muted); width: 30px; height: 30px; border-radius: 50%; padding: 0;
-}
-.yt-hl-item .yt-hl-icon { width: 17px; height: 17px; }
-.yt-hl-item .yt-hl-keep[aria-pressed=true] svg { fill: var(--hl-red); color: var(--hl-red); }
-.yt-hl-item .yt-hl-notice:not(:empty) { grid-column: 1 / -1; padding: 2px 0; }
-.yt-hl-quote { grid-column: 1 / -1; padding-left: 34px; font-size: 12px; color: var(--hl-muted); overflow-wrap: anywhere; }
-.yt-hl-drawer .yt-hl-catch, .yt-hl-transport .yt-hl-catch {
-  width: 100%;
-  background: var(--hl-tint);
-  color: var(--hl-red);
-  padding: 7px;
-  white-space: normal;
-  margin: 4px 0;
+/* --- The finished summary: overview, explained words, short version ---------
+   Drawn once for both skins from the colours below; skin-quiet.css maps them
+   onto its own. One shape rule throughout: what you press is round, what holds
+   something has soft corners. */
+
+.yt-timestamps-container {
+  --c-surface: #0d0d0d;
+  --c-float: #232323;
+  --c-float-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.5);
+  --c-divider: #333;
+  --c-chip: rgba(255, 255, 255, 0.09);
+  --c-chip-hover: rgba(255, 255, 255, 0.16);
+  --c-chip-on: #474747;
+  --c-text-1: #fff;
+  --c-text-2: #b0b0b0;
+  --c-text-3: #969696;
+  --c-body: #d4d4d4;
+  --c-accent: #ff6b6b;
+  --c-accent-tint: rgba(255, 77, 77, 0.16);
+  --c-done: #4fc27d;
 }
 
-/* The rail represents only selected footage. Its dividers, pointer and
-   progress fill use identical offsets even when there are dozens of clips. */
-.yt-hl-info { gap: 6px; flex-wrap: wrap; }
-.yt-hl-info .yt-hl-number { margin-right: auto; }
-.yt-hl-join {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 6px 9px;
-  margin: 2px 0 5px;
-  border-left: 2px solid var(--hl-red);
-  background: var(--hl-well);
-  border-radius: 0 7px 7px 0;
+.yt-timestamps-container.yt-theme-light {
+  --c-surface: #fff;
+  --c-float: #fff;
+  --c-float-shadow: 0 0 0 1px rgba(20, 20, 40, 0.1), 0 10px 30px rgba(20, 20, 40, 0.18);
+  --c-divider: #e5e5e5;
+  --c-chip: rgba(0, 0, 0, 0.055);
+  --c-chip-hover: rgba(0, 0, 0, 0.1);
+  --c-chip-on: #fff;
+  --c-text-1: #0f0f0f;
+  --c-text-2: #5b5b5b;
+  --c-text-3: #6b6b6b;
+  --c-body: #383838;
+  --c-accent: #c00016;
+  --c-accent-tint: rgba(204, 0, 0, 0.08);
+  --c-done: #187a41;
 }
-.yt-hl-notes { font-size: 12px; line-height: 1.4; margin-top: 3px; }
-.yt-hl-why {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  width: fit-content;
-  min-height: 24px;
-  color: var(--hl-muted);
-}
-.yt-hl-why:hover, .yt-hl-notes[open] .yt-hl-why { color: var(--hl-ink); }
-.yt-hl-why:focus-visible { outline: 2px solid var(--hl-red); border-radius: 4px; }
-.yt-hl-why .yt-hl-icon { width: 14px; height: 14px; }
-.yt-hl-notes[open] .yt-hl-icon { transform: rotate(180deg); }
-.yt-hl-notes[open] ~ .yt-hl-detail { display: none; }
-.yt-hl-player .yt-hl-show-bridge {
-  float: right;
-  min-height: 24px;
-  margin: 3px 0 0 4px;
-  border-radius: 12px;
-  background: var(--hl-well);
-  font-size: 11px;
-  padding: 0 9px;
-}
-.yt-hl-player .yt-hl-show-bridge:hover { background: var(--hl-tint); color: var(--hl-red); }
-.yt-hl-bridge-feedback:empty { display: none; }
-.yt-hl-bridge-feedback { font-size: 12px; color: var(--hl-muted); }
-.yt-hl-player :is(.yt-hl-reason,.yt-hl-detail,.yt-hl-bridge-feedback,.yt-hl-timeline) { clear: both; }
-.yt-hl-reason { color: var(--hl-ink); overflow-wrap: anywhere; padding: 2px 0; }
-.yt-hl-role {
+
+/* Icon buttons: copy in the header, and the short version's controls. */
+.yt-icon-btn {
+  display: grid;
+  place-items: center;
   flex: none;
-  font-size: 11px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--c-text-2);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.yt-icon-btn:hover {
+  background: var(--c-chip);
+  color: var(--c-text-1);
+}
+
+.yt-icon-btn svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.yt-copy-btn {
+  margin-left: auto;
+}
+
+.yt-copy-btn.yt-copied {
+  color: var(--c-done);
+}
+
+/* Classic's light header is a red bar, where only white reads. */
+.yt-timestamps-container.yt-theme-light:not(.yt-skin-quiet) .yt-copy-btn,
+.yt-timestamps-container.yt-theme-light:not(.yt-skin-quiet) .yt-copy-btn.yt-copied {
+  color: #fff;
+}
+
+.yt-timestamps-container.yt-theme-light:not(.yt-skin-quiet) .yt-copy-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* The overview: the main point, then the claims behind it. Never clipped. */
+.yt-overview {
+  padding: 14px 0 12px;
+  border-bottom: 1px solid var(--c-divider);
+}
+
+.yt-overview h4 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
   font-weight: 600;
-  color: var(--hl-red);
+  letter-spacing: -0.014em;
+  color: var(--c-text-1);
+  text-wrap: balance;
+  overflow-wrap: break-word;
 }
-.yt-hl-why .yt-hl-role { padding-right: 7px; border-right: 1px solid var(--hl-line); }
-.yt-hl-bridge-preview { font-size: 12px; line-height: 1.4; color: var(--hl-muted); overflow-wrap: anywhere; }
-.yt-hl-notes .yt-hl-bridge-preview::before { content: attr(data-kind); color: var(--hl-red); margin-right: 6px; }
-.yt-hl-info .yt-hl-bridges:disabled { cursor: default; }
-@container (max-width: 345px) {
-  .yt-hl-info { gap: 3px; }
-  .yt-hl-info :is(.yt-hl-blend,.yt-hl-bridges) { padding: 0 5px; gap: 4px; }
-  .yt-hl-info:has(.yt-hl-bridges:not([hidden])) .yt-hl-kind { display: none; }
+
+.yt-overview p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 23px;
+  color: var(--c-body);
+  text-wrap: pretty;
+  overflow-wrap: break-word;
 }
-.yt-hl-kind { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: var(--hl-muted); }
-.yt-hl-info .yt-hl-exit { margin-right: -6px; }
-.yt-hl-title, .yt-hl-detail, .yt-hl-track .yt-hl-name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+
+.yt-overview > p:first-child {
+  margin-top: 0;
 }
-.yt-hl-title { margin-top: 3px; line-height: 1.3; }
-.yt-hl-detail { margin-top: 4px; }
-.yt-hl-timeline { height: 24px; position: relative; margin: 5px 0 0; display: grid; align-items: center; }
-.yt-hl-progress {
+
+.yt-overview p span {
+  white-space: nowrap;
+}
+
+.yt-claim-time {
   position: relative;
-  height: 5px;
-  background: linear-gradient(to right, var(--hl-red) var(--played), var(--hl-track) var(--played));
-  border-radius: 5px;
+  height: 18px;
+  margin: 0 2px 0 5px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--c-chip);
+  color: var(--c-text-2);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  vertical-align: 1px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
 }
-.yt-hl-player { --hl-track: color-mix(in srgb, var(--hl-ink) 23%, var(--hl-bg)); }
-.yt-hl-boundary { position: absolute; inset-block: 0; background: var(--hl-bg); width: 2px; transform: translateX(-1px); }
-.yt-hl-scrub { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
-.yt-hl-timeline:has(:focus-visible) { outline: 2px solid var(--hl-red); border-radius: 4px; }
-.yt-hl-timeline:hover .yt-hl-progress { height: 7px; }
-.yt-hl-progress::after {
+
+/* A bigger target than the pill looks, up to the lines either side. */
+.yt-claim-time::after {
   content: '';
   position: absolute;
-  top: 50%;
-  left: var(--played);
-  width: 10px;
-  height: 10px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: var(--hl-red);
+  inset: -3px;
 }
-.yt-hl-preview {
+
+.yt-claim-time:hover {
+  background: var(--c-accent-tint);
+  color: var(--c-accent);
+}
+
+/* The one line that starts the short version. */
+.yt-short-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin: 10px 0 -6px -5px;
+  padding: 0 9px 0 3px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--c-text-2);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.yt-short-link:first-child {
+  margin-top: 0;
+}
+
+.yt-short-link svg {
+  display: block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.yt-short-link:hover {
+  background: var(--c-chip);
+  color: var(--c-text-1);
+}
+
+.yt-short-link.on {
+  color: var(--c-accent);
+}
+
+/* Its controls, only there while it plays. */
+.yt-short-player {
   position: absolute;
-  bottom: 100%;
-  left: clamp(0px, calc(var(--hover) - 100px), max(0px, 100% - 200px));
-  box-sizing: border-box;
-  width: min(200px, 100%);
-  background: var(--hl-ink);
-  color: var(--hl-bg);
-  font-size: 12px;
-  border-radius: 7px;
-  padding: 7px 9px;
-  pointer-events: none;
+  z-index: 6;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 6px 6px 10px;
+  border-radius: 12px;
+  background: var(--c-float);
+  box-shadow: var(--c-float-shadow);
+  animation: ytShortIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes ytShortIn {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+.yt-short-player[hidden],
+.yt-short-player [hidden],
+.yt-accordion-body.collapsed ~ .yt-short-player {
+  display: none;
+}
+
+.yt-short-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.yt-short-row .yt-icon-btn {
+  width: 34px;
+  height: 34px;
+}
+
+.yt-short-play {
+  color: var(--c-text-1);
+}
+
+.yt-short-play svg {
+  width: 22px;
+  height: 22px;
+}
+
+.yt-short-now {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.yt-short-now b,
+.yt-short-now span {
+  display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.yt-hl-transport { gap: 6px; margin-bottom: 7px; }
-.yt-hl-clock, .yt-hl-left { flex: 1; color: var(--hl-muted); font-size: 12px; white-space: nowrap; }
-.yt-hl-left { text-align: right; }
-.yt-hl-transport :is(.yt-hl-previous, .yt-hl-next, .yt-hl-toggle) {
-  width: 34px; height: 34px; border-radius: 50%; padding: 0;
+
+.yt-short-now b {
+  font-size: 13.5px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--c-text-1);
 }
-.yt-hl-transport .yt-hl-toggle {
-  width: 39px;
-  height: 39px;
-  color: var(--hl-bg);
-  background: var(--hl-ink);
+
+.yt-short-now span {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
 }
-.yt-hl-tabs .yt-hl-deeper { margin-left: auto; background: var(--hl-well); border-radius: 16px; min-height: 26px; font-size: 12px; padding: 0 9px; }
-.yt-hl-player .yt-hl-tabs { border: 0; }
-.yt-hl-playlist { padding: 4px 10px 10px; border: 0; }
-.yt-hl-playlist .yt-hl-track {
-  grid-template-columns: 26px minmax(0,1fr) auto;
-  width: 100%;
-  padding: 11px 10px 11px 5px;
-  border-radius: 9px;
-  margin: 2px 0;
+
+.yt-short-length {
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--c-chip);
+  color: var(--c-text-1);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.yt-hl-track-index, .yt-hl-wave { grid-row: 1 / 3; text-align: center; }
-.yt-hl-track-index, .yt-hl-length { font-size: 12px; font-weight: 400; color: var(--hl-muted); }
-.yt-hl-length { grid-column: 3; grid-row: 1 / 3; }
-.yt-hl-track .yt-hl-range { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.yt-hl-wave, .yt-hl-track[aria-current=true] .yt-hl-track-index { display: none; }
-.yt-hl-track[aria-current=true] { background: var(--hl-tint); }
-.yt-hl-track[aria-current=true] .yt-hl-length { color: var(--hl-red); }
-.yt-hl-track[aria-current=true] .yt-hl-wave {
+
+.yt-short-length:hover {
+  background: var(--c-chip-hover);
+}
+
+.yt-short-lengths {
+  display: flex;
+  margin: 2px 2px 8px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--c-chip);
+}
+
+.yt-short-lengths button {
+  flex: 1;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--c-text-2);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.yt-short-lengths button:hover {
+  color: var(--c-text-1);
+}
+
+.yt-short-lengths [aria-pressed="true"] {
+  background: var(--c-chip-on);
+  color: var(--c-text-1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.yt-short-progress {
+  display: flex;
+  gap: 3px;
+  margin: 6px 6px 0;
+}
+
+.yt-short-progress i {
+  flex: 1 1 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--c-chip-hover);
+  overflow: hidden;
+}
+
+.yt-short-progress u {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--c-accent);
+}
+
+/* While it plays, the list is the playlist: points it skips step back, and the
+   playback dock gives up its place to the player. */
+.yt-short-on .yt-timestamps-list {
+  padding-bottom: 84px !important;
+}
+
+.yt-short-on .yt-now-dock {
+  display: none;
+}
+
+.yt-timestamps-container .yt-short-on .yt-timestamp-item.yt-short-skip:not(.yt-now) .yt-title {
+  color: var(--c-text-3) !important;
+}
+
+.yt-timestamps-container .yt-short-on .yt-timestamp-item.yt-short-skip:not(.yt-now) .yt-time {
+  background: none;
+  color: var(--c-text-3) !important;
+}
+
+/* The end of the detail popover on a finished summary. */
+.yt-detail-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 32px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-divider);
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--c-text-2);
+}
+
+.yt-detail-foot > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.yt-rewrite-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 32px;
+  margin: 0 -8px 0 auto;
+  padding: 0 11px 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--c-text-2);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.yt-rewrite-btn svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.yt-rewrite-btn:hover {
+  background: var(--c-chip);
+  color: var(--c-text-1);
+}
+
+.yt-rewrite-btn.yt-rewrite-go {
+  margin-right: 0;
+  padding: 0 14px;
+  background: var(--c-text-1);
+  color: var(--c-surface);
+}
+
+.yt-rewrite-btn.yt-rewrite-go:hover {
+  opacity: 0.88;
+}
+
+/* Explained words. A closed description must not be reachable by Tab. */
+.yt-accordion-content {
+  visibility: hidden;
+}
+
+.yt-accordion-content.expanded {
+  visibility: visible;
+}
+
+.yt-term {
+  /* Text that happens to be pressable: it wraps with the sentence it is in. */
+  all: unset;
+  margin: -4px 0;
+  padding: 4px 0;
+  border-radius: 3px;
+  text-decoration: underline dotted 1.5px;
+  text-decoration-color: var(--c-text-3);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.yt-term:hover,
+.yt-term[aria-expanded="true"] {
+  color: var(--c-text-1);
+  text-decoration-color: currentColor;
+}
+
+.yt-term-note {
+  position: relative;
+  margin-top: 10px;
+  padding: 10px 40px 10px 12px;
+  border-radius: 10px;
+  background: var(--c-chip);
+  color: var(--c-body);
+  animation: ytTermIn 0.18s ease-out;
+}
+
+@keyframes ytTermIn {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.yt-term-note b {
+  display: block;
+  font-weight: 500;
+  color: var(--c-text-1);
+}
+
+.yt-term-note b::first-letter {
+  text-transform: uppercase;
+}
+
+.yt-term-note small {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--c-text-2);
+}
+
+.yt-term-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--c-text-2);
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.yt-term-close:hover {
+  background: var(--c-chip-hover);
+  color: var(--c-text-1);
+}
+
+.yt-timestamps-container :is(.yt-icon-btn, .yt-claim-time, .yt-short-link, .yt-short-now, .yt-short-length, .yt-short-lengths button, .yt-rewrite-btn, .yt-term, .yt-term-close, [role="button"]):focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yt-short-player,
+  .yt-term-note {
+    animation: none;
+  }
+}
+
+/* --- The wait ---------------------------------------------------------------- */
+
+/* While a summary is written (scripts/live-view.js). Shared by both designs, so
+   it takes its colours from the --c- set. Only transform and opacity move. */
+
+/* What the panel itself is painted with, so the strip sits on no box of its own. */
+.yt-timestamps-container {
+  --live-ground: var(--c-surface);
+}
+
+.yt-timestamps-container.yt-theme-light:not(.yt-skin-quiet) {
+  --live-ground: #f2f2f2;
+}
+
+/* One header height from the start screen to the summary. */
+.yt-timestamps-container:not(.yt-skin-quiet) .yt-timestamps-panel-header {
+  min-height: 56px;
+  box-sizing: border-box;
+}
+
+.yt-live {
+  position: relative;
+  contain: layout paint;
+}
+
+.yt-live-top {
+  position: relative;
+  z-index: 4;
+  padding: 16px 16px 10px;
+  background: var(--live-ground);
+}
+
+.yt-live-stage {
+  position: relative;
+  height: 44px;
+  cursor: pointer;
+}
+
+.yt-live-strip {
+  position: absolute;
+  inset: 0;
   display: flex;
   gap: 2px;
-  height: 16px;
+  overflow: hidden;
+}
+
+/* Full height and pushed down, not squashed, so the round tops stay round. */
+.yt-live-strip i {
+  flex: 1;
+  height: 100%;
+  border-radius: 2px 2px 0 0;
+  background: var(--c-text-2);
+  transform: translateY(calc(100% - 3px));
+}
+
+.yt-live-strip.yt-live-up i {
+  transform: translateY(calc(100% - var(--v) * 1%));
+}
+
+.yt-live-strip i.yt-live-hit {
+  position: relative;
+  z-index: 2;
+  background: var(--c-accent);
+}
+
+/* The veil: three strips wide with a gap in the middle third. */
+.yt-live-shade {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 300%;
+  transform: translateX(-66.667%);
+  background: linear-gradient(90deg, var(--live-ground) 38%, transparent 47%, transparent 53%, var(--live-ground) 62%);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.yt-live-now {
+  position: absolute;
+  bottom: -5px;
+  left: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--c-text-1);
+  opacity: 0;
+  transition: transform 0.3s linear, opacity 0.3s;
+  pointer-events: none;
+}
+
+.yt-live-now.yt-live-seen {
+  opacity: 1;
+}
+
+.yt-live-tip {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  bottom: calc(100% - 8px);
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--c-float);
+  box-shadow: var(--c-float-shadow);
+  color: var(--c-text-1);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.yt-live-tip[hidden] {
+  display: none;
+}
+
+.yt-live-axis {
+  display: flex;
+  justify-content: space-between;
+  min-height: 16px;
+  margin-top: 8px;
+  color: var(--c-text-3);
+  font-size: 11.5px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.yt-live-status {
+  display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 12px;
+  height: 28px;
+  margin-top: 8px;
 }
-.yt-hl-beat { width: 3px; height: 60%; border-radius: 1.5px; background: var(--hl-red); }
-.yt-hl-beat:nth-child(2) { height: 100%; animation-delay: -.32s; }
-.yt-hl-beat:nth-child(3) { height: 75%; animation-delay: -.18s; }
-.yt-hl-finished .yt-hl-kind { color: var(--hl-red); }
-.yt-hl-finished .yt-hl-transport { margin: 8px 0 12px; flex-wrap: wrap; }
-.yt-hl-finished .yt-hl-back { margin-left: auto; }
-@keyframes yt-cut-scan { from { background-position: 120% center; } to { background-position: -20% center; } }
-@keyframes yt-cut-wait { to { opacity: .45; } }
-@keyframes yt-cut-wave { to { transform: scaleY(.32); } }
-@media (prefers-reduced-motion: no-preference) {
-  .yt-hl-busy::after { animation: yt-cut-scan 1.6s ease-in-out infinite; }
-  .yt-hl-waiting .yt-hl-progress { animation: yt-cut-wait .6s ease-in-out infinite alternate; }
-  .yt-hl-playlist:not(.yt-hl-still) .yt-hl-beat { animation-name: yt-cut-wave; animation-duration: .5s; animation-iteration-count: infinite; animation-direction: alternate; }
-  .yt-hl-progress { transition: height .12s; }
-  .yt-hl-entry button, .yt-hl-player button { transition: color .13s, background-color .13s; }
+
+.yt-live-say {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  color: var(--c-text-1);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 20px;
 }
-@container (max-width: 333px) {
-  .yt-hl-picker { flex-wrap: wrap; gap: 5px; }
-  .yt-hl-choices .yt-hl-choice { padding-inline: 2px; }
-  .yt-hl-emblem { display: none; }
-  .yt-hl-editor .yt-hl-watch, .yt-hl-editor .yt-hl-create { padding-inline: 10px; }
-  .yt-hl-tabs { gap: 6px; }
-  .yt-hl-tabs .yt-hl-tab { font-size: 12px; }
-  .yt-hl-tools { gap: 2px 6px; }
-  .yt-hl-tools button { font-size: 11px; }
-  .yt-hl-tabs .yt-hl-icon, .yt-hl-tools .yt-hl-icon { display: none; }
-  .yt-hl-transport { gap: 2px; }
-  .yt-hl-clock, .yt-hl-left { font-size: 11px; }
+
+.yt-live-say > span {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-@container (max-width: 272px) {
-  .yt-hl-caption { width: 100%; }
-  .yt-hl-left { display: none; }
-  .yt-hl-choices { flex-wrap: wrap; }
-  .yt-hl-tabs, .yt-hl-editor > .yt-hl-line { flex-wrap: wrap; }
+
+.yt-live-num {
+  position: relative;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+
+.yt-live-num > span {
+  display: inline-block;
+}
+
+.yt-live-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.yt-live-tick {
+  display: inline-block;
+  width: 9px;
+  height: 5px;
+  margin: 0 9px 4px 2px;
+  border: solid var(--c-done);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+
+.yt-live-stop {
+  flex: none;
+  height: 28px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--c-chip);
+  color: var(--c-text-2);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, opacity 0.2s, transform 0.12s;
+}
+
+.yt-live-stop:hover {
+  background: var(--c-chip-hover);
+  color: var(--c-text-1);
+}
+
+.yt-live-stop:active {
+  transform: scale(0.96);
+}
+
+.yt-live-stop:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 2px;
+}
+
+:is(.yt-live-ending, .yt-live-roof) .yt-live-stop {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.yt-live-scroll {
+  overflow: hidden;
+  overflow-anchor: none;
+  contain: strict;
+}
+
+/* The start screen's placeholders come down from above the list. */
+.yt-live-starting .yt-live-top {
+  background: none;
+}
+
+.yt-live-starting .yt-live-scroll {
+  overflow: visible;
+  contain: layout;
+}
+
+.yt-live-starting .yt-live-ghosts {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.yt-live-writing .yt-live-scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-chip-hover) transparent;
+}
+
+/* Rows slide out from under the strip, not against a hard edge. */
+.yt-live-writing .yt-live-top::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 8px;
+  left: 0;
+  height: 10px;
+  background: linear-gradient(var(--live-ground), transparent);
+  pointer-events: none;
+}
+
+.yt-live.yt-live .yt-timestamp-item,
+.yt-live.yt-live .yt-overview,
+.yt-live.yt-live .yt-section-header,
+.yt-live-landed.yt-live-landed .yt-timestamp-item,
+.yt-live-landed.yt-live-landed .yt-overview,
+.yt-live-landed.yt-live-landed .yt-section-header {
+  animation: none !important;
+}
+
+.yt-live .yt-expand-btn {
+  visibility: hidden;
+}
+
+.yt-live .yt-section-header {
+  position: static !important;
+}
+
+.yt-live-w {
+  display: inline-block;
+}
+
+.yt-live .yt-overview p > span:not(.yt-live-w) {
+  display: inline-block;
+}
+
+.yt-live .yt-time {
+  position: relative;
+  isolation: isolate;
+}
+
+.yt-live-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #d3132a;
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Placeholders: a row's own shape, fading down the list. */
+.yt-live-ghosts {
+  -webkit-mask-image: linear-gradient(#000, transparent 340px);
+  mask-image: linear-gradient(#000, transparent 340px);
+}
+
+.yt-live .yt-live-ghost .yt-timestamp-item {
+  border-color: transparent !important;
+  background: none !important;
+  box-shadow: none !important;
+  pointer-events: none;
+}
+
+.yt-live-ghost .yt-time,
+.yt-live-ghost .yt-title {
+  color: transparent !important;
+}
+
+.yt-live-ghost .yt-time-text {
+  visibility: hidden;
+}
+
+.yt-live-ghost .yt-title {
+  position: relative;
+}
+
+.yt-live-ghost .yt-title::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--w);
+  height: 9px;
+  margin-top: -4.5px;
+  border-radius: 5px;
+  background: var(--c-chip);
+}
+
+/* The next one to be written breathes. */
+.yt-live-writing .yt-live-ghost:first-child {
+  animation: ytLiveBreathe 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes ytLiveBreathe {
+  to { opacity: 0.45; }
+}
+
+.yt-live-fx {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The button passes over the strip on its way to becoming it. */
+.yt-live-starting .yt-live-fx {
+  z-index: 5;
+}
+
+.yt-live-pill {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--c-text-1);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.yt-live-across {
+  position: absolute;
+}
+
+.yt-live-chip {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  border-radius: 999px;
+  background: #d3132a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.yt-live-roof {
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  left: 0;
+  background: none;
+  pointer-events: none;
+}
+
+/* The wait on its way out, over whatever takes its place. */
+.yt-live-leaving {
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.yt-live-roof::after,
+.yt-live-roof .yt-live-shade {
+  display: none;
+}
+
+.yt-live-roof .yt-live-strip i:not(.yt-live-hit) {
+  opacity: 0.3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yt-live-now { transition: none; }
+  .yt-live-writing .yt-live-ghost:first-child { animation: none; }
 }

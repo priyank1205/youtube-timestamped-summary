@@ -156,8 +156,7 @@ test('progress counts completed parts', async () => {
   const windows = [1, 2, 3].map((n) => ({ index: n, count: 3, transcript: `p${n}`, durationMinutes: 43 }));
 
   await generateWindowed(client, 'k', windows, {}, async (m) => seen.push(m), () => false);
-  assert.equal(seen[0], 'Generating summary... 0/3 parts');
-  assert.equal(seen.at(-1), 'Generating summary... 3/3 parts');
+  assert.deepEqual(seen, ['Writing 3 parts at once']);
 });
 
 test('a busy model (503) is waited out longer, and given up on after its last wait', async () => {

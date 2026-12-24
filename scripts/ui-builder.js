@@ -149,8 +149,7 @@ function setPanelSkinPref(pref) {
     if (!container) return;
     // Don't tear down an in-flight generation; the next render (summary or
     // error reset) will already use the new skin's markup.
-    const genBtn = container.querySelector('.yt-timestamps-generate-button');
-    if (genBtn && genBtn.disabled) return;
+    if (_live) return;
     const cached = getCachedSummary(getCurrentVideoId());
     if (container.classList.contains('yt-has-summary') && cached) {
         renderTimestampsUI(cached.text, cached.meta);
@@ -393,7 +392,7 @@ let _pbOnScroll = null;
 let _pbAttachTimer = null;
 let _pbLastTime = null;      // to tell playback drift from a seek
 let _headerObserver = null;
-let _highlights = null;
+let _shortVersion = null;
 
 // A row becomes current the moment the playhead reaches it. Seeking is not
 // frame-exact — setting currentTime lands on the nearest keyframe, which can be
@@ -526,7 +525,7 @@ function buildPlaybackDock(panel) {
 function syncPlaybackDock() {
     if (!_pbDock || !_pbScroll) return;
 
-    if (!_pbActive || _pbScroll.matches('.collapsed, .yt-hl-active, .yt-hl-editing')) {
+    if (!_pbActive || _pbScroll.classList.contains('collapsed')) {
         setDockVisible(false);
         return;
     }
@@ -668,8 +667,10 @@ function startPlaybackTracking(points, panel, scrollContainer) {
 }
 
 function stopPlaybackTracking() {
-    _highlights?.destroy();
-    _highlights = null;
+    // Every path that clears the panel comes through here first.
+    endLiveView();
+    _shortVersion?.destroy();
+    _shortVersion = null;
     if (_pbAttachTimer) {
         clearTimeout(_pbAttachTimer);
         _pbAttachTimer = null;
@@ -708,9 +709,9 @@ function stopPlaybackTracking() {
 // Standard is the out-of-the-box default; after that, SUMMARY_LENGTH holds
 // whatever level the user last *generated* with, and that becomes the default.
 const DETAIL_OPTIONS = [
-    { value: 'brief', label: 'Brief', short: 'Major sections only — a quick skim.', help: 'A high-level skim — only the major sections and clear topic shifts, one short line each. Best for a quick sense of what a video covers.' },
-    { value: 'standard', label: 'Standard', short: 'Balanced coverage — the best default.', help: 'A balanced overview — roughly one point every few minutes, each captured in a sentence or two. The best default for most videos.' },
-    { value: 'detailed', label: 'In-depth', short: 'Every topic, with concrete specifics.', help: 'A thorough breakdown — every distinct topic with concrete specifics like names, numbers, and examples, so you rarely need to watch the video.' }
+    { value: 'brief', label: 'Brief', short: 'Only the major sections, for a quick skim.', help: 'A high-level skim: only the major sections and clear topic shifts, one short line each. Best for a quick sense of what a video covers.' },
+    { value: 'standard', label: 'Standard', short: 'Balanced coverage. The best default.', help: 'A balanced overview: roughly one point every few minutes, each captured in a sentence or two. The best default for most videos.' },
+    { value: 'detailed', label: 'In-depth', short: 'Every topic, with concrete specifics.', help: 'A thorough breakdown: every distinct topic with concrete specifics like names, numbers, and examples, so you rarely need to watch the video.' }
 ];
 const DETAIL_DEFAULT_INDEX = 1;
 
@@ -932,7 +933,7 @@ function buildCombDetailBody(select, helpBtn) {
     lead.className = 'yt-comb-lead';
     const label = document.createElement('span');
     label.className = 'yt-comb-label';
-    label.textContent = 'Detail — sampling';
+    label.textContent = 'How much detail';
     lead.appendChild(label);
     lead.appendChild(helpBtn);
 
@@ -1102,14 +1103,21 @@ function attachDetailKeys(node, select) {
     });
 }
 
-// Build the interactive header "Detail" control (used before generation): a chip
-// showing the current level (Brief / Standard / In-depth) that opens a popover on
-// click. Selecting a level updates the in-memory `_pendingDetail`; it's committed
-// to SUMMARY_LENGTH (the sticky default) only when the user generates. Returns the
-// chip wrapper; the popover is mounted onto the panel container on open (so the
-// panel's overflow:hidden can't clip it).
-function buildDetailChip() {
-    let index = storedDetailIndex();
+// Build the header's "Detail" control: a chip showing the current level (Brief /
+// Standard / In-depth) that opens a popover on click. Selecting a level updates
+// the in-memory `_pendingDetail`; it's committed to SUMMARY_LENGTH (the sticky
+// default) only when the user generates. Returns the chip wrapper; the popover is
+// mounted onto the panel container on open (so the panel's overflow:hidden can't
+// clip it).
+//
+// The same chip heads the start panel and a finished summary, where `written`
+// describes the summary on screen: its `level` index, the `writer` (the model)
+// and `onRewrite(level)`. The popover then ends in a button that writes it again,
+// at that level or another, and closing it without pressing that returns the
+// chip to the level on screen. `level` comes from the request that made the
+// summary, never from the stored default, which may have moved on since.
+function buildDetailChip(written = null) {
+    let index = written ? written.level : storedDetailIndex();
     _pendingDetail = DETAIL_OPTIONS[index].value;
     let open = false;
     let helpOpen = false;
@@ -1185,6 +1193,26 @@ function buildDetailChip() {
     pop.appendChild(body.node);
     pop.appendChild(help);
 
+    let rewriteBtn = null;
+    if (written) {
+        const foot = document.createElement('div');
+        foot.className = 'yt-detail-foot';
+        const by = document.createElement('span');
+        // A model or custom provider can be called anything: text only.
+        if (written.writer) by.textContent = `Written by ${written.writer}`;
+        rewriteBtn = document.createElement('button');
+        rewriteBtn.type = 'button';
+        rewriteBtn.className = 'yt-rewrite-btn';
+        rewriteBtn.addEventListener('click', () => {
+            const level = DETAIL_OPTIONS[index].value;
+            closePop();
+            written.onRewrite(level);
+        });
+        foot.appendChild(by);
+        foot.appendChild(rewriteBtn);
+        pop.appendChild(foot);
+    }
+
     function render() {
         const opt = DETAIL_OPTIONS[index];
         chipLabel.textContent = opt.label;
@@ -1194,6 +1222,15 @@ function buildDetailChip() {
             glyphBars.forEach((bar, i) => bar.classList.toggle('on', i < filled));
         }
         body.render(index);
+        if (rewriteBtn) {
+            // Rarely needed at the same level, the obvious next step at another.
+            const same = index === written.level;
+            rewriteBtn.classList.toggle('yt-rewrite-go', !same);
+            rewriteBtn.innerHTML = same ? REDO_SVG : '';
+            const label = document.createElement('span');
+            label.textContent = same ? 'Write again' : `Rewrite as ${opt.label}`;
+            rewriteBtn.appendChild(label);
+        }
     }
 
     function select(i) {
@@ -1296,6 +1333,7 @@ function buildDetailChip() {
         chip.classList.remove('open');
         document.removeEventListener('click', onDocClick, true);
         document.removeEventListener('keydown', onKeydown, true);
+        if (written) select(written.level);
     }
 
     chip.addEventListener('click', (e) => {
@@ -1311,6 +1349,8 @@ function buildDetailChip() {
     // can be clicked open, and the field never renumbers itself under the cursor.
     if (quiet) readDetailEstimate(() => render());
 
+    if (written) return wrap;
+
     // Confirm against the background. Normally this agrees with what was just
     // drawn; it only moves the chip in the degraded case where the mount's
     // bounded wait for the preferences timed out. In-memory selection only.
@@ -1320,69 +1360,6 @@ function buildDetailChip() {
     });
 
     return wrap;
-}
-
-// The summary's detail control, shown on the briefing card rather than in the
-// panel header. Pressing it discloses which model wrote the summary — the one
-// thing a viewer asks about a result that reads oddly.
-//
-// `meta` is the request that generated the summary on screen. It matters that
-// this reads from there and not from storage: the stored preference is a global
-// the user can change straight after generating, which would leave the chip
-// describing a summary that was never made at that level.
-function buildBriefingDetail(meta) {
-    const generated = DETAIL_OPTIONS.find((o) => o.value === meta?.length);
-    const label = (generated || DETAIL_OPTIONS[storedDetailIndex()]).label;
-
-    // The model only. The summary's age used to sit beside it, and it could never
-    // say anything but "just now": the cache is per page session, so a rendered
-    // summary is always one this tab produced minutes ago at the outside.
-    const provenance = meta?.modelId ? [meta.modelId] : [];
-
-    // Nothing to disclose (an older cached render, or the dev harness): a plain
-    // read-only badge, and the stored preference as the best guess at a label.
-    if (!provenance.length) {
-        const badge = document.createElement('span');
-        badge.className = 'yt-brief-detail yt-brief-detail-static';
-        badge.textContent = label;
-        if (!generated) {
-            readPanelPrefs((prefs) => {
-                const opt = DETAIL_OPTIONS.find((o) => o.value === prefs.summaryLength);
-                if (opt) badge.textContent = opt.label;
-            });
-        }
-        return { control: badge, line: null };
-    }
-
-    const line = document.createElement('div');
-    line.className = 'yt-brief-meta';
-    line.id = 'yt-brief-meta';
-    line.textContent = provenance.join(' · ');
-    line.hidden = true;
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'yt-brief-detail';
-    btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('aria-controls', 'yt-brief-meta');
-    btn.title = 'How this summary was generated';
-
-    const text = document.createElement('span');
-    text.textContent = label;
-    const caret = document.createElement('span');
-    caret.className = 'yt-brief-caret';
-    caret.innerHTML = '<svg width="8" height="5" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    btn.appendChild(text);
-    btn.appendChild(caret);
-
-    btn.addEventListener('click', () => {
-        const open = line.hidden;
-        line.hidden = !open;
-        btn.classList.toggle('yt-open', open);
-        btn.setAttribute('aria-expanded', String(open));
-    });
-
-    return { control: btn, line };
 }
 
 // A position on the video clock, in the same shape the summary's own timestamps
@@ -1397,6 +1374,26 @@ function clockLabel(seconds) {
         : `${minutes}:${secs}`;
 }
 
+
+// Header and overview icons, all drawn on the same grid.
+const iconSvg = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const REDO_SVG = iconSvg('<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4L19.5 9M19.5 4.5V9H15"/>');
+const COPY_SVG = iconSvg('<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 5.5a2 2 0 0 0-2-1h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 1 2"/>');
+const CHECK_SVG = iconSvg('<path d="m5.5 12.5 4.5 4.5 9-10"/>');
+
+// Let something that isn't a <button> be used like one from the keyboard.
+function pressable(el, label) {
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    if (label) el.setAttribute('aria-label', label);
+    el.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        // YouTube plays and pauses on Space.
+        e.preventDefault();
+        e.stopPropagation();
+        el.click();
+    });
+}
 
 // Gear (settings) icon markup, shared by the empty-state header.
 const GEAR_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 1 1 1.51 1.65 1.65 0 0 0 1.82.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
@@ -1439,6 +1436,8 @@ function renderEmptyState(container) {
     gearIcon.onclick = () => {
         chrome.runtime.sendMessage({ action: "OPEN_OPTIONS" });
     };
+    gearIcon.title = 'Settings';
+    pressable(gearIcon, 'Settings');
 
     // Append elements (title + Detail chip on the left, gear on the right)
     headerLeft.appendChild(headerTitle);
@@ -1517,7 +1516,7 @@ function renderEmptyState(container) {
         applyPanelTheme(_themePref, container);
         _skinPref = prefs.skin;
         applyPanelSkin(_skinPref, container);
-        if (_skinPref !== renderedSkin) {
+        if (_skinPref !== renderedSkin && !_live) {
             renderEmptyState(container);
             return;
         }
@@ -1713,7 +1712,7 @@ function runAnalysis() {
             if (_activeRequest === request) _activeRequest = null;
 
             // A cancelled run is an expected outcome, not a failure to show.
-            if (result?.cancelled) return;
+            if (result?.cancelled) { if (_live) leaveLiveView(); return; }
 
             if (result && result.success) {
                 updateGenerateButton('done');
@@ -1739,6 +1738,8 @@ function runAnalysis() {
 function setGenerateButtonMode(genBtn) {
     if (!genBtn) return;
     readPanelPrefs((prefs) => {
+        // A rewrite starts as soon as this panel is drawn, before the answer.
+        if (genBtn.disabled) return;
         const hasKey = prefs.providerReady;
         const emptyText = document.querySelector('.yt-empty-text');
         if (hasKey) {
@@ -1760,7 +1761,7 @@ function setGenerateButtonMode(genBtn) {
             };
             if (emptyText) {
                 emptyText.textContent =
-                    'Summaries need an API key. Google gives one away free — about two minutes to set up.';
+                    'Summaries need an API key. Google gives you one for free, and it takes about two minutes to set up.';
             }
         }
     });
@@ -1772,19 +1773,6 @@ function refreshGenerateButtonMode() {
     if (!genBtn) return;
     if (genBtn.disabled || genBtn.hidden) return;
     setGenerateButtonMode(genBtn);
-}
-
-// Set the primary button's label as text, optionally preceded by the spinner.
-// Provider/API error strings reach this button, so its content is built from
-// nodes instead of markup.
-function setGenerateButtonLabel(genBtn, text, withSpinner) {
-    genBtn.textContent = '';
-    if (withSpinner) {
-        const spinner = document.createElement('span');
-        spinner.className = 'yt-spinner';
-        genBtn.appendChild(spinner);
-    }
-    genBtn.appendChild(document.createTextNode(text));
 }
 
 // --- Recoverable errors ------------------------------------------------------
@@ -1865,7 +1853,7 @@ function buildDiagnostics(error) {
     const lines = [
         `${manifest.name || 'YouTube Transcript Extractor'} ${manifest.version || ''}`.trim(),
         `When: ${new Date().toISOString()}`,
-        `Category: ${error.code || 'unknown'} — ${error.title || ''}`,
+        `Category: ${error.code || 'unknown'}, ${error.title || ''}`,
         `Stage: ${error.stage || 'unknown'}`
     ];
     if (error.provider) lines.push(`Provider: ${error.provider}`);
@@ -1968,6 +1956,11 @@ function renderErrorBlock(error) {
             chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS' });
         }));
     }
+    // A rewrite that failed has not cost the summary it was going to replace.
+    const kept = getCachedSummary(getCurrentVideoId());
+    if (kept) {
+        actions.appendChild(makeErrorAction('Back to summary', '', () => renderTimestampsUI(kept.text, kept.meta)));
+    }
     actions.appendChild(makeErrorAction('Copy details', '', copyDiagnostics));
 
     block.appendChild(head);
@@ -1982,56 +1975,99 @@ function renderErrorBlock(error) {
         genBtn.hidden = true;
         genBtn.disabled = false;
         genBtn.style.pointerEvents = '';
-        setGenerateButtonLabel(genBtn, 'Generate summary');
+        genBtn.textContent = 'Generate summary';
     }
 }
 
-// Function to update the generate button state
-let _sweepTimeout = null;
-function updateGenerateButton(phase, payload) {
+// --- The wait ------------------------------------------------------------------
+//
+// From the press of the button to the finished summary the panel belongs to a
+// live view (scripts/live-view.js). Null at every other time.
+let _live = null;
+
+function startLiveView() {
     const panel = _getPanel();
+    if (!panel || _live) return;
+    const body = _getPanelBody();
+    _live = createLiveView({
+        panel,
+        maxHeight: parseFloat(body?.style.maxHeight) || 500,
+        video: summaryVideo,
+        clock: clockLabel,
+        onStop: () => {
+            cancelActiveRequest('stopped');
+            leaveLiveView();
+        }
+    });
+}
 
-    // 'done' usually arrives after the summary has replaced the empty state
-    // (so the generate button is gone): fire the Quiet skin's completion sweep
-    // on whatever panel is showing, then fall through to the button logic for
-    // the cases where the button still exists.
-    if (phase === 'done' && panel) {
-        panel.classList.remove('yt-generating');
-        panel.classList.add('yt-done-sweep');
-        clearTimeout(_sweepTimeout);
-        _sweepTimeout = setTimeout(() => panel.classList.remove('yt-done-sweep'), 900);
-    }
+// Back to where the button was pressed: the summary being written again, or the
+// start screen.
+function leaveLiveView() {
+    const container = document.querySelector('.yt-timestamps-container');
+    const kept = getCachedSummary(getCurrentVideoId());
+    const height = _getPanel()?.offsetHeight;
+    const leaving = _live?.root;
+    const focused = leaving?.contains(document.activeElement);
+    endLiveView();
+    if (kept) renderTimestampsUI(kept.text, kept.meta);
+    else renderEmptyState(container);
+    glidePanel(height, leaving);
+    // Stop was pressed from the keyboard, and it is gone now.
+    if (focused) _getPanel()?.querySelector('.yt-timestamps-generate-button, .yt-detail-pill')?.focus({ preventScroll: true });
+}
 
-    if (phase === 'error') {
-        if (panel) panel.classList.remove('yt-generating');
-        renderErrorBlock(normalizeError(payload));
-        return;
-    }
+// Close from the height the panel had to the one it has now, in one movement.
+// What was there (`leaving`) fades over what replaces it, so the panel is never
+// empty in between.
+function glidePanel(from, leaving) {
+    const panel = _getPanel();
+    if (!panel || !from || prefersReducedMotion() || Math.abs(from - panel.offsetHeight) < 2) return;
+    panel.animate([{ height: `${from}px` }, { height: `${panel.offsetHeight}px` }],
+        { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
+    const body = panel.lastElementChild;
+    body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+    if (!leaving) return;
+    leaving.classList.add('yt-live-leaving');
+    leaving.inert = true;
+    leaving.style.top = `${body.offsetTop}px`;
+    panel.append(leaving);
+    const gone = () => leaving.remove();
+    leaving.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' }).finished.then(gone, gone);
+}
 
-    // Any forward progress retires the previous failure.
-    clearErrorBlock();
+function endLiveView() {
+    _live?.destroy();
+    _live = null;
+}
 
-    const genBtn = document.querySelector('.yt-timestamps-generate-button');
-    if (!genBtn) return;
-
+// Progress from the background, by phase: 'extracting', 'transcript' (what the
+// strip is drawn from), 'calling_api' (which may carry a message), 'draft' (the
+// checked points so far), 'done' and 'error'.
+function updateGenerateButton(phase, payload) {
     switch (phase) {
         case 'extracting':
-            genBtn.disabled = true;
-            setGenerateButtonLabel(genBtn, 'Extracting transcript...', true);
-            if (panel) panel.classList.add('yt-generating');
+            // Any forward progress retires the previous failure.
+            clearErrorBlock();
+            startLiveView();
+            break;
+        case 'transcript':
+            _live?.transcript(payload);
+            break;
+        case 'draft':
+            _live?.draft(payload);
             break;
         case 'calling_api':
-            genBtn.disabled = true;
-            // A windowed run names the part it is on: without it a five-hour
-            // video looks hung for minutes behind an unchanging label.
-            setGenerateButtonLabel(genBtn,
-                typeof payload === 'string' && payload ? payload : 'Generating summary...', true);
-            if (panel) panel.classList.add('yt-generating');
+            if (typeof payload === 'string' && payload) _live?.say(payload);
             break;
-        case 'done':
-            setGenerateButtonLabel(genBtn, 'Generate summary');
-            genBtn.disabled = false;
-            genBtn.style.pointerEvents = '';
+        case 'error':
+            if (_live) {
+                const height = _getPanel()?.offsetHeight;
+                const leaving = _live.root;
+                renderEmptyState(document.querySelector('.yt-timestamps-container'));
+                renderErrorBlock(normalizeError(payload));
+                glidePanel(height, leaving);
+            } else renderErrorBlock(normalizeError(payload));
             break;
     }
 }
@@ -2080,137 +2116,217 @@ function attachTitleTooltip(titleEl) {
     titleEl.addEventListener('mouseleave', hide);
 }
 
-// Split a summary into its overview line and the chapter lines below it.
+// Seconds in a "1:02:03" or "02:03" label.
+function clockSeconds(label) {
+    return label.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+}
+
+// A timestamped point, tolerating format drift: optional brackets around the
+// time, a hyphen / en-dash / em-dash (or nothing) before the title, and an
+// optional ": description". This is what prevents the "sections but no items"
+// render when the model swaps the plain hyphen.
+const POINT_LINE = /^\[?(\d{1,3}:\d{2}(?::\d{2})?)\]?\s*[-–—]?\s*(.+?)(?::\s*(.+))?$/;
+
+// Take a summary apart: the main point, the claims behind it, the words it
+// explains, and the chapter lines.
 //
-// The overview travels inside the summary text (see summary-validator.js), so
-// every path that already carries a summary — the render message, the per-video
-// cache, a restore after a miniplayer toggle — carries the gist with it and
-// needs no second field. A summary without one is the normal older case and
-// simply renders as it always did.
-function splitOverview(summaryText) {
-    const overview = [];
-    const body = [];
+// All of it travels as one text (see toText in summary-validator.js), so every
+// path that already carries a summary, such as the render message, the per-video
+// cache or a restore after a miniplayer toggle, carries everything with it. Any
+// of the first three may be missing, and the list renders on its own.
+function readSummary(summaryText) {
+    const summary = { lead: null, claims: [], terms: [], lines: [] };
     for (const line of String(summaryText || '').split('\n')) {
         const clean = line.replace(/`+/g, '').trim().replace(/^[-*•]\s+/, '').replace(/\*\*/g, '').trim();
         if (!clean) continue;
-        const gist = /^>+\s*(.+)$/.exec(clean);
-        if (gist) { overview.push(gist[1].trim()); continue; }
-        body.push(clean);
+        const gist = /^>+\s*(.+?)(?:\s*\[([\d:]+)\])?$/.exec(clean);
+        if (gist) {
+            if (gist[2]) summary.claims.push({ text: gist[1], time: gist[2] });
+            else summary.lead = summary.lead ? `${summary.lead} ${gist[1]}` : gist[1];
+            continue;
+        }
+        const term = /^@term\s+([^:]+):\s*(.+)$/.exec(clean);
+        if (term) summary.terms.push({ term: term[1].trim(), explanation: term[2].trim() });
+        else if (!clean.startsWith('@')) summary.lines.push(clean);
     }
-    return { overview: overview.join(' ').trim() || null, lines: body };
+    return summary;
 }
 
-// The briefing card: the gist of the whole video, in a paragraph, above the
-// chapter list.
+// The same summary in the shape the live view draws.
+function summaryToDraft({ lead, claims, lines }) {
+    const sections = [];
+    for (const line of lines) {
+        if (line.startsWith('#')) { sections.push({ heading: line.replace(/^#+\s*/, ''), points: [] }); continue; }
+        const point = POINT_LINE.exec(line);
+        if (!point) continue;
+        if (!sections.length) sections.push({ heading: null, points: [] });
+        sections.at(-1).points.push({ label: point[1], seconds: clockSeconds(point[1]), title: point[2].trim() });
+    }
+    return { lead, claims: claims.map((c) => ({ text: c.text, seconds: clockSeconds(c.time) })), sections };
+}
+
+// The summary as something to paste elsewhere: no marks, and none of the
+// explanations, which are not from the video.
+function summaryToCopy({ lead, claims, lines }) {
+    const overview = [lead, ...claims.map((c) => `${c.text} [${c.time}]`)].filter(Boolean);
+    const list = lines.map((line) => line.startsWith('#') ? `\n${line.replace(/^#+\s*/, '')}` : line);
+    return [...overview, '', ...list].join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+// The overview answers "what is the point of this video?" and is always shown
+// whole: a main point, then the claims behind it. Each claim ends in the moment
+// it is said, so the answer can be checked by hearing it.
 //
-// It carries no figures, and that is the design rather than an omission:
-//  - The runtime is on the player an inch away, so printing it here spends a
-//    line to tell someone something they are already looking at.
-//  - The reading time measured a document read end to end. That is not what
-//    happens to a summary — it gets scanned until something looks worth
-//    watching, and then abandoned for the video.
-//  - A point count, a contents or a coverage figure would only restate the
-//    chapter list sitting directly underneath it.
-// What is left is the one thing nothing else on the panel says: what this video
-// is about. So the paragraph gets the whole slab.
-//
-// The rest of the decisions that live here:
-//  - The card is the one raised surface in the panel — a fill and a soft
-//    shadow, no border, which at this radius would read as a box drawn around
-//    the text rather than a surface under it.
-//  - Collapsed is three lines of overview. The card's own padding costs height,
-//    and the third line buys most of it back.
-//  - "Show more" appears only when something is actually clipped; a control
-//    that expands nothing is worse than no control (see revealGistToggle).
-//  - Copy takes the overview alone. Copying the whole summary with timestamp
-//    links is its own backlog item; this button does the small thing it says.
-//  - Expansion is not persisted. It costs one click, and a remembered
-//    expansion would make the panel a different height on every video.
-function buildBriefingCard({ overview, meta }) {
+// It carries no runtime, reading time or point count. The runtime is on the
+// player an inch away, and the rest would restate the list underneath.
+function buildOverview({ lead, claims }) {
     const block = document.createElement('div');
-    block.className = 'yt-gist';
+    block.className = 'yt-overview';
     // Joins the Quiet skin's entrance cascade at position 0, ahead of the rows.
     block.style.setProperty('--yt-i', 0);
 
-    const actions = document.createElement('div');
-    actions.className = 'yt-gist-actions';
-    const detail = buildBriefingDetail(meta);
-
-    // Nothing to introduce. A slab drawn around a lone chip is an empty box, so
-    // the level stands on its own line and the card is skipped entirely.
-    if (!overview) {
-        actions.classList.add('yt-gist-actions-solo');
-        actions.appendChild(detail.control);
-        block.classList.add('yt-gist-bare');
-        block.appendChild(actions);
-        if (detail.line) block.appendChild(detail.line);
-        return block;
+    // Model-generated prose throughout: text nodes, never innerHTML.
+    if (lead) {
+        const main = document.createElement('h4');
+        main.textContent = lead;
+        block.appendChild(main);
     }
-
-    const card = document.createElement('div');
-    card.className = 'yt-brief';
-
-    // Model-generated prose: a text node, never innerHTML.
-    const body = document.createElement('p');
-    body.className = 'yt-gist-text';
-    body.id = 'yt-gist-text';
-    body.textContent = overview;
-    card.appendChild(body);
-
-    const moreBtn = document.createElement('button');
-    moreBtn.type = 'button';
-    moreBtn.className = 'yt-gist-link yt-gist-more';
-    moreBtn.textContent = 'Show more';
-    moreBtn.setAttribute('aria-expanded', 'false');
-    moreBtn.setAttribute('aria-controls', 'yt-gist-text');
-    // Revealed after layout, once we know the text is long enough to clip.
-    moreBtn.hidden = true;
-    moreBtn.addEventListener('click', () => {
-        const expanded = card.classList.toggle('yt-gist-expanded');
-        moreBtn.textContent = expanded ? 'Show less' : 'Show more';
-        moreBtn.setAttribute('aria-expanded', String(expanded));
-    });
-
-    const separator = document.createElement('span');
-    separator.className = 'yt-gist-sep';
-    separator.textContent = '\u00B7';
-    separator.hidden = true;
-    separator.setAttribute('aria-hidden', 'true');
-
-    const copyBtn = document.createElement('button');
-    copyBtn.type = 'button';
-    copyBtn.className = 'yt-gist-link yt-gist-copy';
-    copyBtn.textContent = 'Copy';
-    copyBtn.title = 'Copy the overview';
-    copyBtn.addEventListener('click', () => {
-        writeClipboardText(overview)
-            .then(() => reportCopy(copyBtn, 'Copy', true))
-            .catch(() => reportCopy(copyBtn, 'Copy', false));
-    });
-
-    actions.appendChild(moreBtn);
-    actions.appendChild(separator);
-    actions.appendChild(copyBtn);
-    actions.appendChild(detail.control);
-
-    card.appendChild(actions);
-    if (detail.line) card.appendChild(detail.line);
-
-    block.appendChild(card);
+    if (claims.length) {
+        const body = document.createElement('p');
+        for (const { text, time } of claims) {
+            const seconds = clockSeconds(time);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'yt-claim-time';
+            btn.textContent = clockLabel(seconds);
+            btn.title = 'Hear it in the video';
+            btn.setAttribute('aria-label', `Play from ${clockLabel(seconds)}`);
+            btn.addEventListener('click', () => {
+                const video = summaryVideo();
+                if (!video) return;
+                video.currentTime = seconds;
+                if (video.paused) video.play()?.catch?.(() => {});
+            });
+            // The last word and its time never part company at a line end.
+            const cut = text.lastIndexOf(' ') + 1;
+            const tail = document.createElement('span');
+            tail.append(text.slice(cut), btn);
+            body.append(text.slice(0, cut), tail, ' ');
+        }
+        block.appendChild(body);
+    }
     return block;
 }
 
-// Show the expand control only for an overview that is actually being clipped.
-// A clamped paragraph reports its overflow only once it has been laid out, so
-// this runs after the panel is in the document.
-function revealGistToggle(block) {
-    const body = block?.querySelector('.yt-gist-text');
-    const moreBtn = block?.querySelector('.yt-gist-more');
-    if (!body || !moreBtn) return;
-    const clipped = body.scrollHeight - body.clientHeight > 1;
-    moreBtn.hidden = !clipped;
-    const separator = block.querySelector('.yt-gist-sep');
-    if (separator) separator.hidden = !clipped;
+// --- Explained words ---------------------------------------------------------
+//
+// A word the summary explains is underlined the first time an explanation uses
+// it. Pressing it opens a note under the point. The note is the AI's own
+// background knowledge, the one thing here that isn't from the video, and says so.
+
+let _openTerm = null;
+
+function closeTerm(focusWord) {
+    if (!_openTerm) return;
+    const { word, note } = _openTerm;
+    _openTerm = null;
+    note.remove();
+    word.setAttribute('aria-expanded', 'false');
+    if (focusWord) word.focus({ preventScroll: true });
+}
+
+function openTerm(word, { term, explanation }, box) {
+    closeTerm();
+    const note = document.createElement('div');
+    note.className = 'yt-term-note';
+    note.setAttribute('role', 'note');
+    const name = document.createElement('b');
+    name.textContent = term;
+    const source = document.createElement('small');
+    source.textContent = 'Background from AI, not from the video';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'yt-term-close';
+    close.textContent = '×';
+    close.setAttribute('aria-label', 'Close explanation');
+    close.addEventListener('click', () => closeTerm(true));
+    note.append(name, explanation, source, close);
+    box.append(note);
+    word.setAttribute('aria-expanded', 'true');
+    _openTerm = { word, note };
+    // Bring the note into the panel's own view, never scrolling the page.
+    const body = box.closest('.yt-accordion-body');
+    if (body) {
+        body.scrollTop += Math.max(0,
+            note.getBoundingClientRect().bottom + 16 - body.getBoundingClientRect().bottom);
+    }
+}
+
+// Write a description into `box`, turning the first use of each waiting term
+// into a button. `waiting` is shared by the whole list and shrinks as it goes.
+function fillDescription(box, description, waiting) {
+    box.textContent = description;
+    for (const entry of [...waiting]) {
+        const whole = new RegExp(`(?<![\\p{L}\\p{N}])${entry.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu');
+        const node = [...box.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && whole.test(n.data));
+        if (!node) continue;
+        waiting.splice(waiting.indexOf(entry), 1);
+        const found = whole.exec(node.data);
+        const rest = node.splitText(found.index);
+        rest.data = rest.data.slice(found[0].length);
+        const word = document.createElement('button');
+        word.type = 'button';
+        word.className = 'yt-term';
+        word.textContent = found[0];
+        word.title = 'What is this?';
+        word.setAttribute('aria-expanded', 'false');
+        word.addEventListener('click', () => {
+            if (_openTerm?.word === word) closeTerm();
+            else openTerm(word, entry, box);
+        });
+        rest.before(word);
+    }
+    box.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !_openTerm) return;
+        e.stopPropagation();
+        closeTerm(true);
+    });
+}
+
+// Copies the whole summary and says so on itself.
+function buildCopyButton(text) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'yt-icon-btn yt-copy-btn';
+    let timer = null;
+    const show = (icon, label, state) => {
+        btn.innerHTML = icon;
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+        btn.classList.toggle('yt-copied', state === 'done');
+    };
+    const idle = () => show(COPY_SVG, 'Copy the summary');
+    idle();
+    btn.addEventListener('click', (e) => {
+        // The header behind it collapses the panel.
+        e.stopPropagation();
+        writeClipboardText(text)
+            .then(() => show(CHECK_SVG, 'Copied', 'done'))
+            .catch(() => show(ALERT_SVG, 'Copy failed'))
+            .then(() => { clearTimeout(timer); timer = setTimeout(idle, 1600); });
+    });
+    return btn;
+}
+
+// Write the summary on screen again, at `level`. The one it replaces stays in
+// the cache until the new one arrives, so a failure can offer the way back.
+function rewriteSummary(container, level) {
+    _activeRequest = null;
+    // Saved first, so the panel drawn next reads it back.
+    writePanelPref('summaryLength', level);
+    renderEmptyState(container);
+    _pendingDetail = level;
+    runAnalysis();
 }
 
 // Function to render timestamps UI from processed data
@@ -2221,6 +2337,15 @@ function renderTimestampsUI(summaryText, meta) {
     const request = meta || null;
     // Cache the summary for restoration across DOM rebuilds (e.g. miniplayer toggle)
     cacheSummary(request?.videoId || getCurrentVideoId(), summaryText, request);
+
+    // The live view finishes what it is showing, then calls back here.
+    if (_live) {
+        _live.finish(summaryToDraft(readSummary(summaryText)), () => {
+            _live = null;
+            renderTimestampsUI(summaryText, meta);
+        });
+        return;
+    }
 
     // This function will build the UI for timestamps
     const container = document.querySelector('.yt-timestamps-container');
@@ -2237,6 +2362,7 @@ function renderTimestampsUI(summaryText, meta) {
     // Reset expanded accordion tracking
     _expandedAccordion = null;
     _expandedAccordionBtn = null;
+    _openTerm = null;
     
     // Create panel elements
     const panel = document.createElement('div');
@@ -2246,8 +2372,6 @@ function renderTimestampsUI(summaryText, meta) {
     panelHeader.className = 'yt-timestamps-panel-header';
     panelHeader.style.cursor = 'pointer';
     
-    // Left group: title + Reset. Reset returns to the empty state so the user can
-    // pick a different Detail level and regenerate.
     const headerLeft = document.createElement('div');
     headerLeft.className = 'yt-timestamps-header-left';
 
@@ -2255,36 +2379,25 @@ function renderTimestampsUI(summaryText, meta) {
     headerTitle.className = 'yt-timestamps-panel-header-title';
     headerTitle.textContent = 'Timestamped Summary';
 
-    // A circular-arrows glyph promised "run it again with the same settings",
-    // which is not what this does: it discards the summary and returns to the
-    // setup state so a different Detail level can be chosen. A back-arrow and
-    // the words say that; an icon on its own never did.
-    const resetBtn = document.createElement('button');
-    resetBtn.type = 'button';
-    resetBtn.className = 'yt-reset-btn';
-    resetBtn.title = 'Discard this summary and choose a new detail level';
-    resetBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>';
-    const resetLabel = document.createElement('span');
-    resetLabel.textContent = 'Start over';
-    resetBtn.appendChild(resetLabel);
-    resetBtn.addEventListener('click', (e) => {
-        // Don't let the click bubble to the header (which toggles the accordion).
-        e.stopPropagation();
-        // Clear the cached summary so no re-inject restores it, then rebuild the
-        // empty state (the Detail slider re-syncs to the stored SUMMARY_LENGTH).
-        clearSummaryCache(getCurrentVideoId());
-        _activeRequest = null;
-        renderEmptyState(container);
-    });
-
+    const summary = readSummary(summaryText);
+    const generated = DETAIL_OPTIONS.findIndex((o) => o.value === request?.length);
     headerLeft.appendChild(headerTitle);
-    headerLeft.appendChild(resetBtn);
+    headerLeft.appendChild(buildDetailChip({
+        level: generated === -1 ? storedDetailIndex() : generated,
+        writer: request?.writer || request?.modelId,
+        onRewrite: (level) => rewriteSummary(container, level)
+    }));
 
     const toggleIcon = document.createElement('span');
     toggleIcon.className = 'yt-accordion-toggle-icon';
     toggleIcon.textContent = '›';
 
+    toggleIcon.title = 'Collapse';
+    toggleIcon.setAttribute('aria-expanded', 'true');
+    pressable(toggleIcon, 'Summary');
+
     panelHeader.appendChild(headerLeft);
+    panelHeader.appendChild(buildCopyButton(summaryToCopy(summary)));
     panelHeader.appendChild(toggleIcon);
     panel.appendChild(panelHeader);
     
@@ -2295,10 +2408,13 @@ function renderTimestampsUI(summaryText, meta) {
     const timestampsList = document.createElement('div');
     timestampsList.className = 'yt-timestamps-list';
 
-    // Process summary text: the overview line first, then the chapter lines.
-    // The briefing card is built after the rows and inserted above them, because
-    // the figures on its rail describe what the rows turned out to be.
-    const { overview, lines } = splitOverview(summaryText);
+    let overview = null;
+    if (summary.lead || summary.claims.length) {
+        overview = buildOverview(summary);
+        timestampsList.appendChild(overview);
+    }
+    // Longest first, so "soft power index" is not taken by "soft power".
+    const waitingTerms = summary.terms.slice().sort((a, b) => b.term.length - a.term.length);
     let itemCount = 0;
     // {sec, el} for every rendered point, handed to the playback tracker once
     // the panel is in the document.
@@ -2306,11 +2422,11 @@ function renderTimestampsUI(summaryText, meta) {
     // Render order index, set as a CSS custom property on each section header
     // and row. Classic ignores it; the Quiet skin uses it to stagger the
     // entrance cascade when a summary first renders. Index 0 is reserved for
-    // the briefing card, which leads the cascade.
+    // the overview, which leads the cascade.
     let orderIndex = 1;
 
-    lines.forEach(cleanLine => {
-        // splitOverview has already normalized the common LLM formatting drift
+    summary.lines.forEach(cleanLine => {
+        // readSummary has already normalized the common LLM formatting drift
         // that would otherwise drop valid points: code fences/backticks, a
         // leading list bullet, and markdown bold markers.
         if (cleanLine.startsWith('#')) {
@@ -2322,20 +2438,13 @@ function renderTimestampsUI(summaryText, meta) {
             return;
         }
 
-        // Match a timestamped point, tolerating format drift: optional brackets
-        // around the time, a hyphen / en-dash / em-dash (or nothing) before the
-        // title, and an optional ": description". This is what prevents the
-        // "sections but no items" render when the model swaps the plain hyphen.
-        const timeMatch = cleanLine.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*[-–—]?\s*(.+?)(?::\s*(.+))?$/);
+        const timeMatch = cleanLine.match(POINT_LINE);
         if (timeMatch) {
             const time = timeMatch[1];
             const title = timeMatch[2].trim();
             const description = (timeMatch[3] || '').trim();
             itemCount++;
-            let sec = 0;
-            const timeParts = time.split(':').map(Number);
-            if (timeParts.length === 3) sec = timeParts[0] * 3600 + timeParts[1] * 60 + timeParts[2];
-            else if (timeParts.length === 2) sec = timeParts[0] * 60 + timeParts[1];
+            const sec = clockSeconds(time);
             
             const tsDiv = document.createElement('div');
             tsDiv.className = 'yt-timestamp-item';
@@ -2365,20 +2474,26 @@ function renderTimestampsUI(summaryText, meta) {
             timeLabel.appendChild(document.createTextNode(' '));
             timeLabel.appendChild(titleEl);
             attachTitleTooltip(titleEl);
+            pressable(timeWrap, `Play from ${time}, ${title}`);
             
             const expandBtn = document.createElement('span');
             expandBtn.textContent = '+';
             expandBtn.className = 'yt-expand-btn';
+            expandBtn.setAttribute('aria-expanded', 'false');
+            pressable(expandBtn, `Details: ${title}`);
+            // A point that is only a title has nothing to open.
+            if (!description) expandBtn.style.visibility = 'hidden';
             
             tsDiv.appendChild(timeLabel);
             tsDiv.appendChild(expandBtn);
             
             const accordionContent = document.createElement('div');
             accordionContent.className = 'yt-accordion-content';
-            accordionContent.textContent = description;
+            fillDescription(accordionContent, description, waitingTerms);
             
             expandBtn.onclick = e => {
                 e.stopPropagation();
+                closeTerm();
 
                 const scrollContainer = panelContent;
 
@@ -2391,6 +2506,7 @@ function renderTimestampsUI(summaryText, meta) {
                     accordionContent.classList.remove('expanded');
                     expandBtn.textContent = '+';
                     expandBtn.classList.remove('yt-open');
+                    expandBtn.setAttribute('aria-expanded', 'false');
                     tsDiv.classList.remove('yt-row-open');
                     _expandedAccordion = null;
                     _expandedAccordionBtn = null;
@@ -2420,6 +2536,7 @@ function renderTimestampsUI(summaryText, meta) {
                     if (_expandedAccordionBtn) {
                         _expandedAccordionBtn.textContent = '+';
                         _expandedAccordionBtn.classList.remove('yt-open');
+                        _expandedAccordionBtn.setAttribute('aria-expanded', 'false');
                         const oldRow = _expandedAccordionBtn.closest('.yt-timestamp-item');
                         if (oldRow) oldRow.classList.remove('yt-row-open');
                     }
@@ -2429,6 +2546,7 @@ function renderTimestampsUI(summaryText, meta) {
                 accordionContent.classList.add('expanded');
                 expandBtn.textContent = '−';
                 expandBtn.classList.add('yt-open');
+                expandBtn.setAttribute('aria-expanded', 'true');
                 tsDiv.classList.add('yt-row-open');
                 _expandedAccordion = accordionContent;
                 _expandedAccordionBtn = expandBtn;
@@ -2439,7 +2557,6 @@ function renderTimestampsUI(summaryText, meta) {
             tsDiv.onmouseover = () => { glowBorder.style.opacity = '1'; };
             tsDiv.onmouseout = () => { glowBorder.style.opacity = '0'; };
             tsDiv.onclick = () => {
-                _highlights?.reset(tsDiv);
                 const video = summaryVideo();
                 if (video) video.currentTime = sec;
                 // Quiet-skin seek confirmation: restart the row's pulse overlay
@@ -2465,16 +2582,9 @@ function renderTimestampsUI(summaryText, meta) {
         console.warn(`[yt-timestamps] No timestamp items parsed from a ${summaryText.length}-character summary.`);
     }
 
-    const briefing = buildBriefingCard({ overview, meta: request });
-    timestampsList.insertBefore(briefing, timestampsList.firstChild);
-
     panelContent.appendChild(timestampsList);
     panel.appendChild(panelContent);
     container.appendChild(panel);
-
-    // Needs the panel in the document: until then the overview has no layout to
-    // overflow, and the toggle would be offered for text that already fits.
-    revealGistToggle(briefing);
 
     _lastAppliedHeight = 0;
     applyPlayerHeight();
@@ -2484,12 +2594,16 @@ function renderTimestampsUI(summaryText, meta) {
     // dock hangs off the header's height, and deciding whether the current row
     // is on screen means reading real rectangles.
     startPlaybackTracking(playbackPoints, panel, panelContent);
-    if (request?.highlights?.length || request?.canCondense) {
-        _highlights = mountHighlights(request, briefing, panel, panelContent, active => {
-            panelContent.classList.toggle('yt-hl-active', active);
-            measureDockAnchor(panel);
-            syncPlaybackDock();
+    if (request?.highlights?.length) {
+        _shortVersion = mountShortVersion({
+            plans: request.highlights, points: playbackPoints,
+            videoId: request.videoId || getCurrentVideoId(), panel, body: panelContent
         });
+        if (!overview) {
+            overview = buildOverview({ lead: null, claims: [] });
+            timestampsList.prepend(overview);
+        }
+        overview.appendChild(_shortVersion.link);
     }
 
     // Accordion toggle for the entire summary
@@ -2503,6 +2617,8 @@ function renderTimestampsUI(summaryText, meta) {
             panelContent.classList.add('collapsed');
             toggleIcon.classList.add('collapsed');
         }
+        toggleIcon.setAttribute('aria-expanded', String(isSummaryExpanded));
+        toggleIcon.title = isSummaryExpanded ? 'Collapse' : 'Expand';
         // A collapsed panel is only its header; the dock has nothing to point at.
         syncPlaybackDock();
     });

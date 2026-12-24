@@ -66,7 +66,7 @@ const CATEGORIES = {
   },
   [ERROR_CODES.ENDPOINT]: {
     title: 'The provider URL returned 404',
-    detail: 'Check the base URL in settings — it usually ends in /v1/chat/completions.',
+    detail: 'Check the base URL in settings. It usually ends in /v1/chat/completions.',
     settings: true
   },
   [ERROR_CODES.PERMISSION]: {

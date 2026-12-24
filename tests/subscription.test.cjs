@@ -138,9 +138,11 @@ test('the subscription client collects a streamed summary and reports activity',
   try {
     let beats = 0;
     const client = new SubscriptionClient({ cli: 'claude', defaultModel: 'claude-sonnet-5-5' });
-    const reply = await client.callAPI('connected', 'transcript', { length: 'standard', onActivity: () => beats++ });
+    const texts = [];
+    const reply = await client.callAPI('connected', 'transcript', { length: 'standard', onActivity: () => beats++, onText: (t) => texts.push(t) });
     assert.deepEqual(reply, { text: '[00:00] - A: b.', finishReason: 'end_turn' });
     assert.equal(beats, 2);
+    assert.deepEqual(texts, ['[00:00] - A: b.'], 'what is written so far is passed on for the panel');
     assert.equal(state.posted[0].type, 'generate');
     assert.equal(state.posted[0].cli, 'claude');
     assert.equal(state.posted[0].model, 'claude-sonnet-5-5');

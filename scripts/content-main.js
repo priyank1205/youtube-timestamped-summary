@@ -2,9 +2,6 @@
 
 // Global state
 let currentVideoId = null;
-// Reuse the current page's captions for an optional edit. Cleared on
-// navigation, never written to extension storage.
-let pageTranscript = null;
 
 // Initialize
 function initApp() {
@@ -22,7 +19,6 @@ function initApp() {
 }
 
 function resetSidebar() {
-    pageTranscript = null;
     // Fires on yt-navigate-start, before the new page settles: whatever is being
     // generated was started for the video being left, so stop it here rather
     // than letting it finish into a panel that no longer belongs to it.
@@ -51,7 +47,6 @@ function handleNavigation() {
         return;
     }
     if (videoId !== currentVideoId) {
-        pageTranscript = null;
         // Covers the SPA navigations that don't fire yt-navigate-start.
         if (typeof cancelActiveRequest === 'function') {
             cancelActiveRequest('navigation');
@@ -67,56 +62,11 @@ function handleNavigation() {
 
 initApp();
 
-async function transcriptFor(request) {
-    const { videoId, editId } = request;
-    if (!editId) {
-        const result = await extractTranscript(videoId);
-        if (result.success && videoId === getCurrentVideoId()) pageTranscript = { videoId, result };
-        return result;
-    }
-    const current = () => _highlights?.isEditing(editId) && getCurrentVideoId() === videoId;
-    const stale = { success: false, code: 'video_changed' };
-    if (!current()) return stale;
-    let result = pageTranscript?.videoId === videoId ? pageTranscript.result : null;
-    if (!result?.timings) {
-        // Prefer already-loaded subsecond captions. Never let a partial track
-        // replace a full transcript just because it has finer timing.
-        const captured = await chrome.runtime.sendMessage({
-            action: 'GET_PLAYER_CAPTIONS', videoId, capturedOnly: true
-        }).catch(() => null);
-        if (!current()) return stale;
-        const precise = captured?.success && YTCutPlanner.source(captured);
-        const original = result && YTCutPlanner.source(result);
-        if (precise?.length && (!original?.length ||
-            (precise[0].start <= original[0].start + 10 && precise.at(-1).end >= original.at(-1).end - 10))) {
-            result = captured;
-        }
-    }
-    if (!result) result = await extractTranscript(videoId);
-    if (!current()) return stale;
-    if (!result.success) return result;
-    const video = summaryVideo();
-    const duration = video && !video.closest('.ad-showing, .ad-interrupting') && Number.isFinite(video.duration)
-        ? video.duration : undefined;
-    const source = { ...result, duration };
-    const editSource = YTCutPlanner.source(source);
-    pageTranscript = { videoId, result, editSource };
-    _highlights.setSource(editSource);
-    return source;
-}
-
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    if (request.action === 'CONDENSED_PROGRESS') {
-        if (request.videoId === getCurrentVideoId() && _highlights?.isEditing(request.requestId)) {
-            _highlights.progress(request.message);
-        }
-        sendResponse({ success: true });
-        return;
-    }
     if (request.action === "GET_TRANSCRIPT") {
         // The request names the video it was started for; extraction refuses to
         // answer for a different one rather than returning the wrong transcript.
-        transcriptFor(request)
+        extractTranscript(request.videoId)
             .then(result => sendResponse(result))
             .catch(err => sendResponse({ success: false, error: err.message }));
         return true;
@@ -151,8 +101,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         }
         if (typeof updateGenerateButton === 'function') {
             // 'error' carries the classified payload from scripts/errors.js;
-            // 'calling_api' may carry a message naming the part in progress.
-            updateGenerateButton(request.phase, request.error ?? request.message);
+            // 'calling_api' may carry a message; 'transcript' and 'draft' carry data.
+            updateGenerateButton(request.phase, request.error ?? request.data ?? request.message);
         }
         sendResponse({ success: true });
         return true;

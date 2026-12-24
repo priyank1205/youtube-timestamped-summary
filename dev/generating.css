@@ -1,0 +1,90 @@
+/* The wait as it was before scripts/live-view.js. Only for the comparison in
+   generating.html; the extension does not load this. */
+
+/* Spinner Animation */
+@keyframes yt-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.yt-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #666;
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: yt-spin 0.6s linear infinite;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+.yt-timestamps-container.yt-theme-light .yt-spinner {
+  border-color: #e0a0a0;
+  border-top-color: #cc0000;
+}
+
+/* While generating, the ghosts breathe — staggered down the rows so the
+   preview reads as "being filled in", paired with the hairline loader. */
+
+.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-generating .yt-ghost-chip,
+.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-generating .yt-ghost-bar {
+  animation: ytGhostPulse 1.3s ease-in-out infinite;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-generating .yt-ghost-row:nth-child(2) .yt-ghost-chip,
+.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-generating .yt-ghost-row:nth-child(2) .yt-ghost-bar {
+  animation-delay: 0.18s;
+}
+
+@keyframes ytGhostPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+
+/* Spinner sits on the tonal fill */
+
+.yt-timestamps-container.yt-skin-quiet .yt-spinner {
+  border-color: var(--q-spinner-track);
+  border-top-color: var(--q-spinner-head);
+}
+
+/* While generating: an indeterminate red hairline sweeps the panel's top edge
+   (the panel's overflow:hidden keeps it inside the rounded corners). The
+   yt-generating class is set by updateGenerateButton in ui-builder.js. */
+
+.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-generating::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 40%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--q-accent-text), transparent);
+  animation: ytQuietProgress 1.2s ease-in-out infinite;
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* Completion moment: one last full-width pass of the hairline, then gone.
+   One-shot yt-done-sweep class, added on 'done' and removed by a timeout. */
+
+.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-done-sweep::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 40%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--q-accent-text), transparent);
+  animation: ytQuietProgress 0.55s cubic-bezier(0.4, 0, 0.2, 1) 1 both;
+  z-index: 5;
+  pointer-events: none;
+}
+
+@keyframes ytQuietProgress {
+  from { left: -40%; }
+  to { left: 100%; }
+}
+

@@ -38,7 +38,7 @@ export const PROVIDERS = {
       'Copy the key that\'s generated.',
       'Paste it in the field above and click <strong>Save</strong>.'
     ],
-    helpNote: 'Gemini has a free tier — no billing setup needed to start.',
+    helpNote: 'Gemini has a free tier, so you can start without setting up billing.',
     helpLink: 'https://aistudio.google.com/apikey'
   },
   openai: {
@@ -386,7 +386,7 @@ export function normalizeEndpoint(raw) {
   }
   if (!url.hostname) return { error: 'That endpoint is not a valid URL.' };
   if (url.protocol === 'http:' && !isLoopbackHost(url.hostname)) {
-    return { error: 'Use https for a remote endpoint — http is only allowed for localhost.' };
+    return { error: 'Use https for a remote endpoint. http is only allowed for localhost.' };
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     return { error: 'Use an http(s) endpoint URL.' };

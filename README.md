@@ -81,7 +81,7 @@ Counts come from the video's real runtime, so a two-hour talk earns more rows th
 
 ### An overview before the outline
 
-What the video is actually about, in plain sentences. Nothing else: the runtime is on the player, and the list below already says what is in here and where.
+The main point in one sentence, then a claim or two behind it. Each claim carries the time it is said, so you can check it with a click.
 
 Enough to decide in five seconds whether to keep going.
 
@@ -107,7 +107,7 @@ The point playing now stays marked as the video moves, so the list always shows 
 
 Headings stay scannable. Expand one for the explanation behind it.
 
-Often that answers the question, and the video never has to play at all.
+Often that answers the question, and the video never has to play at all. Words you may not know are underlined: tap one for a short explanation, labelled as the AI's own background rather than something the video said.
 
 </td>
 </tr>
@@ -119,7 +119,7 @@ Often that answers the question, and the video never has to play at all.
 
 The panel folds to a single bar and stays out of the way until you want it back.
 
-**Start over** discards the summary and lets you generate again at a different level.
+To get a different level of detail, open the detail pill, pick one and press **Rewrite**. If that fails, the summary you had is still there.
 
 </td>
 </tr>
@@ -265,47 +265,18 @@ Summaries count against your plan's usage limits, and are a little slower than a
 1. Open any YouTube video that has captions.
 2. Find the **Timestamped Summary** panel at the top of the right-hand sidebar.
 3. Optionally set the detail level with the chip in the header.
-4. Click **Generate summary** and wait a few seconds — longer for a multi-hour video, which is summarised in parts.
+4. Click **Generate summary**. With Claude and Gemini, points appear as they are written, and you can click them straight away. ChatGPT sends the whole summary at the end. A multi-hour video takes longer, because it is summarised in parts. Press **Stop** to cancel.
 5. **Click any timestamp** to jump the video there. Click a row's chevron to read the detail behind it.
 
-### Watch a condensed cut
+### Watch the short version
 
-After generating a summary, choose a **Time limit** under the overview and press **Create cut**. This limit applies to both the condensed cut and instant highlights. For example, **15 min** allows at most 15 minutes of selected footage at normal speed. **Auto** lets the editor choose a length based on the video. Keep reading while it works, or press **Cancel**. The original summary and instant highlights stay available if editing fails.
+Under the overview, press **Watch the 5 min version**. YouTube plays the moments that matter in order and skips the rest. The suggested length depends on the video.
 
-- **Watch** plays the selected passages in YouTube. The time on the button is the actual running time at 1×. The red marks show where the clips come from in the original video.
-- **Compare lengths.** Each option shows how many of the editor's key points fit. For example, 6/9 means six of nine. When the shortest reviewed passages can play together, **Fit all** sets the smallest whole-second limit that fits every key point and any clips you kept. The editor can miss details, especially things shown only on screen.
-- **Edit cut** opens the clip list in place of the summary. Use the bookmark to keep a point, even from **Left out**, or the minus button to skip it. The other clips adjust to fit. **Undo** reverses a clip or topic change. **Adjust** lets you set a custom limit, give a topic more time and see the clips on the original timeline. **Done** takes you back to the summary.
-- **Click the key point count** to see what's missing, read available quotes or play an omitted clip. **Watch missing key points** plays a separate follow-up with its own runtime. It skips points you excluded and never starts automatically.
-- **Find** searches all captions for a word or phrase, including passages outside the cut. Play the matches together without changing your cut. Nearby hits share a passage. Searches and adjustments after creation run in the tab with no extra model calls.
-- **Why this clip?** under the current title explains what the passage contributes, such as evidence, a counterpoint or an outcome. Open it once to follow the notes as the cut plays. **Edit cut** shows the notes and upcoming transitions together.
-- **Bridges** counts the planned cards. Leave it on and let the cut advance on its own. A question or missing premise can appear just before a jump. Other cards arrive with the next clip. Selecting a clip or scrubbing skips its opening card. Bridges add no time and work independently of **Dissolve**. Reduced motion turns off the animations and early entrance. **No bridges** means this cut has no planned overlays.
-- **Skipped** brings back a question or premise from the gap. **Earlier** recalls a point from a previous clip. A definition, key figure or comparison can appear when the captions support it. These cards use the original caption text and show the source time in the video and in **Edit cut**. For a direct change between two positive values in the same supported unit, the player can animate two bars on the same scale. Small players keep just the sentence.
-- **Preview bridge** beside **Why this clip?** shows a planned card in the upper left of the video for six seconds. It uses the current clip’s bridge, the next one if available, or the last one if you’ve passed them all. The preview shows the clip number and works while paused, even with automatic bridges off. It never seeks or makes an AI request. Use the main YouTube player, since picture-in-picture cannot show the card.
-- **Dissolve** softens jumps in both condensed cuts and instant highlights. The player briefly holds the outgoing picture and fades it over the incoming one. Toggle **Dissolve** beside the clip title for straight cuts. Adjacent passages play continuously, and scrubbing, paused skips and reduced motion bypass the effect. YouTube handles the audio. A slow seek can still cause a pause.
-- **Clips** follows the current passage during playback. Choose any clip to jump there, even while paused. **Summary** shows the outline while the cut continues. Click a summary timestamp to leave the cut at that point.
-- **Hover over the cut timeline** to preview the clip title and time, or drag to seek. **Go deeper** shows the extra time for a longer passage and can replay the lead-in before continuing. The **×** exits the cut and leaves you at the current spot. A seek outside the clip, an ad or leaving the video stops the sequence. After the last clip, replay, watch missing points or jump back to where you started.
+- **The list is the playlist.** Points that aren't included step back. Click one that is to jump to it, or one that isn't to return to the full video from there.
+- **The small player at the bottom** pauses, skips to the next part and changes the length, from 30 seconds to 15 minutes depending on the video. **×** closes it and the video plays on from where you are.
+- **An ad, another video or moving the playhead somewhere else** ends it. It never fights you for the player. After an ad, the line under the overview offers to continue.
 
-**How the edit works.** Creating a cut uses extra requests to the configured provider and can cost API credits or subscription usage. The first pass reads numbered captions in parts of up to about 30 minutes (20 for subscriptions), identifying standalone passages with optional longer takes. The extension checks their ranges against the captions, then assembles a chronological draft. A second pass reviews the draft's actual dialogue for gaps, repetition and missing context. Large reviews can span several requests. The editor can require a longer passage or remove a misleading one. The extension never downloads or uploads footage. A dissolve uses a temporary frame in the player, which the extension discards without saving or sending it anywhere.
-
-When time is tight, the editor favours distinct subjects, demonstrations, counterarguments, qualifications and outcomes over repeated examples. It checks nearby captions for context and compares titles across review batches.
-
-After review, a cut with eligible jumps uses one additional AI request to choose transitions for up to 24 joins. Along with both sides of the jump, the editor sends up to six short excerpts from the gap and two from earlier clips. The model can select a caption by ID. The extension looks up its words and time and calculates any bar lengths locally. It also checks generated questions, context and contrasts for matching words and numbers. Captions can be inaccurate and the editor can still misinterpret the speaker. When the request or checks fail, major changes of subject can still show the topic labels. Changing the length, skipping a passage or going deeper costs no extra request. Written transitions stay with the exact pair of takes they were created for, and callbacks require the earlier passage to remain in the cut.
-
-If a clip list is unreadable, cut short or fails validation, the editor retries just that part once. A long or dense part is split into two smaller requests for this retry. This can use one or two extra provider calls per affected part. Both halves must pass validation before review starts.
-
-If a review misses a clip or chooses an unavailable version, the editor requests one more review of the unresolved clips. An unreadable or cut-off review needs that entire batch checked again. This can use an extra provider call per affected batch. If it still fails, the panel identifies the step. **Try again** can reuse completed parts, halves and reviews for unchanged inputs and the same model in this browser session.
-
-The recommendation scales with the material. A cut uses at most half the captioned span, up to 30 minutes. Videos with under a minute of captions keep the ordinary summary. YouTube controls seeking and buffering. Loaded player captions can supply subsecond boundaries, while the transcript panel usually gives whole seconds. You may hear a clipped word or see a pause at a jump.
-
-### Watch the highlights
-
-After generating a summary, choose a length under the overview and press **Instant highlights**. The choices scale with the captioned runtime. A seven-minute video can offer **30 sec**, **1 min** and **2 min**, while an hour-long talk can offer **2 min**, **5 min**, **8 min** and **15 min**. Auto suggests the closest available length to a quarter of the runtime, up to five minutes. With a limit, the panel shows the longest available highlight selection that fits. After creating a condensed cut, look for instant highlights at the bottom of its expanded controls.
-
-YouTube plays the original clips in order, skipping the gaps. Open the chevron first to see the exact running time at 1×, inspect the start and end of each clip, or play from a particular clip.
-
-The controls stay above the clip queue or summary. Pause, skip forward or back, or press **×** to keep watching from here. Clicking a summary row or scrubbing outside the current clip also ends the sequence. At the end, the video pauses and you can replay the highlights or go back to your starting position.
-
-The model picks standout moments during the usual summary request. The extension builds the cuts locally from validated points, favoring different chapters and ending at sentence breaks where captions allow. Switching lengths makes no additional AI calls. Each length is a budget in video time, capped at half the captioned runtime. If there is less than a minute of material or too few usable clips, the regular summary stays available on its own.
+The model marks standout moments in the same request that writes the summary, so the short version costs nothing extra and changing the length is instant. The extension builds it from validated points, spread across the video and ending at sentence breaks where the captions allow. It never runs longer than half the video. If there is less than a minute of material, or too few usable moments, the line doesn't appear. YouTube controls seeking and buffering, so you may see a brief pause at a jump.
 
 <br>
 
@@ -450,7 +421,7 @@ flowchart TD
     I -- "too many invented" --> K["Refused — error with Retry<br/>(never a fabricated timeline)"]
 ```
 
-In plain terms: the extension reads the transcript YouTube already has, hands it to the model you configured with a prompt that forbids inventing timestamps, then *checks the answer against the transcript* before letting it near the screen. A summary you can click is only useful if the times are real, so nothing is trusted on the model's word.
+In plain terms: the extension reads the transcript YouTube already has, hands it to the model you configured along with the video's title and description and a prompt that forbids inventing timestamps, then *checks the answer against the transcript* before letting it near the screen. A summary you can click is only useful if the times are real, so nothing is trusted on the model's word.
 
 ### Design decisions worth knowing
 
@@ -533,7 +504,7 @@ A generation is bound to one tab, one video and one request id, and holds that c
 
 Summary text, provider error strings and custom provider names all reach the DOM through `textContent` or created text nodes, never `innerHTML`.
 
-In the other direction, the transcript is passed to the model as *data, not instructions*: the prompt states outright that text in the transcript which looks like a command — including a request to ignore the rules — is content to be summarised, never followed.
+In the other direction, the transcript is passed to the model as *data, not instructions*: the prompt states outright that text in the transcript which looks like a command — including a request to ignore the rules — is content to be summarised, never followed. The title and description get the same treatment, and one more rule: they can correct the spelling of a name the captions misheard, but a point has to come from the transcript.
 
 </details>
 
@@ -575,12 +546,13 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 | | |
 |---|---|
 | **Click-to-seek** | Every point is a link into the video |
-| **Condensed cut** | Compare coverage, keep or skip points, find the shortest complete selection and play missing points separately |
-| **Instant highlights** | Play an instant selection from 30 seconds to 15 minutes, depending on the video |
+| **Live writing** | Watch each point land and light up its place in the video, checked against the captions first |
+| **Short version** | Play only the moments that matter, from 30 seconds to 15 minutes depending on the video |
+| **Explained words** | Tap an underlined term for a line of background, labelled as the AI's own |
 | **Follows playback** | The row playing now highlights itself; one control scrolls the list back to it |
-| **Briefing card** | The gist of the whole video in a paragraph, and the level it was generated at |
-| **Provenance** | Press the detail chip on a result to see which model wrote it |
-| **Copy** | Copy the overview, or diagnostics with keys and signed URLs stripped |
+| **Overview** | The main point in one sentence, and the claims behind it with the time each is said |
+| **Provenance** | Open the detail pill on a summary to see which model wrote it, or to rewrite it at another level |
+| **Copy** | Copy the whole summary with its times, or diagnostics with keys and signed URLs stripped |
 | **Collapsible** | Collapse the panel, or expand individual points |
 | **Two skins, three themes** | *Classic* and *Quiet* panel designs; System / Light / Dark |
 | **Auto provider fallback** | With two or more keys configured, a failing provider falls through to the next |
@@ -602,14 +574,13 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 **What leaves your machine, and when**
 
 - **Nothing at all until you press Generate summary.** The panel is inert until then.
-- When you do, **the video's transcript is sent to the provider that generates the summary** — for members-only videos too. In **Auto** mode that's whichever configured provider runs, and if the first fails the transcript is sent to the next.
-- **Create cut** sends caption text and the draft edit to your configured provider for separate editing and review requests. Auto fallback applies here too. The phrase you type into the cut search stays in the tab.
+- When you do, **the video's transcript, title and description are sent to the provider that generates the summary** — for members-only videos too. In **Auto** mode that's whichever configured provider runs, and if the first fails they are sent to the next.
 - Keys being stored locally is *not* the same as local AI: the summarising happens on the provider's servers unless you point a custom provider at a local endpoint.
 
 **What stays on your machine**
 
 - API keys, preferences and stats live in this browser's `storage.local`, restricted to the extension's own pages. The in-page panel cannot read it.
-- Completed summaries and cuts stay in memory in the tab and disappear on refresh. Finished parts of an interrupted generation can be reused for retries in the same browser session.
+- Completed summaries stay in memory in the tab and disappear on refresh. Finished parts of an interrupted generation can be reused for retries in the same browser session.
 - Captured caption responses stay in the YouTube page's memory — at most four tracks, cleared on navigation, never persisted.
 - Copied diagnostics are stripped of keys, signed URLs and query strings before reaching the clipboard.
 
@@ -620,7 +591,7 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 | `*://*.youtube.com/*` | Read the transcript and render the panel. This is the only site the extension runs on. |
 | `generativelanguage.googleapis.com`, `api.openai.com`, `api.anthropic.com` | Call the three built-in providers. Requests only go to the one you configured. |
 | `storage` | Keep your key and preferences, in a store closed to page contexts |
-| `scripting` | Read the transcript out of the page on request |
+| `scripting` | Read the transcript, title and description out of the page on request |
 | *Optional, per custom endpoint* | A custom provider is the one address the extension can't know in advance, so Chrome asks for access to **that host** when you save it — and hands the permission back when you delete it |
 
 There is **no all-sites permission**. Custom endpoints must use `https`; plain `http` is accepted only for `localhost`, because a remote `http` endpoint would carry your key and the transcript in clear text.

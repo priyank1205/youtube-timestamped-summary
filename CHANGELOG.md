@@ -11,58 +11,60 @@ section under the new version number when you release.
 
 ### Added
 
-- **Catch the question you missed.** A condensed cut can bring back a
-  question from the skipped dialogue, recall an earlier point or show a
-  definition with the original timestamp. A question can start just before
-  the jump and stay on screen as the answer begins.
-- **See the size of a change.** A key figure can stand out in the caption
-  text. When the speaker compares two measurements in the same unit, the
-  overlay can animate bars scaled to the actual numbers. The editor picks
-  these cards in the existing transition request.
-- **Preview a bridge on the video.** Press **Preview bridge** beside
-  **Why this clip?** to see a six-second sample, even while paused. The
-  preview identifies the clip and leaves your position and settings alone.
-- **See why a passage made the cut.** Open **Why this clip?** under the
-  player title to see the role and editorial note for each passage as it
-  plays. **Edit cut** previews these notes and the planned transitions.
-- **Follow the thread across big jumps.** After the cut is assembled, the
-  editor can use one extra AI request to write questions, context or
-  contrasts for the actual joins. Major changes of subject can still show
-  topic labels if that request fails. **Bridges** shows the count and lets
-  you turn the overlays off. They add no time to the cut.
-- **Keep the argument and its caveats together.** The editor checks nearby
-  captions for missing context and gives more room to demonstrations,
-  objections and conclusions when repeated examples compete for time.
-- **See what you’ll watch and how much time you’ll save.** Open **Edit cut**
-  to bookmark or skip clips, undo changes and adjust the timing. During
-  playback, jump between clips, preview a spot on the timeline or switch
-  back to the full summary while the cut keeps playing.
-- **Soften the jump between clips.** Condensed cuts and instant highlights
-  briefly dissolve from the last picture of one clip into the next. Turn
-  off **Dissolve** during playback for straight cuts. The effect respects
-  reduced motion and leaves captions, audio and playback speed alone.
-- **Choose a time limit once for both cuts.** Pick a length before creating
-  a condensed cut, then compare how many key points fit at each length.
-  **Fit all** finds the shortest limit that covers every reviewed key point
-  when the clips fit together. **Keep** and **Skip** let you change what
-  makes the cut without another AI call. Play missing key points separately
-  when you have more time.
-- **Turn a long video into a shorter watch with Condensed cut.** Press
-  **Create cut** to have your provider pick complete passages and check the
-  draft for missing context. This uses extra AI requests. Change the length,
-  give a topic more time or play every mention of a phrase without spending
-  more calls. See which key points fell outside the cut, scrub through the
-  selected clips or go deeper on one before continuing. If the model misses
-  a decision, the editor rechecks the affected clips once. Try again reuses
-  completed reviews when the draft is unchanged.
-- **Watch highlights at a length that fits the video.** Choose a length under
-  the overview to play a selection of moments in the original YouTube player.
-  Short videos get choices down to 30 seconds. Every cut saves at least half
-  the captioned runtime.
-  Open the chevron to see the clips and their times before you start. Skip a
-  clip, exit to keep watching, or return to where you started when the last
-  clip ends. The cuts use the same summary request, so changing the length
-  doesn't spend another call.
+- **Watch the summary being written.** The wait used to be a spinner. Now the
+  button becomes a small picture of the whole video, drawn from its captions,
+  and the overview and points appear as your AI writes them. Each time lights
+  up its place in the video, and you can click it before the rest is done.
+  Every point is checked against the captions before it is shown. When the
+  last one is in, the picture folds away and the list is your summary. Claude,
+  Gemini and Gemini API keys write live. ChatGPT, and Claude, OpenAI and custom
+  API keys send everything at the end, so their points arrive in one quick run.
+- **Stop.** You can now stop a summary while it is being made. If you were
+  rewriting one, you get the one you had back.
+- **Watch the short version.** Press **Watch the 5 min version** under the
+  overview to play only the moments that matter, in YouTube's own player. The
+  list becomes the playlist: the points being skipped step back, and a small
+  player at the bottom of the panel lets you pause, skip ahead or pick another
+  length. Choices run from 30 seconds to 15 minutes and always save at least
+  half the video. It uses the same request as the summary, so it costs nothing
+  extra. Click a skipped point, or move the video elsewhere, to go back to the
+  full video.
+- **Tap a word to have it explained.** Terms you may not know get a dotted
+  underline when you open a point. Tap one for a line or two of background. It
+  is labelled as coming from the AI rather than the video, because it is the
+  one thing in the panel that can't be checked against the captions.
+- **Copy the whole summary.** The copy button is now in the panel's header and
+  copies the overview and every point with its time. It used to copy the
+  overview alone.
+- **Use the panel from the keyboard.** The settings gear, the collapse arrow,
+  each point's time and its arrow can now be reached with Tab and pressed with
+  Enter.
+
+### Changed
+
+- **The overview gives you the point.** It used to describe the video, then
+  got cut off after three lines. It now opens with the main point in one bold
+  sentence, followed by one or two claims behind it. Each claim has a time you
+  can click to hear it said. A video long enough to be summarised in parts uses
+  one more small request to write it.
+- **A calmer panel.** The summary starts higher and shows more points at once.
+  Section names stay in view as you scroll, the point playing now is marked
+  with one red pill, and anything you press is round. The detail level looks
+  the same before and after you generate. The Original design keeps its look
+  and gets the new features.
+- **Change your mind without losing the summary.** The detail pill on a
+  finished summary now lets you pick another level and rewrite it, or write it
+  again at the same one. It replaces **Start over**. If the rewrite fails,
+  **Back to summary** returns the one you had.
+- **Summaries know what the video is about.** The video's title and
+  description now go to your AI with the transcript. Captions often mishear
+  names, products and technical terms, and the uploader has usually spelled
+  them out. Your AI first lists each misheard name with its right spelling. The
+  extension checks that list against the page and the captions, then corrects
+  the name everywhere in the summary. The details are background only: every
+  point still has to come from what was said, and links and chapter times are
+  left out. If YouTube doesn't provide them, the summary is made from the
+  transcript as before.
 
 ### Fixed
 
@@ -77,13 +79,6 @@ section under the new version number when you release.
 - **A failed connection looks like one.** Settings marked connection problems
   with a green dot and a checkmark, and a subscription's badge said "No key
   yet". Problems now show in red, and the badge says **Not connected**.
-- **Show context bridges automatically as clips change.** A pause during a
-  jump could make a planned card disappear before you saw it. The card now
-  appears as the cut advances, with time to read it when playback resumes.
-- **One unreadable clip list no longer ends a cut immediately.** Gemini
-  gets a structured format for clip selection. If a reply is malformed or
-  cut short, the editor retries just that part, splitting long parts in two.
-  If you need to press **Try again**, completed halves can be reused.
 
 ## 1.11.0 — 2026-11-26
 

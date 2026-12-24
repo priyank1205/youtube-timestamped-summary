@@ -98,12 +98,16 @@ class SubscriptionClient extends LLMClient {
   async callAPI(_apiKey, transcript, options = {}) {
     const prompt = `${composeSummaryPrompt(options)}\n\nHere is the transcript: ${transcript}`;
     const model = options.modelId || this.providerConfig.defaultModel;
+    let text = '';
     const reply = await this.request(
       { type: 'generate', cli: this.cli, model, prompt },
       {
         signal: options.signal,
         // Every chunk and heartbeat is proof the run is alive.
-        onEvent: (msg) => { if (msg?.type === 'delta' || msg?.type === 'activity') options.onActivity?.(); }
+        onEvent: (msg) => {
+          if (msg?.type === 'delta') { text += msg.text || ''; options.onText?.(text); }
+          if (msg?.type === 'delta' || msg?.type === 'activity') options.onActivity?.();
+        }
       }
     );
     return { text: reply.text || '', finishReason: reply.finishReason || null };

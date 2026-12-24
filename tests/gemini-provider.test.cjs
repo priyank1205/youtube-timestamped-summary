@@ -152,13 +152,14 @@ async function streamed(respond) {
   GeminiClient.modelInfoCache.clear();
   const client = new GeminiClient();
   let beats = 0;
+  const texts = [];
   const originalFetch = globalThis.fetch;
   try {
     globalThis.fetch = async (url) => (url.includes(':streamGenerateContent')
       ? respond()
       : new Response('{}', { status: 200 }));
-    const reply = await client.callAPI('test-key', 'sample transcript', { onActivity: () => beats++ });
-    return { reply, beats };
+    const reply = await client.callAPI('test-key', 'sample transcript', { onActivity: () => beats++, onText: (t) => texts.push(t) });
+    return { reply, beats, texts };
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -166,7 +167,7 @@ async function streamed(respond) {
 const sse = (...events) => new Response(events.map((e) => `data: ${JSON.stringify(e)}\r\n\r\n`).join(''));
 
 test('Gemini streaming joins the reply text, skips thoughts, and reports activity per chunk', async () => {
-  const { reply, beats } = await streamed(() => sse(
+  const { reply, beats, texts } = await streamed(() => sse(
     { candidates: [{ content: { parts: [{ text: 'thinking...', thought: true }] } }] },
     { candidates: [{ content: { parts: [{ text: '## Part one\n' }] } }] },
     { candidates: [{ content: { parts: [{ text: '- point' }] }, finishReason: 'STOP' }] }
@@ -174,6 +175,7 @@ test('Gemini streaming joins the reply text, skips thoughts, and reports activit
   assert.equal(reply.text, '## Part one\n- point');
   assert.equal(reply.finishReason, 'STOP');
   assert.equal(beats, 3);
+  assert.deepEqual(texts.filter(Boolean), ['## Part one\n', '## Part one\n- point'], 'the live text never includes thoughts');
 });
 
 test('Gemini streaming reports a cut-off reply with its finish reason', async () => {
@@ -199,45 +201,4 @@ test('Gemini errors keep Google\'s own reason, before or during the stream', asy
     streamed(() => new Response('<html>Bad gateway</html>', { status: 502 })),
     (err) => err.code === 'provider_down' && err.status === 502
   );
-});
-
-test('Gemini uses JSON for cuts, requests structured review decisions and leaves ordinary summaries alone', async t => {
-  const { GeminiClient } = await import('../scripts/gemini-client.js');
-  const client = new GeminiClient();
-  const sent = [];
-  t.mock.method(client, 'modelInfo', async () => null);
-  t.mock.method(globalThis, 'fetch', async (_, init) => {
-    const config = JSON.parse(init.body).generationConfig;
-    sent.push(config);
-    if (config.responseJsonSchema) {
-      return new Response(JSON.stringify({ error: { message: 'Schema generates too many states' } }), { status: 400 });
-    }
-    return sse(
-      { candidates: [{ content: { parts: [{ text: '{"decisions":' }] } }] },
-      { candidates: [{ content: { parts: [{ text: '[[0,4,0]]}' }] }, finishReason: 'STOP' }] }
-    );
-  });
-  await client.callAPI('test', 'transcript');
-  await client.callAPI('test', '[]', { editorInstruction: 'Select clips' });
-  const responseJsonSchema = { type: 'object' };
-  const result = await client.callAPI('test', '{}', { editorInstruction: 'Review clips', responseJsonSchema });
-  assert.equal(sent.length, 4);
-  assert.equal(sent[0].responseMimeType, undefined);
-  assert.equal(sent[1].responseMimeType, 'application/json');
-  assert.deepEqual(sent[2].responseJsonSchema, responseJsonSchema);
-  assert.equal(sent[3].responseJsonSchema, undefined);
-  assert.equal(sent[3].responseMimeType, 'application/json');
-  assert.deepEqual(JSON.parse(result.text).decisions, [[0, 4, 0]]);
-});
-
-test('Gemini does not re-send a structured review on a rejected key', async t => {
-  const { GeminiClient } = await import('../scripts/gemini-client.js');
-  const client = new GeminiClient();
-  t.mock.method(client, 'modelInfo', async () => null);
-  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(
-    JSON.stringify({ error: { message: 'Invalid API key' } }), { status: 400 }));
-  await assert.rejects(client.callAPI('bad', '{}', {
-    editorInstruction: 'Review clips', responseJsonSchema: { type: 'object' }
-  }), { code: 'auth' });
-  assert.equal(fetch.mock.callCount(), 1);
 });

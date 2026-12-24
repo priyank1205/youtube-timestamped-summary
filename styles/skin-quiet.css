@@ -22,20 +22,20 @@
 /* --- Design tokens ------------------------------------------------------- */
 
 .yt-timestamps-container.yt-skin-quiet {
-  --q-surface: #181818;
-  --q-raised: #212121;
-  --q-border: rgba(255, 255, 255, 0.09);
-  --q-divider: rgba(255, 255, 255, 0.06);
-  --q-hover: rgba(255, 255, 255, 0.05);
-  --q-chip: rgba(255, 255, 255, 0.08);
-  --q-chip-hover: rgba(255, 255, 255, 0.13);
-  --q-text-1: #f1f1f1;
-  --q-text-2: #aaaaaa;
-  --q-text-3: #8a8a8a;
-  --q-accent: #cc0000;
+  --q-surface: #101013;
+  --q-raised: #1b1b1f;
+  --q-border: rgba(255,255,255,.1);
+  --q-divider: rgba(255,255,255,.075);
+  --q-hover: rgba(255,255,255,.055);
+  --q-chip: rgba(255,255,255,.08);
+  --q-chip-hover: rgba(255,255,255,.14);
+  --q-text-1: #f4f4f6;
+  --q-text-2: #a8a8b1;
+  --q-text-3: #92929c;
+  --q-accent: #e0182d;
   --q-accent-hover: #e01b1b;
-  --q-accent-text: #ff5c5c;
-  --q-accent-tint: rgba(255, 70, 70, 0.12);
+  --q-accent-text: #ff7873;
+  --q-accent-tint: rgba(255,90,85,.15);
   --q-accent-pulse: rgba(255, 70, 70, 0.13);
   --q-on-accent: #ffffff;
   --q-ghost: rgba(255, 255, 255, 0.07);
@@ -63,30 +63,35 @@
   --q-thumb-text: #141414;
   --q-spinner-track: rgba(255, 255, 255, 0.25);
   --q-spinner-head: #ffffff;
-  --q-focus: rgba(255, 92, 92, 0.5);
+  --q-focus: #ff7a75;
   --q-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
   --q-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
   --q-pop-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
   --q-scrollbar: rgba(255, 255, 255, 0.18);
   --q-veil: rgba(26, 26, 26, 0.93);
   --yt-dock-scrim: rgba(24, 24, 24, 0.92);
+  --q-body: #cacad2;
+  --q-fill: rgba(255,255,255,.04);
+  font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -.006em;
 }
 
 .yt-timestamps-container.yt-theme-light.yt-skin-quiet {
-  --q-surface: #ffffff;
-  --q-raised: #ffffff;
-  --q-border: #e5e5e5;
-  --q-divider: rgba(0, 0, 0, 0.07);
-  --q-hover: rgba(0, 0, 0, 0.035);
-  --q-chip: rgba(0, 0, 0, 0.05);
-  --q-chip-hover: rgba(0, 0, 0, 0.09);
-  --q-text-1: #0f0f0f;
-  --q-text-2: #606060;
-  --q-text-3: #909090;
-  --q-accent: #cc0000;
+  --q-surface: #fff;
+  --q-raised: #fff;
+  --q-border: rgba(20,20,40,.13);
+  --q-divider: rgba(20,20,40,.09);
+  --q-hover: rgba(20,20,40,.042);
+  --q-chip: rgba(20,20,40,.055);
+  --q-chip-hover: rgba(20,20,40,.1);
+  --q-text-1: #111114;
+  --q-text-2: #5b5b65;
+  --q-text-3: #686873;
+  --q-accent: #d3132a;
   --q-accent-hover: #b00000;
-  --q-accent-text: #cc0000;
-  --q-accent-tint: rgba(204, 0, 0, 0.07);
+  --q-accent-text: #c00f23;
+  --q-accent-tint: rgba(211,19,42,.08);
   --q-accent-pulse: rgba(204, 0, 0, 0.08);
   --q-on-accent: #ffffff;
   --q-ghost: rgba(0, 0, 0, 0.06);
@@ -108,20 +113,21 @@
   --q-bar-glow: 0 0 6px rgba(204, 0, 0, 0.26);
   --q-stop-on-bg: rgba(204, 0, 0, 0.09);
   --q-stop-on-text: #a30000;
-  /* A veil, not a wash: the module is near-white in this theme, so the panel
-     behind it has to go grey for the module to read as lifted off it. */
+  /* A veil, not a wash: the module is near-white in this theme, so the panel behind it has to go grey for the module to read as lifted off it. */
   --q-scrim: rgba(184, 184, 182, 0.5);
   --q-thumb-bg: #ffffff;
   --q-thumb-border: #d0d0d0;
   --q-thumb-text: #0f0f0f;
   --q-spinner-track: rgba(0, 0, 0, 0.15);
   --q-spinner-head: #606060;
-  --q-focus: rgba(204, 0, 0, 0.35);
+  --q-focus: #c00016;
   --q-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   --q-pop-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
   --q-scrollbar: rgba(0, 0, 0, 0.2);
   --q-veil: rgba(255, 255, 255, 0.95);
   --yt-dock-scrim: rgba(255, 255, 255, 0.94);
+  --q-body: #3b3b44;
+  --q-fill: rgba(20,20,40,.028);
 }
 
 /* --- Panel shell ---------------------------------------------------------- */
@@ -129,58 +135,63 @@
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel {
   background: var(--q-surface);
   border: 1px solid var(--q-border);
-  border-radius: 12px;
-  box-shadow: var(--q-shadow);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  container-type: inline-size;
 }
 
 /* --- Header ---------------------------------------------------------------- */
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel-header {
-  background: var(--q-surface);
+  background: linear-gradient(#1a1a1e,var(--q-surface));
   border-bottom: 1px solid var(--q-divider);
   border-top-left-radius: 12px;
   border-top-right-radius: 12px;
-  padding: 12px 16px;
+  padding: 8px 10px 8px 16px;
+  min-height: 52px;
+  box-sizing: border-box;
+  gap: 2px;
+  border-color: var(--q-divider);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel-header h3 {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 14.5px;
+  font-weight: 600;
   color: var(--q-text-1);
+  line-height: 22px;
+  letter-spacing: -.005em;
+  white-space: nowrap;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-accordion-toggle-icon {
-  font-size: 18px;
+  font-size: 0;
   font-weight: 400;
   color: var(--q-text-3);
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: 999px !important;
+  transition: transform .25s cubic-bezier(.2,.8,.2,1), background .15s;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel-header .gear-icon {
-  color: var(--q-text-3);
+  color: var(--q-text-2);
   opacity: 1;
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  border-radius: 8px;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel-header .gear-icon:hover {
   color: var(--q-text-1);
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel-header .yt-reset-btn {
-  color: var(--q-text-3);
-  opacity: 1;
-  border-color: transparent;
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel-header .yt-reset-btn:hover {
-  color: var(--q-accent-text);
-  background: var(--q-accent-tint);
-  border-color: transparent;
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel-header .yt-reset-btn:focus-visible {
-  outline: 2px solid var(--q-focus);
+  background: var(--q-chip);
 }
 
 /* Detail chip — borderless filled pill, the YouTube chip idiom */
+
 .yt-timestamps-container.yt-skin-quiet .yt-detail-chip {
   background: var(--q-chip);
   border: 1px solid transparent;
@@ -202,11 +213,6 @@
 }
 
 /* Read-only badge on the generated-summary header: no hover lift */
-.yt-timestamps-container.yt-skin-quiet .yt-detail-chip-static:hover {
-  background: var(--q-chip);
-  border-color: transparent;
-  color: var(--q-text-2);
-}
 
 /* --- Empty state: ghost preview of the output ------------------------------- */
 
@@ -214,20 +220,20 @@
   flex-direction: column;
   align-items: stretch;
   gap: 0;
-  padding: 10px 0 6px;
+  padding: 16px 0 4px;
   text-align: center;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-ghost-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 16px;
+  gap: 12px;
+  padding: 6px 16px;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-ghost-chip {
-  width: 48px;
-  height: 20px;
+  width: 58px;
+  height: 22px;
   border-radius: 999px;
   background: var(--q-ghost);
   flex-shrink: 0;
@@ -235,83 +241,83 @@
 
 .yt-timestamps-container.yt-skin-quiet .yt-ghost-bar {
   height: 10px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--q-ghost);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-empty-text {
-  color: var(--q-text-3);
-  font-size: 12px;
+  color: var(--q-text-2);
+  font-size: 13px;
   padding: 10px 16px 0;
-}
-
-/* While generating, the ghosts breathe — staggered down the rows so the
-   preview reads as "being filled in", paired with the hairline loader. */
-.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-generating .yt-ghost-chip,
-.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-generating .yt-ghost-bar {
-  animation: ytGhostPulse 1.3s ease-in-out infinite;
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-generating .yt-ghost-row:nth-child(2) .yt-ghost-chip,
-.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-generating .yt-ghost-row:nth-child(2) .yt-ghost-bar {
-  animation-delay: 0.18s;
-}
-
-@keyframes ytGhostPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+  line-height: 20px;
+  padding-top: 14px;
 }
 
 /* --- Generate button: neutral tonal, earns its accent on hover --------------- */
 
 .yt-timestamps-container.yt-skin-quiet #action-area {
-  padding: 6px 16px 16px;
+  padding: 12px 16px 16px;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-generate-button {
   background: var(--q-chip);
   color: var(--q-text-1);
   border: none;
-  border-radius: 8px;
-  padding: 11px 20px;
+  border-radius: 999px !important;
+  padding: 0 20px;
   font-size: 14px;
   font-weight: 500;
-  letter-spacing: 0.2px;
+  letter-spacing: 0;
   transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  height: 40px;
+  box-shadow: inset 0 0 0 1px var(--q-divider);
 }
 
 /* Kill the Classic shimmer sweep */
+
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-generate-button::before {
   content: none;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-generate-button:hover {
-  background: var(--q-accent-tint);
-  color: var(--q-accent-text);
+  background: var(--q-chip-hover);
+  color: var(--q-text-1);
+  opacity: 1;
 }
 
 /* Press feedback: quick, physical */
+
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-generate-button:active {
   transform: scale(0.985);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-generate-button:disabled {
-  opacity: 0.75;
+  opacity: 1;
+  background: var(--q-chip);
+  color: var(--q-text-1);
+  height: 40px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--q-divider);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-generate-button:disabled:hover {
   background: var(--q-chip);
   color: var(--q-text-1);
   border: none;
+  opacity: 1;
+  height: 40px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--q-divider);
 }
 
 /* Error block: surface over stroke, one accent, actions as quiet tonal chips */
+
 .yt-timestamps-container.yt-skin-quiet .yt-error-block {
-  background: var(--q-raised);
+  background: var(--q-fill);
   border: none;
-  box-shadow: inset 0 0 0 1px var(--q-border);
+  box-shadow: none;
   border-radius: 10px;
-  padding: 12px 14px;
+  padding: 14px;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-error-head {
@@ -330,8 +336,10 @@
   background: var(--q-chip);
   border: none;
   color: var(--q-text-1);
-  border-radius: 8px;
+  border-radius: 16px;
   transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  min-height: 32px;
+  padding-inline: 14px;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-error-btn:hover {
@@ -344,13 +352,13 @@
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-error-btn.yt-error-primary {
-  background: var(--q-accent-tint);
-  color: var(--q-accent-text);
+  background: var(--q-text-1);
+  color: var(--q-surface);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-error-btn.yt-error-primary:hover {
-  background: var(--q-accent-pulse);
-  color: var(--q-accent-text);
+  background: var(--q-text-1);
+  color: var(--q-surface);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-error-btn:focus-visible {
@@ -358,194 +366,81 @@
   outline-offset: 2px;
 }
 
-/* Spinner sits on the tonal fill */
-.yt-timestamps-container.yt-skin-quiet .yt-spinner {
-  border-color: var(--q-spinner-track);
-  border-top-color: var(--q-spinner-head);
-}
-
-/* While generating: an indeterminate red hairline sweeps the panel's top edge
-   (the panel's overflow:hidden keeps it inside the rounded corners). The
-   yt-generating class is set by updateGenerateButton in ui-builder.js. */
-.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-generating::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -40%;
-  width: 40%;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--q-accent-text), transparent);
-  animation: ytQuietProgress 1.2s ease-in-out infinite;
-  z-index: 5;
-  pointer-events: none;
-}
-
-/* Completion moment: one last full-width pass of the hairline, then gone.
-   One-shot yt-done-sweep class, added on 'done' and removed by a timeout. */
-.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel.yt-done-sweep::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -40%;
-  width: 40%;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--q-accent-text), transparent);
-  animation: ytQuietProgress 0.55s cubic-bezier(0.4, 0, 0.2, 1) 1 both;
-  z-index: 5;
-  pointer-events: none;
-}
-
-@keyframes ytQuietProgress {
-  from { left: -40%; }
-  to { left: 100%; }
-}
-
 /* --- Summary list ------------------------------------------------------------ */
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-list {
   padding: 2px 0 10px;
+  padding-bottom: 12px;
+  container-type: inline-size;
+  padding-top: 0;
 }
-
-.yt-timestamps-container.yt-skin-quiet {
-  --hl-bg: var(--q-surface);
-  --hl-ink: var(--q-text-1);
-  --hl-muted: var(--q-text-2);
-  --hl-line: var(--q-divider);
-  --hl-well: var(--q-chip);
-  --hl-chip: #424242;
-  --hl-red: var(--q-accent-text);
-}
-.yt-timestamps-container.yt-skin-quiet.yt-theme-light { --hl-chip: #fff; }
-.yt-timestamps-container.yt-skin-quiet .yt-hl-entry { padding: 12px 16px 9px; }
 
 /* Briefing card: the panel's first block. Surfaces over strokes, so the card is
    a step of elevation and a hairline — the shadow the Classic skin would use
    here reads as a modal at this width. */
-.yt-timestamps-container.yt-skin-quiet .yt-gist {
-  padding: 12px 12px 14px;
-  margin: 0;
-  border-bottom: 1px solid var(--q-divider);
-}
 
 /* The gist as one object: a raised slab with real padding, holding the
    paragraph and the row that acts on it. No border — at this radius a stroke
    reads as a box drawn around the text rather than a surface under it, and the
    shadow already separates the slab from the panel. */
-.yt-timestamps-container.yt-skin-quiet .yt-brief {
-  background: var(--q-raised);
-  border: 0;
-  border-radius: 14px;
-  padding: 18px 17px 15px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
-}
 
 /* Light Quiet has no raised tone of its own — the panel is already white — so
    the slab steps down a shade and takes a hairline ring, which reads on white
    where a shadow does not. */
-.yt-timestamps-container.yt-skin-quiet.yt-theme-light .yt-brief {
-  background: #fbfbfb;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.05);
-}
 
 /* The controls sit under a rule, so the paragraph owns the top of the slab and
    they read as its footer rather than as a second paragraph. */
-.yt-timestamps-container.yt-skin-quiet .yt-gist-actions {
-  margin-top: 15px;
-  padding-top: 12px;
-  border-top: 1px solid var(--q-divider);
-}
 
 /* No overview, no slab: the level sits on its own line and needs no rule above
    it, because there is nothing above it. */
-.yt-timestamps-container.yt-skin-quiet .yt-gist-bare .yt-gist-actions {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-brief-detail {
-  background: var(--q-chip);
-  border-color: transparent;
-  color: var(--q-text-2);
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-brief-detail:hover,
-.yt-timestamps-container.yt-skin-quiet .yt-brief-detail.yt-open {
-  background: var(--q-chip-hover);
-  border-color: transparent;
-  color: var(--q-text-1);
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-brief-detail-static:hover {
-  background: var(--q-chip);
-  color: var(--q-text-2);
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-brief-detail:focus-visible {
-  outline: 2px solid var(--q-focus);
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-brief-meta {
-  color: var(--q-text-3);
-}
 
 /* The only prose in the panel, so it gets the largest body size in it. */
-.yt-timestamps-container.yt-skin-quiet .yt-gist-text {
-  font-size: 13.5px;
-  line-height: 1.58;
-  color: var(--q-text-1);
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-gist-link {
-  color: var(--q-text-3);
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-gist-link:hover {
-  color: var(--q-text-1);
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-gist-link:focus-visible {
-  outline: 2px solid var(--q-focus);
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-gist-sep {
-  color: var(--q-text-3);
-  opacity: 0.6;
-}
 
 .yt-timestamps-container.yt-skin-quiet .yt-section-header {
-  font-size: 11px !important;
-  font-weight: 500 !important;
-  color: var(--q-text-3) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--q-text-2) !important;
   opacity: 1 !important;
-  letter-spacing: 0.7px !important;
-  padding: 20px 16px 6px !important;
+  letter-spacing: 0 !important;
+  padding: 26px 16px 8px !important;
   border-bottom: none !important;
   margin: 0 !important;
+  line-height: 18px !important;
+  text-transform: none !important;
+  text-wrap: balance;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--q-surface);
+  margin-top: 0 !important;
 }
 
 /* Rows: full-bleed, no cards — hierarchy from type and spacing */
+
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item {
-  background: transparent;
+  background: none;
   border: none;
   border-radius: 0;
   margin: 0;
-  padding: 12px 16px;
+  padding: 13px 12px 13px 16px;
   transition: background 0.15s ease;
+  align-items: flex-start;
 }
 
 /* Hairline divider between consecutive rows (the collapsed accordion element
    always sits between two rows, so this matches every row after the first in
    a section; rows that directly follow a section header stay divider-free). */
+
 .yt-timestamps-container.yt-skin-quiet .yt-accordion-content + .yt-timestamp-item {
   border-top: 1px solid var(--q-divider);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item:hover {
-  background: var(--q-hover);
+  background: var(--q-fill);
 }
 
 /* Neutralize Classic-light's dusty-pink open-row tint */
+
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item:has(+ .yt-accordion-content.expanded) {
   background: transparent;
 }
@@ -555,22 +450,26 @@
 }
 
 /* Timestamp: a quiet chip — reads as a tappable control without shouting */
+
 .yt-timestamps-container.yt-skin-quiet .yt-time {
   font-size: 12px !important;
   font-weight: 500 !important;
-  color: var(--q-text-2) !important;
+  color: var(--q-body) !important;
   background: var(--q-chip);
-  padding: 3px 9px;
+  padding: 0 7px;
   margin-right: 12px;
-  min-width: 50px;
+  min-width: 58px;
   box-sizing: border-box;
   text-align: center;
   border-radius: 999px;
   position: relative;
   transition: background 0.15s ease, color 0.15s ease;
+  flex: none;
+  line-height: 22px;
 }
 
 /* Digits in their own layer so they can nudge aside for the play glyph */
+
 .yt-timestamps-container.yt-skin-quiet .yt-time-text {
   display: inline-block;
   font-variant-numeric: tabular-nums;
@@ -578,10 +477,11 @@
 }
 
 /* Tiny play triangle, hidden until the row is hovered */
+
 .yt-timestamps-container.yt-skin-quiet .yt-time::before {
   content: '';
   position: absolute;
-  left: 6px;
+  left: 5px;
   top: 50%;
   width: 0;
   height: 0;
@@ -595,6 +495,7 @@
 
 /* The accent earns its keep: hovering a row tints the chip, slides the play
    glyph in, and nudges the digits over — "this seeks the video" */
+
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item:hover .yt-time,
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item.yt-row-open .yt-time {
   background: var(--q-accent-tint);
@@ -611,9 +512,15 @@
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-title {
-  font-size: 14px !important;
-  font-weight: 400 !important;
+  font-size: 14.5px !important;
+  font-weight: 500 !important;
   color: var(--q-text-1) !important;
+  line-height: 22px !important;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item.yt-row-open .yt-title,
@@ -624,10 +531,18 @@
 
 /* Expand affordance: springy chevron instead of the +/− glyph (the button's
    text is hidden via font-size 0; the chevron is drawn as a rotated corner). */
+
 .yt-timestamps-container.yt-skin-quiet .yt-expand-btn {
   font-size: 0 !important;
   color: var(--q-text-3) !important;
-  padding: 8px 10px !important;
+  padding: 0 !important;
+  width: 32px;
+  height: 32px;
+  margin: -5px -4px -5px 4px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  flex: none;
+  opacity: .75;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-expand-btn::after {
@@ -639,6 +554,8 @@
   border-bottom: 1.6px solid currentColor;
   transform: rotate(45deg);
   transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  margin-top: -4px;
+  border-width: 0 1.75px 1.75px 0;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item:hover .yt-expand-btn {
@@ -647,32 +564,42 @@
 
 .yt-timestamps-container.yt-skin-quiet .yt-expand-btn.yt-open::after {
   transform: rotate(-135deg);
+  margin-top: 4px;
 }
 
 /* Expanded description: full-width text block with a thin left rule tying it
    to its row — no nested box, no dead gutter. Expansion uses Chrome's native
    height interpolation (height: 0 → auto) instead of Classic's rubbery
    max-height transition; the max-height caps are neutralized. */
+
 .yt-timestamps-container.yt-skin-quiet .yt-accordion-content {
   interpolate-size: allow-keywords;
   height: 0;
   max-height: none !important;
-  background: transparent !important;
-  border: none !important;
+  background: none !important;
+  border: 0 !important;
   border-left: 2px solid var(--q-divider) !important;
   border-radius: 0 !important;
-  color: var(--q-text-2) !important;
-  font-size: 13px !important;
-  line-height: 1.55 !important;
-  margin: 0 0 0 16px !important;
-  padding: 0 16px 0 12px !important;
+  color: var(--q-body) !important;
+  font-size: 13.5px !important;
+  line-height: 21px !important;
+  margin: 0 16px !important;
+  padding: 0 0 0 12px !important;
   transition: height 0.2s cubic-bezier(0.2, 0, 0.2, 1), padding 0.2s cubic-bezier(0.2, 0, 0.2, 1), opacity 0.16s ease 0.04s !important;
+  text-wrap: pretty;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-accordion-content.expanded {
   height: auto;
   max-height: none !important;
-  padding: 2px 16px 14px 12px !important;
+  padding: 1px 0 1px 12px !important;
+  background: none !important;
+  margin: 0 16px 16px !important;
+  border: 0 !important;
+  border-left: 2px solid var(--q-divider) !important;
+  border-radius: 0 !important;
+  font-size: 13.5px !important;
+  line-height: 21px !important;
 }
 
 /* --- Delight: entrance cascade + seek confirmation --------------------------- */
@@ -680,7 +607,8 @@
 /* Rows and section headers cascade in when a summary renders. --yt-i is the
    render-order index set by ui-builder.js; the delay is capped so long
    summaries don't keep the tail waiting. */
-.yt-timestamps-container.yt-skin-quiet .yt-gist,
+
+.yt-timestamps-container.yt-skin-quiet .yt-overview,
 .yt-timestamps-container.yt-skin-quiet .yt-section-header,
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item {
   animation: ytQuietIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -700,6 +628,7 @@
 
 /* Click-to-seek confirmation: a brief accent wash over the clicked row.
    Runs on ::before so it can't collide with the row's entrance animation. */
+
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item.yt-seek-pulse::before {
   content: '';
   position: absolute;
@@ -723,6 +652,7 @@
 }
 
 /* The "?" toggle and the long help text below it, shared by both popover shapes. */
+
 .yt-timestamps-container.yt-skin-quiet .yt-detail-help-btn {
   color: var(--q-text-3);
 }
@@ -751,6 +681,7 @@
 
 /* Dim and blur behind the module. Lives inside the panel, so the panel's own
    rounding and overflow clip it to exactly the area it should cover. */
+
 .yt-timestamps-container.yt-skin-quiet .yt-detail-scrim {
   position: absolute;
   left: 0;
@@ -769,12 +700,13 @@
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-detail-pop-comb {
-  padding: 14px 14px 15px;
+  padding: 16px;
   border: 1px solid var(--q-mod-edge);
-  border-radius: 13px;
-  background: linear-gradient(180deg, var(--q-mod-top) 0%, var(--q-mod-bot) 62%);
-  box-shadow: inset 0 1px 0 var(--q-mod-lip), var(--q-mod-shadow);
+  border-radius: 12px;
+  background: var(--q-raised);
+  box-shadow: var(--q-pop-shadow);
   color: var(--q-mod-text);
+  border-color: var(--q-border);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-comb-head {
@@ -793,16 +725,17 @@
 
 .yt-timestamps-container.yt-skin-quiet .yt-comb-label {
   font-family: var(--q-mono);
-  font-size: 9px;
-  font-weight: 400;
+  font-size: 14px;
+  font-weight: 500;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--q-mod-dim);
+  color: var(--q-text-1);
   white-space: nowrap;
 }
 
 /* The reading sits where a meter puts its number: top right, large, in the
    same face as the scale labels. */
+
 .yt-timestamps-container.yt-skin-quiet .yt-comb-readout {
   display: flex;
   align-items: baseline;
@@ -812,44 +745,45 @@
 
 .yt-timestamps-container.yt-skin-quiet .yt-comb-read-approx {
   font-family: var(--q-mono);
-  font-size: 12px;
-  color: var(--q-mod-dim);
+  font-size: 13px;
+  color: var(--q-text-2);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-comb-read-n {
   font-family: var(--q-mono);
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 20px;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--q-mod-text);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-comb-read-u {
   font-family: var(--q-mono);
-  font-size: 9px;
+  font-size: 13px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--q-mod-dim);
+  color: var(--q-text-2);
 }
 
 /* An inset well, so the bars read as material sitting in the housing rather
    than marks drawn on top of it. */
+
 .yt-timestamps-container.yt-skin-quiet .yt-comb-field {
   display: flex;
   align-items: flex-end;
   gap: 1.5px;
-  /* The bars are a percentage of this box, so it has to be the box the padding
-     is inside of — otherwise a full-height bar overshoots the well. */
+  /* The bars are a percentage of this box, so it has to be the box the padding is inside of — otherwise a full-height bar overshoots the well. */
   box-sizing: border-box;
   height: 58px;
   margin-top: 12px;
-  padding: 8px 7px;
+  padding: 8px 10px;
   border: 1px solid var(--q-well-edge);
-  border-radius: 7px;
-  background: var(--q-well);
-  box-shadow: inset 0 1px 0 var(--q-well-lip);
+  border-radius: 10px;
+  background: var(--q-fill);
+  box-shadow: none;
   cursor: ew-resize;
   touch-action: none;
+  border-color: transparent;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-comb-field:focus-visible {
@@ -871,12 +805,13 @@
 .yt-timestamps-container.yt-skin-quiet .yt-comb-bar.on {
   height: var(--yt-comb-h);
   background: var(--q-bar-on);
-  box-shadow: var(--q-bar-glow);
+  box-shadow: none;
   opacity: 1;
 }
 
 /* Dragging is direct manipulation: the field has to answer the pointer, not
    ripple along behind it a tenth of a second later. */
+
 .yt-timestamps-container.yt-skin-quiet .yt-comb-field.dragging .yt-comb-bar {
   transition-duration: 0.1s;
   transition-delay: 0ms;
@@ -887,37 +822,36 @@
   justify-content: space-between;
   margin-top: 6px;
   font-family: var(--q-mono);
-  font-size: 8.5px;
+  font-size: 12px;
   letter-spacing: 0.1em;
-  color: var(--q-mod-dim);
+  color: var(--q-text-3);
   font-variant-numeric: tabular-nums;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-comb-stops {
   display: flex;
   margin-top: 11px;
-  border: 1px solid var(--q-mod-edge);
-  border-radius: 7px;
+  border: 0;
+  border-radius: 999px !important;
   overflow: hidden;
+  background: var(--q-chip);
+  padding: 2px;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-comb-stop {
   flex: 1;
   padding: 7px 4px;
   background: transparent;
-  border: none;
-  border-right: 1px solid var(--q-mod-edge);
-  font-family: var(--q-mono);
-  font-size: 9.5px;
+  border: 0;
+  font-size: 13px;
   letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: var(--q-mod-dim);
+  color: var(--q-text-2);
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.yt-timestamps-container.yt-skin-quiet .yt-comb-stop:last-child {
-  border-right: none;
+  border-radius: 999px !important;
+  min-height: 30px;
+  font-weight: 500;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-comb-stop:hover {
@@ -925,20 +859,22 @@
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-comb-stop.active {
-  background: var(--q-stop-on-bg);
-  color: var(--q-stop-on-text);
+  background: var(--c-chip-on);
+  color: var(--q-text-1);
+  box-shadow: 0 1px 3px rgba(0,0,0,.18);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-comb-desc {
   margin-top: 11px;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--q-mod-body);
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--q-body);
 }
 
 /* The module carries its own greys, so the shared help rules don't apply here. */
+
 .yt-timestamps-container.yt-skin-quiet .yt-detail-pop-comb .yt-detail-help-btn {
-  color: var(--q-mod-dim);
+  color: var(--q-text-2);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-detail-pop-comb .yt-detail-help-btn:hover,
@@ -956,14 +892,16 @@
   margin-top: 9px;
   padding-top: 9px;
   border-top: 1px solid var(--q-mod-edge);
-  font-size: 11.5px;
-  line-height: 1.5;
-  color: var(--q-mod-dim);
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--q-text-2);
+  border-color: var(--q-divider);
 }
 
 /* A forty-two bar ripple, and a panel dissolving behind it, are exactly the
    ambient motion this setting asks us to drop. Both still change; they just
    change at once. */
+
 @media (prefers-reduced-motion: reduce) {
   .yt-timestamps-container.yt-skin-quiet .yt-comb-bar {
     transition: none;
@@ -977,10 +915,17 @@
 
 /* The chip carries five bars of the level's own density — a fragment of the
    field, so the closed control and the open one read as the same object. */
+
 .yt-timestamps-container.yt-skin-quiet .yt-detail-chip {
   gap: 7px;
-  padding: 4px 9px 4px 7px;
-  border-radius: 6px;
+  padding: 0 10px 0 9px;
+  border-radius: 999px !important;
+  height: 28px;
+  font-size: 12px;
+  box-sizing: border-box;
+  background: var(--q-chip);
+  color: var(--q-text-2);
+  padding-inline: 11px;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-detail-glyph {
@@ -1004,11 +949,25 @@
   opacity: 1;
 }
 
-.yt-timestamps-container.yt-skin-quiet .yt-detail-glyph i.on:nth-child(1) { height: 6px; }
-.yt-timestamps-container.yt-skin-quiet .yt-detail-glyph i.on:nth-child(2) { height: 10px; }
-.yt-timestamps-container.yt-skin-quiet .yt-detail-glyph i.on:nth-child(3) { height: 5px; }
-.yt-timestamps-container.yt-skin-quiet .yt-detail-glyph i.on:nth-child(4) { height: 9px; }
-.yt-timestamps-container.yt-skin-quiet .yt-detail-glyph i.on:nth-child(5) { height: 7px; }
+.yt-timestamps-container.yt-skin-quiet .yt-detail-glyph i.on:nth-child(1) {
+  height: 6px;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-detail-glyph i.on:nth-child(2) {
+  height: 10px;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-detail-glyph i.on:nth-child(3) {
+  height: 5px;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-detail-glyph i.on:nth-child(4) {
+  height: 9px;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-detail-glyph i.on:nth-child(5) {
+  height: 7px;
+}
 
 /* --- Title tooltip -------------------------------------------------------------- */
 
@@ -1043,17 +1002,18 @@
    --------------------------------------------------------------------------- */
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item.yt-now {
-  background: var(--q-hover);
+  background: none;
   /* An inset shadow, not ::before — that pseudo-element is the seek pulse. */
-  box-shadow: inset 2px 0 0 var(--q-accent);
+  box-shadow: none;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item.yt-now .yt-time {
   background: var(--q-accent);
-  color: var(--q-on-accent) !important;
+  color: #fff !important;
 }
 
 /* Hold the hover affordance open: glyph in, digits nudged across. */
+
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item.yt-now .yt-time::before {
   opacity: 1;
   transform: translateY(-50%) scale(1);
@@ -1068,20 +1028,22 @@
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item.yt-now::after {
-  height: 1.5px;
+  height: 2px;
   background: var(--q-accent);
-  opacity: 0.55;
+  opacity: 1;
+  left: 0;
 }
 
 /* Played points step back by colour, not by opacity — two font weights and a
    colour ramp is the whole hierarchy in this skin. */
+
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item.yt-past .yt-time {
-  background: transparent;
+  background: var(--q-fill);
   color: var(--q-text-3) !important;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamp-item.yt-past .yt-title {
-  color: var(--q-text-2) !important;
+  color: var(--q-body) !important;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-now-dock-card {
@@ -1089,25 +1051,31 @@
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-color: var(--q-border);
-  border-radius: 9px;
+  border-radius: 10px;
   box-shadow: var(--q-pop-shadow);
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-now-dock-seek {
-  background: var(--q-accent-tint);
-  color: var(--q-accent-text);
-  font-size: 11.5px;
+  background: var(--q-accent);
+  color: #fff;
+  font-size: 12px;
   font-weight: 500;
-  border-radius: 5px;
+  border-radius: 11px;
+  line-height: 22px;
+  padding: 0 9px;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-now-dock-jump {
   color: var(--q-text-1);
+  font-weight: 500;
+  font-size: 14px;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-now-dock-arrow {
   background: var(--q-chip);
   color: var(--q-text-2);
+  width: 24px;
+  height: 24px;
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-now-dock-jump:hover .yt-now-dock-arrow {
@@ -1122,7 +1090,139 @@
 }
 
 .yt-timestamps-container.yt-skin-quiet .yt-now-dock-fill {
-  height: 1.5px;
+  height: 2px;
   background: var(--q-accent);
-  opacity: 0.6;
+  opacity: 1;
+}
+
+/* --- The finished panel ------------------------------------------------------ */
+
+/* The shared pieces in content.css, in this skin's colours. */
+.yt-timestamps-container.yt-skin-quiet {
+  --c-surface: var(--q-surface);
+  --c-float: #25252a;
+  --c-divider: var(--q-divider);
+  --c-chip: var(--q-chip);
+  --c-chip-hover: var(--q-chip-hover);
+  --c-chip-on: #3a3a41;
+  --c-text-1: var(--q-text-1);
+  --c-text-2: var(--q-text-2);
+  --c-text-3: var(--q-text-3);
+  --c-body: var(--q-body);
+  --c-accent: var(--q-accent-text);
+  --c-accent-tint: var(--q-accent-tint);
+}
+
+.yt-timestamps-container.yt-skin-quiet.yt-theme-light {
+  --c-float: #fff;
+  --c-chip-on: #fff;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-overview {
+  padding: 18px 16px 16px;
+}
+
+.yt-timestamps-container.yt-skin-quiet button {
+  font-family: inherit;
+}
+
+.yt-timestamps-container.yt-skin-quiet :is(button, [role=button], .gear-icon):focus-visible {
+  outline: 2px solid var(--q-focus) !important;
+  outline-offset: 2px;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-timestamps-header-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-accordion-toggle-icon::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -5px 0 0 -7px;
+  box-sizing: border-box;
+  border: solid var(--q-text-2);
+  border-width: 1.75px 1.75px 0 0;
+  transform: rotate(45deg);
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel-header:hover .yt-accordion-toggle-icon {
+  background: none;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-time-label {
+  align-items: flex-start;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-timestamp-item:is(:hover, .yt-now) .yt-time-text {
+  transform: translateX(4px);
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-expand-btn:hover {
+  background: var(--q-chip);
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-timestamp-item:is(:hover, .yt-row-open) .yt-time {
+  background: var(--q-accent-tint);
+  color: var(--q-accent-text) !important;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-timestamp-item.yt-row-open.yt-now::after {
+  display: none;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-detail-pop-comb .yt-comb-label,
+.yt-timestamps-container.yt-skin-quiet .yt-detail-pop-comb .yt-comb-readout *,
+.yt-timestamps-container.yt-skin-quiet .yt-detail-pop-comb .yt-comb-axis,
+.yt-timestamps-container.yt-skin-quiet .yt-detail-pop-comb .yt-comb-stop {
+  font-family: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.yt-timestamps-container.yt-skin-quiet.yt-theme-light .yt-timestamps-panel {
+  box-shadow: none;
+}
+
+.yt-timestamps-container.yt-skin-quiet button svg {
+  display: block;
+}
+
+.yt-timestamps-container.yt-skin-quiet.yt-theme-light .yt-timestamps-panel-header {
+  background: var(--q-surface);
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-accordion-toggle-icon:hover {
+  background: var(--q-chip) !important;
+}
+
+.yt-timestamps-container.yt-skin-quiet .gear-icon {
+  border-radius: 999px !important;
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-timestamp-item:is(:hover,.yt-row-open,:focus-within) .yt-expand-btn {
+  opacity: 1;
+}
+
+/* A narrow sidebar: the pill keeps its bars and drops its word. */
+@container (max-width:345px) {
+  .yt-timestamps-container.yt-skin-quiet :is(.yt-detail-chip-label,.yt-detail-chip-caret) {
+    display: none;
+  }
+
+  .yt-timestamps-container.yt-skin-quiet .yt-detail-chip {
+    padding: 0 8px;
+  }
+
+  .yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel-header {
+    padding-left: 12px;
+  }
+
+  .yt-timestamps-container.yt-skin-quiet .yt-timestamps-header-left {
+    gap: 6px;
+  }
 }
