@@ -9,6 +9,25 @@ section under the new version number when you release.
 
 ## Unreleased
 
+### Added
+
+- **Pictures in asides.** A person, a place or a machine now comes with a
+  picture from Wikipedia: a face when a name is said, or what an Enigma machine
+  looks like. In the panel it sits with the note, and on the video it stays small.
+  Most words are ideas and get none. Your AI checks each picture first, so
+  a video about Rust, the programming language, never shows rusty iron. Only the
+  names are sent to Wikipedia, and a switch in settings turns this off. It needs
+  no new permission.
+
+### Changed
+
+- **Asides no longer pile up in the list.** One that has been shown used to leave
+  its word behind under the point, and after a while the list was half words. Now
+  it folds away and the list stays as it was. To find one again, open its point:
+  the word is underlined, or listed under the text as **More on**, which is new
+  and covers words the summary never mentions. Pausing the video now brings back
+  the last one in the panel too, not only on the video.
+
 ## 1.14.0 — 2026-12-24
 
 ### Added

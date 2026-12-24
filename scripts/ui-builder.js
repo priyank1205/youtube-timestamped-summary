@@ -57,6 +57,7 @@ const PANEL_PREF_DEFAULTS = {
     asidePlace: 'adaptive',
     asideStyle: 'word',
     asideMet: true,
+    asidePictures: true,
     providerReady: false
 };
 let _panelPrefs = { ...PANEL_PREF_DEFAULTS };
@@ -2068,6 +2069,16 @@ const POINT_LINE = /^\[?(\d{1,3}:\d{2}(?::\d{2})?)\]?\s*[-–—]?\s*(.+?)(?::\s
 // path that already carries a summary, such as the render message, the per-video
 // cache or a restore after a miniplayer toggle, carries everything with it. Any
 // of the first three may be missing, and the list renders on its own.
+// A picture's address comes from Wikipedia by way of the service worker. It is
+// checked again here, where it is about to be loaded.
+function readPicture(line) {
+    const hit = /^@picture (\d+)x(\d+) (https:\/\/(?:upload|thumb)\.wikimedia\.org\/\S+) (\S+)$/.exec(line);
+    return hit && {
+        width: Number(hit[1]), height: Number(hit[2]), src: hit[3],
+        page: `https://en.wikipedia.org/wiki/File:${encodeURIComponent(hit[4])}`
+    };
+}
+
 function readSummary(summaryText) {
     const summary = { lead: null, claims: [], terms: [], lines: [] };
     for (const line of String(summaryText || '').split('\n')) {
@@ -2082,6 +2093,12 @@ function readSummary(summaryText) {
         // The word before this line is meant in its everyday sense there.
         const plain = /^@plain\s+\[([^\]]+)\]/.exec(clean);
         if (plain) { summary.terms.at(-1)?.plain.push(plain[1]); continue; }
+        // The picture of the word before this line, exactly as it was written.
+        if (line.startsWith('@picture ')) {
+            const picture = readPicture(line);
+            if (picture && summary.terms.length) summary.terms.at(-1).picture = picture;
+            continue;
+        }
         const term = /^@term\s+(?:\[([\d:]+)\]\s*)?([^:]+):\s*(.+)$/.exec(clean);
         if (term) summary.terms.push({ term: term[2].trim(), explanation: term[3].trim(), plain: [],
             ...(term[1] ? { sec: clockSeconds(term[1]) } : {}) });
@@ -2184,7 +2201,9 @@ function closeTerm(focusWord) {
     if (focusWord) word.focus({ preventScroll: true });
 }
 
-function openTerm(word, entry, put) {
+function openTerm(word, linked, put) {
+    // As it is now: the check may have finished since the word was linked.
+    const entry = _asides.get(linked.term) || linked;
     const { term, explanation } = entry;
     closeTerm();
     const note = document.createElement('div');
@@ -2194,13 +2213,16 @@ function openTerm(word, entry, put) {
     name.textContent = term;
     const source = document.createElement('small');
     source.textContent = 'An aside from AI, not said in the video';
+    const text = document.createElement('span');
+    text.textContent = explanation;
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'yt-term-close';
     close.textContent = '×';
     close.setAttribute('aria-label', 'Close aside');
     close.addEventListener('click', () => closeTerm(true));
-    note.append(name, explanation, source, close);
+    note.append(name, text, source, close);
+    drawAsidePicture({ box: note, before: text, label: source }, entry, { on: _panelPrefs.asidePictures, wait: true });
     put(note);
     word.setAttribute('aria-expanded', 'true');
     _openTerm = { word, note, entry };
@@ -2230,8 +2252,9 @@ const longestFirst = (terms) => [...terms].sort((a, b) => b.term.length - a.term
 
 // Turn the first use of each term in `box` into a button. `terms` is longest
 // first, so "soft power index" is not taken by "soft power". `put` places the
-// opened aside.
+// opened aside. Returns the terms it found.
 function linkTerms(box, terms, put) {
+    const linked = new Set();
     for (const entry of terms) {
         const node = [...box.childNodes].flatMap((n) => (n.nodeName === 'SPAN' ? [...n.childNodes] : [n]))
             .find((n) => n.nodeType === Node.TEXT_NODE && findTerm(n.data, entry.term));
@@ -2239,27 +2262,56 @@ function linkTerms(box, terms, put) {
         const found = findTerm(node.data, entry.term);
         const rest = node.splitText(found.index);
         rest.data = rest.data.slice(found[0].length);
-        const word = document.createElement('button');
-        word.type = 'button';
-        word.className = 'yt-term';
-        word.textContent = found[0];
-        word.title = 'What is this?';
-        word.setAttribute('aria-expanded', 'false');
-        word.addEventListener('click', () => {
-            if (_openTerm?.word === word) closeTerm();
-            else openTerm(word, entry, put);
-        });
-        rest.before(word);
+        rest.before(termButton(found[0], entry, put));
+        linked.add(entry);
     }
+    return linked;
+}
+
+function termButton(text, entry, put) {
+    const word = document.createElement('button');
+    word.type = 'button';
+    word.className = 'yt-term';
+    word.textContent = text;
+    word.title = 'What is this?';
+    word.setAttribute('aria-expanded', 'false');
+    word.addEventListener('click', () => {
+        if (_openTerm?.word === word) closeTerm();
+        else openTerm(word, entry, put);
+    });
+    return word;
+}
+
+// Words said during a point that its text never uses. They come up by themselves
+// as they are said, and this is where to find them afterwards.
+function listTerms(box, entries, put) {
+    if (!entries.length) return;
+    const line = document.createElement('div');
+    line.className = 'yt-more-on';
+    line.append('More on ');
+    entries.forEach((entry, i) => line.append(...(i ? [', '] : []), termButton(entry.term, entry, put)));
+    box.append(line);
+    // A point that was only a title now has something to open.
+    const button = box.previousElementSibling?.querySelector('.yt-expand-btn');
+    if (button) button.style.visibility = '';
 }
 
 // Every text on screen that asides are linked in, so that they can be linked
 // again when the checked ones arrive (see aside-checker.js).
 let _asideBoxes = [];
+let _asides = new Map();   // term -> the aside as it is now
 let _asideRequest = null;
 
 function linkAsides(terms) {
+    _asides = new Map(terms.map((t) => [t.term, t]));
     const ordered = longestFirst(terms);
+    // Which point each word is said in: the last one that has begun by then.
+    const rows = _asideBoxes.filter(({ where }) => where !== 'overview');
+    const saidIn = new Map(rows.map(({ box }) => [box, []]));
+    for (const term of [...terms].filter((t) => Number.isFinite(t.sec)).sort((a, b) => a.sec - b.sec)) {
+        const row = rows.reduce((best, r) => (clockSeconds(r.where) <= term.sec + 0.35 ? r : best), rows[0]);
+        if (row) saidIn.get(row.box).push(term);
+    }
     for (const { box, where, put } of _asideBoxes) {
         // An aside being read stays put, unless it turned out to be wrong.
         const open = _openTerm && box.contains(_openTerm.word) ? _openTerm : null;
@@ -2268,9 +2320,11 @@ function linkAsides(terms) {
             if (same) continue;
             closeTerm();
         }
+        box.querySelector('.yt-more-on')?.remove();
         for (const word of box.querySelectorAll('.yt-term')) word.replaceWith(word.textContent);
         box.normalize();
-        linkTerms(box, ordered.filter((t) => !t.plain.includes(where)), put);
+        const linked = linkTerms(box, ordered.filter((t) => !t.plain.includes(where)), put);
+        listTerms(box, (saidIn.get(box) || []).filter((t) => !linked.has(t)), put);
     }
 }
 
@@ -2285,7 +2339,7 @@ function updateAsides({ videoId, requestId, data }) {
 }
 
 // Live asides: the same asides, coming up as their words are said (live-asides.js).
-const asidePrefs = () => ({ place: _panelPrefs.asidePlace, style: _panelPrefs.asideStyle, met: _panelPrefs.asideMet });
+const asidePrefs = () => ({ place: _panelPrefs.asidePlace, style: _panelPrefs.asideStyle, met: _panelPrefs.asideMet, pictures: _panelPrefs.asidePictures });
 
 function startLiveAsides({ panel, body, points, terms, videoId }) {
     const keep = (name, value) => {

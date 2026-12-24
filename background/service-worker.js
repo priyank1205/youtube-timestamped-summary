@@ -11,6 +11,7 @@ import { createDraft, transcriptShape } from '../scripts/draft-reader.js';
 import { planHighlights } from '../scripts/highlight-planner.js';
 import { addOverview, OVERVIEW_TIMEOUT_MS } from '../scripts/overview-writer.js';
 import { checkAsides, ASIDE_CHECK_TIMEOUT_MS } from '../scripts/aside-checker.js';
+import { findPictures } from '../scripts/aside-pictures.js';
 import { detailEstimate } from '../scripts/constants.js';
 
 // Content scripts can read chrome.storage.local by default, and this store
@@ -189,10 +190,15 @@ async function sendCheckedAsides({ tabId, videoId, requestId }, summary, cues, c
   asideChecks.set(tabId, controller);
   try {
     const canSearch = client.canSearch === true;
+    // Off means Wikipedia is never asked, not only that nothing is drawn.
+    const { ASIDE_PICTURES } = await chrome.storage.local.get('ASIDE_PICTURES');
     const changed = await checkAsides(summary, cues, (instruction, entries) => client.callAPI(apiKey, entries, {
       modelId, instruction, search: canSearch,
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(ASIDE_CHECK_TIMEOUT_MS)])
-    }), { video, canSearch });
+    }), {
+      video, canSearch,
+      findPictures: ASIDE_PICTURES === false ? null : (asides) => findPictures(asides, { signal: controller.signal })
+    });
     if (!changed || controller.signal.aborted) return;
     await sendTabMessage(tabId, { action: 'UPDATE_ASIDES', data: summary.text, requestId, videoId });
   } catch (err) {
@@ -696,6 +702,7 @@ async function panelPrefs() {
   const allProviders = await loadProviders();
   const storage = await chrome.storage.local.get([
     'SUMMARY_LENGTH', 'THEME_PREF', 'PANEL_SKIN', 'MARKER_PEN', 'ASIDE_OFF', 'ASIDE_PLACE', 'ASIDE_STYLE', 'ASIDE_MET',
+    'ASIDE_PICTURES',
     ...Object.values(allProviders).map((p) => p.storageKey)
   ]);
   const providerReady = configuredProviderIds(allProviders, storage).length > 0;
@@ -709,6 +716,7 @@ async function panelPrefs() {
     asideStyle: ASIDE_STYLES.includes(storage.ASIDE_STYLE) ? storage.ASIDE_STYLE : 'word',
     // Whether a live aside has been seen. The first one ever opens itself.
     asideMet: storage.ASIDE_MET === true,
+    asidePictures: storage.ASIDE_PICTURES !== false,
     // Whether generation is possible at all — the panel uses it to choose
     // between "Generate summary" and "Add API key".
     providerReady
@@ -748,7 +756,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   // rest are the preferences the panel renders directly.
   const relevant = Object.keys(changes).some((key) =>
     key.endsWith('_API_KEY') || key.endsWith('_SUBSCRIPTION') || key === 'CUSTOM_PROVIDERS' ||
-    ['SUMMARY_LENGTH', 'THEME_PREF', 'PANEL_SKIN', 'MARKER_PEN', 'ASIDE_OFF', 'ASIDE_PLACE', 'ASIDE_STYLE'].includes(key));
+    ['SUMMARY_LENGTH', 'THEME_PREF', 'PANEL_SKIN', 'MARKER_PEN', 'ASIDE_OFF', 'ASIDE_PLACE', 'ASIDE_STYLE', 'ASIDE_PICTURES'].includes(key));
   if (relevant) {
     broadcastPanelPrefs();
     refreshActionBadge();

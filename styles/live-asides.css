@@ -68,8 +68,7 @@
   text-underline-offset: .24em;
   cursor: pointer;
 }
-.yt-la-word::first-letter,
-.yt-la-chip::first-letter { text-transform: uppercase; }
+.yt-la-word::first-letter { text-transform: uppercase; }
 .yt-la-card.open .yt-la-word {
   /* Its full width from the first moment, so it never breaks on the way. */
   width: var(--la-open);
@@ -152,49 +151,57 @@
 .yt-la-word:focus-visible { border-radius: inherit; }
 
 /* --- In the panel ------------------------------------------------------------
-   Under the point that is playing. Folds to its word, which stays. */
+   Under the point that is playing, as the same note a pressed word opens. */
 .yt-la-trail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 8px 14px 12px;
-  color: var(--q-body);
-  font-size: 14px;
-  line-height: 21px;
-}
-.yt-la-chip {
-  all: unset;
-  padding: 3px 11px;
-  border-radius: 14px;
-  background: var(--q-chip);
-  color: var(--q-text-2);
-  font-size: 13px;
-  line-height: 20px;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-.yt-la-chip:hover { background: var(--q-chip-hover); color: var(--q-text-1); }
-.yt-la-chip:focus-visible { outline: 2px solid var(--c-accent); outline-offset: -2px; }
-.yt-la-note:not(.open) :is(p, small) { display: none; }
-.yt-la-note.open {
-  flex: 1 0 100%;
   box-sizing: border-box;
-  padding: 10px 14px 12px;
-  border-radius: 12px;
-  background: var(--q-chip);
+  padding: 8px 14px 12px;
 }
-.yt-la-note.open .yt-la-chip {
+.yt-la-trail .yt-term-note { margin: 0; animation: none; }
+
+/* --- Pictures ----------------------------------------------------------------
+   In the panel a wide one lies under the name and a tall one, mostly a person,
+   stands beside the text. On the video both are small and beside it: what is
+   being watched matters more. White, because many drawings have no ground. */
+.yt-aside-picture {
   display: block;
-  padding: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--q-text-1);
-  font-size: 14px;
-  line-height: 21px;
-  font-weight: 500;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
 }
-.yt-la-note p { margin: 1px 0 0; }
-.yt-la-note small { display: block; margin-top: 7px; color: var(--q-text-2); font-size: 12px; line-height: 16px; }
+.yt-aside-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 45%;
+  transition: opacity .2s;
+}
+/* Faces are near the top. */
+.yt-picture-tall .yt-aside-picture img { object-position: 50% 22%; }
+.yt-aside-picture.yt-loading { background: rgba(128, 128, 128, .18); }
+.yt-aside-picture.yt-loading img { opacity: 0; }
+
+.yt-term-note.yt-picture-wide .yt-aside-picture { height: 148px; margin: 8px 0 9px; }
+.yt-term-note.yt-picture-tall { box-sizing: border-box; min-height: 136px; padding-left: 110px; }
+.yt-term-note.yt-picture-tall .yt-aside-picture { position: absolute; top: 12px; left: 12px; width: 84px; height: 112px; }
+
+.yt-la-more:is(.yt-picture-wide, .yt-picture-tall) { position: relative; min-height: 9.6em; padding-left: 8.1em; }
+.yt-la-more .yt-aside-picture { position: absolute; top: .55em; left: 1.1em; width: 6em; height: 8em; border-radius: .6em; }
+.yt-la-more:is(.yt-picture-wide, .yt-picture-tall) > p { padding-top: .4em; }
+.yt-la-more.yt-picture-wide { min-height: 7.4em; padding-left: 9.9em; }
+.yt-la-more.yt-picture-wide .yt-aside-picture { width: 7.8em; height: 5.85em; }
+
+:is(.yt-term-note, .yt-la-foot) small a {
+  display: block;
+  width: fit-content;
+  border-radius: 3px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+:is(.yt-term-note, .yt-la-foot) small a:hover { color: var(--c-text-1, #fff); }
+.yt-la-foot small a:hover { color: #fff; }
+:is(.yt-term-note, .yt-la-foot) small a:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 
 @media (prefers-reduced-motion: reduce) {
   .yt-la-card,

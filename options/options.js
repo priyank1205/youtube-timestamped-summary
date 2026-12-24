@@ -966,9 +966,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (asideSwitch) {
     const choices = document.getElementById('aside-choices');
     const onVideo = document.getElementById('aside-video');
+    const setSwitch = (button, on) => {
+      button.setAttribute('aria-checked', String(on));
+      button.querySelector('span').textContent = on ? 'On' : 'Off';
+    };
     const drawSwitch = (on) => {
-      asideSwitch.setAttribute('aria-checked', String(on));
-      asideSwitch.querySelector('span').textContent = on ? 'On' : 'Off';
+      setSwitch(asideSwitch, on);
       choices.hidden = !on;
     };
     const group = (id, attribute, key, fallback, toast, after) => {
@@ -988,7 +991,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
     const drawPlace = group('aside-place', 'place', 'ASIDE_PLACE', 'adaptive', 'Live asides', (place) => { onVideo.hidden = place === 'panel'; });
     const drawStyle = group('aside-style', 'style', 'ASIDE_STYLE', 'word', 'On the video');
-    chrome.storage.local.get(['ASIDE_OFF', 'ASIDE_PLACE', 'ASIDE_STYLE'], (res) => {
+    // Pictures also show in an aside opened by hand, so they have their own switch.
+    const pictureSwitch = document.getElementById('picture-switch');
+    chrome.storage.local.get(['ASIDE_OFF', 'ASIDE_PLACE', 'ASIDE_STYLE', 'ASIDE_PICTURES'], (res) => {
+      setSwitch(pictureSwitch, res.ASIDE_PICTURES !== false);
       drawSwitch(res.ASIDE_OFF !== true);
       drawPlace(res.ASIDE_PLACE);
       drawStyle(res.ASIDE_STYLE);
@@ -1002,6 +1008,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       drawSwitch(on);
       chrome.storage.local.set({ ASIDE_OFF: !on });
       showToast(`Live asides: ${on ? 'On' : 'Off'}`);
+    });
+    pictureSwitch.addEventListener('click', () => {
+      const on = pictureSwitch.getAttribute('aria-checked') !== 'true';
+      setSwitch(pictureSwitch, on);
+      chrome.storage.local.set({ ASIDE_PICTURES: on });
+      showToast(`Pictures in asides: ${on ? 'On' : 'Off'}`);
     });
     // An aside's own Settings button comes straight here.
     if (location.hash === '#asides') {

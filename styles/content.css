@@ -1632,10 +1632,18 @@ button.yt-writer {
   text-decoration-color: currentColor;
 }
 
+/* Words said during a point that its text doesn't use, at its foot. */
+.yt-more-on {
+  margin-top: 10px;
+  color: var(--c-text-2);
+  font-size: 13px;
+  line-height: 21px;
+}
+
 .yt-term-note {
   position: relative;
   margin-top: 10px;
-  padding: 10px 40px 10px 12px;
+  padding: 10px 14px 10px 12px;
   border-radius: 10px;
   background: var(--c-chip);
   color: var(--c-body);
@@ -1648,8 +1656,11 @@ button.yt-writer {
   from { opacity: 0; transform: translateY(-4px); }
 }
 
+.yt-term-note > span { display: block; }
+
 .yt-term-note b {
   display: block;
+  padding-right: 26px;   /* the close button */
   font-weight: 500;
   color: var(--c-text-1);
 }

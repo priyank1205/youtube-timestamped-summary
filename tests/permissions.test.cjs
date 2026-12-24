@@ -90,17 +90,17 @@ test('the panel is told what it renders and nothing else', async () => {
   Object.assign(state, {
     GEMINI_API_KEY: 'secret-gemini', ANTHROPIC_API_KEY: 'secret-anthropic',
     SUMMARY_LENGTH: 'brief', THEME_PREF: 'dark', PANEL_SKIN: 'glow', MARKER_PEN: 'pink',
-    ASIDE_PLACE: 'video', ASIDE_STYLE: 'full', ASIDE_MET: true,
+    ASIDE_PLACE: 'video', ASIDE_STYLE: 'full', ASIDE_MET: true, ASIDE_PICTURES: false,
     SELECTED_MODEL: 'anthropic'
   });
 
   const prefs = await send({ action: 'GET_PANEL_PREFS' });
 
   assert.deepEqual(Object.keys(prefs).sort(),
-    ['asideMet', 'asidePlace', 'asideStyle', 'pen', 'providerReady', 'skin', 'summaryLength', 'theme']);
+    ['asideMet', 'asidePictures', 'asidePlace', 'asideStyle', 'pen', 'providerReady', 'skin', 'summaryLength', 'theme']);
   assert.deepEqual(prefs, {
     summaryLength: 'brief', theme: 'dark', skin: 'glow', pen: 'pink',
-    asidePlace: 'video', asideStyle: 'full', asideMet: true,
+    asidePlace: 'video', asideStyle: 'full', asideMet: true, asidePictures: false,
     providerReady: true
   });
   // Which provider is configured is not the panel's business, and neither is

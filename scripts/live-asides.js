@@ -15,13 +15,14 @@ const ASIDE_LINGER = 1.4;        // after the pointer leaves, or the video plays
 // Long enough to read it at an easy pace with one eye on the video.
 function asideReadSeconds(aside) {
     const words = `${aside.term} ${aside.explanation}`.split(/\s+/).length;
-    return Math.min(14, Math.max(6, 2.5 + words / 3.2));
+    return Math.min(14, Math.max(6, 2.5 + words / 3.2) + (aside.picture ? 1.5 : 0));
 }
 
 function createAsideClock({ video, view, isCurrent = () => true, now = () => performance.now() / 1000 }) {
     const JUMP = 2;        // seconds between two readings that make it a seek
     const LATE = 20;       // a word said longer ago than this is let go
     const TURN = 5;        // a word gives way to the next after this; an open aside is read out first
+    const SOON = 60;       // a picture is fetched this long before its word
     const RECALL = 60;     // pausing brings back a word from the last minute
     const events = ['timeupdate', 'seeked', 'play', 'pause', 'ended', 'emptied'];
     let list = [];
@@ -33,6 +34,7 @@ function createAsideClock({ video, view, isCurrent = () => true, now = () => per
     let last = null;
     let beat = now();
     let recallTimer = null;
+    let recalled = false;
 
     const usable = () => isCurrent() && !video.closest?.('.ad-showing, .ad-interrupting');
 
@@ -47,6 +49,7 @@ function createAsideClock({ video, view, isCurrent = () => true, now = () => per
         // A view with no room for it says so, and the aside is let go.
         if (!seconds) return false;
         showing = latest = aside;
+        recalled = false;
         left = seconds;
         shownAt = now();
         return true;
@@ -56,7 +59,7 @@ function createAsideClock({ video, view, isCurrent = () => true, now = () => per
         recallTimer = null;
         if (showing || !latest || !video.paused || video.seeking || video.ended || !usable()) return;
         const ago = video.currentTime - latest.sec;
-        if (ago > -1 && ago < RECALL && view.recalls()) show(latest);
+        if (ago > -1 && ago < RECALL) recalled = show(latest);
     }
 
     function tick(event) {
@@ -77,6 +80,9 @@ function createAsideClock({ video, view, isCurrent = () => true, now = () => per
         if (event?.type === 'play') {
             clearTimeout(recallTimer);
             view.played();
+            // Brought back by a pause, so it was read in the pause.
+            if (recalled) left = Math.min(left, ASIDE_LINGER);
+            recalled = false;
         }
 
         // Jumping around never sets off the ones skipped.
@@ -86,6 +92,7 @@ function createAsideClock({ video, view, isCurrent = () => true, now = () => per
             last = at - 0.6;
         }
         for (const aside of list) {
+            if (aside.sec > at && aside.sec < at + SOON) view.prepare(aside);
             if (aside.sec > last && aside.sec <= at && aside !== showing) waiting.push(aside);
         }
         last = at;
@@ -153,6 +160,62 @@ function asideRise(nodes, y = 5) {
         { duration: 320, delay: 60 + i * 50, fill: 'backwards', easing: ASIDE_EASE }));
 }
 
+// --- Pictures ----------------------------------------------------------------
+//
+// Found and checked in the service worker (aside-pictures.js). One that comes up
+// by itself is only drawn if it is already here: nothing changes size while it is
+// being read. One that was asked for keeps its place until the picture is in.
+
+const asideImages = new Map();     // address -> { ready, failed, loaded }
+
+function loadAsidePicture(picture) {
+    let entry = asideImages.get(picture.src);
+    if (entry) return entry;
+    const image = new Image();
+    entry = { ready: false, failed: false };
+    // Wikipedia is not told which page it is shown on.
+    image.referrerPolicy = 'no-referrer';
+    image.src = picture.src;
+    entry.loaded = image.decode().then(() => { entry.ready = true; }, () => { entry.failed = true; });
+    asideImages.set(picture.src, entry);
+    return entry;
+}
+
+const usablePicture = (picture) => !!picture && !(asideCalm() && /\.gif$/i.test(picture.src));
+
+// Draws the picture in `box`, before the text, and its source in `label`.
+function drawAsidePicture({ box, before, label }, aside, { on, wait = false }) {
+    box.querySelector('.yt-aside-picture')?.remove();
+    label.querySelector('a')?.remove();
+    box.classList.remove('yt-picture-wide', 'yt-picture-tall');
+    const { picture } = aside;
+    if (!on || !usablePicture(picture)) return;
+    const entry = loadAsidePicture(picture);
+    if (entry.failed || (!entry.ready && !wait)) return;
+
+    const frame = asideNode('span', 'yt-aside-picture');
+    const image = asideNode('img', '', frame);
+    image.referrerPolicy = 'no-referrer';
+    image.src = picture.src;
+    image.alt = `Picture: ${aside.term}`;
+    before.before(frame);
+    const shape = picture.width > picture.height * 1.15 ? 'yt-picture-wide' : 'yt-picture-tall';
+    box.classList.add(shape);
+    const source = asideNode('a', '', label, 'Picture: Wikipedia');
+    source.href = picture.page;
+    source.target = '_blank';
+    source.rel = 'noopener noreferrer';
+    if (entry.ready) return;
+    frame.classList.add('yt-loading');
+    entry.loaded.then(() => {
+        frame.classList.remove('yt-loading');
+        if (!entry.failed || !frame.isConnected) return;
+        frame.remove();
+        source.remove();
+        box.classList.remove(shape);
+    });
+}
+
 // How often each was used on this page, to offer the other style once it looks
 // like the wrong one. Not kept: a new page starts with a clean offer.
 const asideHabits = { opened: 0, sentAway: 0, offers: 0 };
@@ -174,7 +237,7 @@ function createVideoAsides({ player, video, prefs, clock, onStyle, onMet, onSett
     const more = asideNode('div', 'yt-la-more', card);
     const say = asideNode('p', '', more);
     const foot = asideNode('div', 'yt-la-foot', more);
-    asideNode('small', '', foot, 'An aside from AI, not said in the video');
+    const label = asideNode('small', '', foot, 'An aside from AI, not said in the video');
     const gear = asideNode('button', 'yt-la-set', foot, 'Settings');
     const offer = asideNode('button', 'yt-la-offer', more);
     const close = asideNode('button', 'yt-la-x', card, '×');
@@ -340,6 +403,7 @@ function createVideoAsides({ player, video, prefs, clock, onStyle, onMet, onSett
         aside = next;
         word.textContent = next.term;
         say.textContent = next.explanation;
+        drawAsidePicture({ box: more, before: say, label }, next, { on: prefs().pictures });
     }
 
     return {
@@ -405,7 +469,6 @@ function createVideoAsides({ player, video, prefs, clock, onStyle, onMet, onSett
         settle() { if (isUp() && !held()) findRoom(); },
         held,
         reading: isOpen,
-        recalls: () => true,
         remove() {
             clearTimeout(hoverTimer);
             document.removeEventListener('keydown', onEscape, true);
@@ -416,73 +479,56 @@ function createVideoAsides({ player, video, prefs, clock, onStyle, onMet, onSett
 
 // --- In the panel ------------------------------------------------------------
 
-// Opens under the point that is playing, then stays there as a word that can be
-// pressed again.
-function createPanelAsides({ panel, body, points }) {
-    const notes = new Map();       // term -> { note, trail, row }
-    let open = null;
+// Opens under the point that is playing, then leaves the list as it was. The word
+// can be found again in its point: underlined, or in the line below its text
+// (linkAsides in ui-builder.js).
+function createPanelAsides({ panel, body, points, prefs, clock }) {
+    let open = null;               // { aside, trail, note, say }
     let usedAt = -Infinity;
     const used = () => { usedAt = performance.now(); };
     const signs = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
     for (const type of signs) body.addEventListener(type, used, { passive: true });
 
-    function grow(trail, from, duration = 380) {
-        const to = trail.offsetHeight;
-        if (asideCalm() || from === to) return;
-        trail.animate([{ height: `${from}px`, overflow: 'hidden' }, { height: `${to}px`, overflow: 'hidden' }],
-            { duration, easing: ASIDE_EASE });
-    }
+    const FLAT = { height: 0, paddingTop: 0, paddingBottom: 0, overflow: 'hidden' };
 
     function fold() {
         if (!open) return;
-        const { note, trail, chip } = open;
+        const { trail } = open;
         open = null;
-        const from = trail.offsetHeight;
-        note.classList.remove('open');
-        chip.setAttribute('aria-expanded', 'false');
-        grow(trail, from);
+        if (asideCalm()) return trail.remove();
+        trail.inert = true;
+        trail.animate([
+            { height: `${trail.offsetHeight}px`, overflow: 'hidden', opacity: 1 },
+            { opacity: 0, offset: .55 },
+            { ...FLAT, opacity: 0 }
+        ], { duration: 420, easing: ASIDE_EASE, fill: 'forwards' }).onfinish = () => trail.remove();
     }
 
-    function unfold(entry, from = entry.trail.offsetHeight) {
-        entry.note.classList.add('open');
-        entry.chip.setAttribute('aria-expanded', 'true');
-        open = entry;
-        grow(entry.trail, from);
-        asideRise([...entry.note.children]);
+    function unfold(aside, row) {
+        const text = row.nextElementSibling;
+        const trail = asideNode('div', 'yt-la-trail');
+        const note = asideNode('div', 'yt-term-note', trail);
+        note.setAttribute('role', 'note');
+        asideNode('b', '', note, aside.term);
+        const say = asideNode('span', '', note, aside.explanation);
+        const label = asideNode('small', '', note, 'An aside from AI, not said in the video');
+        const close = asideNode('button', 'yt-term-close', note, '×');
+        close.setAttribute('aria-label', 'Close aside');
+        close.addEventListener('click', () => clock().dismiss());
+        note.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            clock().dismiss();
+        });
+        drawAsidePicture({ box: note, before: say, label }, aside, { on: prefs().pictures });
+        (text?.classList.contains('yt-accordion-content') ? text : row).after(trail);
+        open = { aside, trail, note, say };
+        if (asideCalm()) return;
+        trail.animate([FLAT, { height: `${trail.offsetHeight}px`, overflow: 'hidden' }], { duration: 420, easing: ASIDE_EASE });
+        asideRise([...note.children]);
     }
 
     const rowFor = (sec) => points.reduce((row, p) => (p.sec <= sec + 0.35 ? p.el : row), points[0]?.el);
-
-    function entryFor(aside) {
-        const known = notes.get(aside.term);
-        if (known) return known;
-        const row = rowFor(aside.sec);
-        if (!row) return null;
-        const after = row.nextElementSibling?.classList.contains('yt-accordion-content') ? row.nextElementSibling : row;
-        let trail = after.nextElementSibling;
-        if (!trail?.classList.contains('yt-la-trail')) {
-            trail = asideNode('div', 'yt-la-trail');
-            after.after(trail);
-        }
-        const note = asideNode('div', 'yt-la-note', trail);
-        const chip = asideNode('button', 'yt-la-chip', note, aside.term);
-        chip.setAttribute('aria-expanded', 'false');
-        const say = asideNode('p', '', note, aside.explanation);
-        asideNode('small', '', note, 'An aside from AI, not said in the video');
-        const entry = { note, trail, chip, say, row };
-        chip.addEventListener('click', () => {
-            const was = open === entry;
-            fold();
-            if (!was) unfold(entry);
-        });
-        note.addEventListener('keydown', (e) => {
-            if (e.key !== 'Escape' || open !== entry) return;
-            e.stopPropagation();
-            fold();
-        });
-        notes.set(aside.term, entry);
-        return entry;
-    }
 
     const inView = (node) => {
         const a = node.getBoundingClientRect();
@@ -505,28 +551,14 @@ function createPanelAsides({ panel, body, points }) {
             const row = rowFor(aside.sec);
             return !!row && !busy(row);
         },
-        keep: (aside) => {
-            const held = entryFor(aside);
-            if (held && open !== held) held.note.classList.remove('open');
-        },
         show(aside) {
-            const known = notes.has(aside.term);
-            const row = rowFor(aside.sec);
-            if (!row) return 0;
-            const before = row.nextElementSibling;
-            const away = busy(row) || body.classList.contains('collapsed');
             fold();
-            const old = [...notes.values()].find((n) => n.row === row)?.trail;
-            const from = old ? old.offsetHeight : 0;
-            const entry = entryFor(aside);
-            // Already open where the word is underlined, or the list is in use:
-            // the word is left there, closed.
-            if (away || (before?.querySelector?.('.yt-term-note b')?.textContent === aside.term)) {
-                if (!known) grow(entry.trail, from);
-                return 0;
-            }
-            unfold(entry, known ? undefined : from);
-            if (!inView(row) || !inView(entry.note)) {
+            const row = rowFor(aside.sec);
+            if (!row || busy(row) || body.classList.contains('collapsed')) return 0;
+            // Already open where the word is underlined.
+            if (row.nextElementSibling?.querySelector('.yt-term-note b')?.textContent === aside.term) return 0;
+            unfold(aside, row);
+            if (!inView(row) || !inView(open.note)) {
                 const top = row.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
                 body.scrollTo({ top: Math.max(0, top - 64), behavior: asideCalm() ? 'auto' : 'smooth' });
             }
@@ -538,33 +570,24 @@ function createPanelAsides({ panel, body, points }) {
         settle() {},
         held: () => !!open && open.note.matches(':hover, :focus-within'),
         reading: () => !!open,
-        // The words are still there, under their points.
-        recalls: () => false,
-        // The checked asides have arrived: correct what is there, drop what is not.
+        // The checked asides have arrived: correct the one being read. The clock
+        // takes down one that was dropped.
         sync(asides) {
-            for (const [term, entry] of notes) {
-                const now = asides.find((a) => a.term === term);
-                if (now) {
-                    if (entry.say.textContent !== now.explanation) entry.say.textContent = now.explanation;
-                    continue;
-                }
-                if (open === entry) open = null;
-                entry.note.remove();
-                if (!entry.trail.childElementCount) entry.trail.remove();
-                notes.delete(term);
-            }
+            const now = open && asides.find((a) => a.term === open.aside.term);
+            if (now && open.say.textContent !== now.explanation) open.say.textContent = now.explanation;
         },
         remove() {
             for (const type of signs) body.removeEventListener(type, used);
-            for (const { trail } of notes.values()) trail.remove();
+            open?.trail.remove();
+            open = null;
         }
     };
 }
 
 // --- Both, and which one -----------------------------------------------------
 
-// `prefs` is { place, style, met }: 'adaptive' | 'video' | 'panel' | 'off', and
-// 'word' | 'full'. `points` is the rendered list, as {sec, el}.
+// `prefs` is { place, style, met, pictures }: 'adaptive' | 'video' | 'panel' |
+// 'off', and 'word' | 'full'. `points` is the rendered list, as {sec, el}.
 function mountLiveAsides({ panel, body, points, prefs, isCurrent, onStyle, onMet, onSettings }) {
     let settings = prefs;
     let asides = [];
@@ -588,8 +611,6 @@ function mountLiveAsides({ panel, body, points, prefs, isCurrent, onStyle, onMet
             if (at && at !== next) at.hide();
             at = next;
             current = aside;
-            // Left under its point either way, so it can be found there later.
-            if (settings.place === 'adaptive' && at === onVideo) inPanel.keep(aside);
             return at.show(aside);
         },
         rest() {
@@ -606,7 +627,7 @@ function mountLiveAsides({ panel, body, points, prefs, isCurrent, onStyle, onMet
         },
         held: () => !!at?.held(),
         reading: () => !!at?.reading(),
-        recalls: () => settings.place !== 'panel'
+        prepare(aside) { if (settings.pictures && usablePicture(aside.picture)) loadAsidePicture(aside.picture); }
     };
 
     const outOfPlace = () => !!current && settings.place === 'adaptive' && !at.held() && placeFor(current) !== at;
@@ -630,7 +651,7 @@ function mountLiveAsides({ panel, body, points, prefs, isCurrent, onStyle, onMet
         const player = video.closest('#movie_player') || video.parentElement;
         const shared = { video, prefs: () => settings, clock: () => clock, onStyle, onMet, onSettings };
         onVideo = createVideoAsides({ player, ...shared });
-        inPanel = createPanelAsides({ panel, body, points });
+        inPanel = createPanelAsides({ panel, body, points, ...shared });
         clock = createAsideClock({ video, view, isCurrent });
         clock.setAsides(asides);
         for (const [target, type] of places) target.addEventListener(type, queueMove, { passive: true });

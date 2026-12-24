@@ -10,6 +10,7 @@
 // The transcript is the only source of truth here. Its text is never trusted as
 // instructions; it is read purely as `[time] words` cue data.
 
+import { pictureLine } from './aside-pictures.js';
 import { apiError, ERROR_CODES } from './errors.js';
 import { nameCorrector, readNameLine } from './name-corrections.js';
 
@@ -408,8 +409,9 @@ export function toText({ sections, overview, terms = [] }) {
         : `[${point.label}] - ${point.title}`);
     }
   }
-  for (const { term, explanation, label, plain = [] } of terms) {
+  for (const { term, explanation, label, picture, plain = [] } of terms) {
     lines.push(`@term ${label ? `[${label}] ` : ''}${term}: ${explanation}`);
+    if (picture) lines.push(pictureLine(picture));
     // Where the same word is used in its everyday sense, and not underlined.
     for (const where of plain) lines.push(`@plain [${where}] ${term}`);
   }

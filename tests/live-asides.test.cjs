@@ -20,13 +20,14 @@ function setup({ stay = 8, full = false, room = () => true } = {}) {
     removeEventListener: (type) => { delete listeners[type]; }
   };
   const log = [];
+  const prepared = [];
   const state = { time: 0, held: false, up: null };
   const view = {
     show: (aside) => { if (!room(aside)) return 0; state.up = aside.term; log.push(aside.term); return stay; },
     rest: () => { state.up = null; return 0; },
     hide: () => { state.up = null; },
     held: () => state.held, reading: () => full && !!state.up,
-    played() {}, settle() {}, recalls: () => true
+    played() {}, settle() {}, prepare: (aside) => prepared.push(aside.term)
   };
   const clock = createAsideClock({ video, view, now: () => state.time });
   clock.setAsides(LIST);
@@ -36,7 +37,7 @@ function setup({ stay = 8, full = false, room = () => true } = {}) {
     for (let i = 0; i < seconds * 4; i++) { video.currentTime += 0.25; state.time += 0.25; send('timeupdate'); }
   };
   const jump = (to) => { video.currentTime = to; send('seeked'); };
-  return { video, state, log, clock, send, play, jump, listeners };
+  return { video, state, log, prepared, clock, send, play, jump, listeners };
 }
 
 test('an aside comes up as its word is said, and leaves by itself', () => {
@@ -107,6 +108,31 @@ test('pausing brings back the last one, unless it was sent away', async () => {
   await pause();
   assert.equal(s.state.up, null);
   s.clock.stop();
+});
+
+test('one brought back by a pause leaves soon after the video plays on', async () => {
+  const s = setup();
+  s.jump(198);
+  s.play(15);
+  s.video.paused = true;
+  s.send('pause');
+  await new Promise((done) => setTimeout(done, 400));
+  assert.equal(s.state.up, 'Napoleon');
+  s.video.paused = false;
+  s.send('play');
+  s.play(1);
+  assert.equal(s.state.up, 'Napoleon');
+  s.play(1);
+  assert.equal(s.state.up, null);
+  s.clock.stop();
+});
+
+test('what an aside needs is fetched ahead of its word, never all at once', () => {
+  const s = setup();
+  s.jump(60);
+  assert.deepEqual([...new Set(s.prepared)], ['Jacobins', 'Robespierre']);
+  s.jump(150);
+  assert.deepEqual([...new Set(s.prepared)], ['Jacobins', 'Robespierre', 'Napoleon']);
 });
 
 test('nothing shows over an ad, and one without room is let go', () => {

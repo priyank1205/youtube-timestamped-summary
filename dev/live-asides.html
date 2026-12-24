@@ -2,7 +2,7 @@
 <html lang="en" dark><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Live asides</title>
 <!-- Live asides as they ship (scripts/live-asides.js) beside a real YouTube video,
      with the choices from settings on top. Serve the repo root and open
-     /dev/live-asides.html (?s=lex for the long one, ?place=, ?style=). Not shipped. -->
+     /dev/live-asides.html (?s=lex for the long one, ?place=, ?style=, ?pics=off). Not shipped. -->
 <link rel="stylesheet" href="../styles/content.css"><link rel="stylesheet" href="../styles/live-asides.css"><link rel="stylesheet" href="../styles/skin-quiet.css"><link rel="stylesheet" href="../styles/themes.css">
 <style>
   * { box-sizing: border-box; }
@@ -44,7 +44,7 @@
   // The panel reads the video's id from the address, as on YouTube.
   if (query.get('v') !== demo.id) { query.set('v', demo.id); history.replaceState(null, '', `?${query}`); }
   const prefs = { skin: query.get('skin') || 'glow', theme: 'system', summaryLength: demo.length, providerReady: true,
-    asidePlace: query.get('place') || 'adaptive', asideStyle: query.get('style') || 'word', asideMet: query.has('met') };
+    asidePlace: query.get('place') || 'adaptive', asideStyle: query.get('style') || 'word', asideMet: query.has('met'), asidePictures: query.get('pics') !== 'off' };
   window.chrome = { runtime: { lastError: null, onMessage: { addListener() {} }, sendMessage: (msg, cb) => setTimeout(() => {
     if (msg.action === 'SET_PANEL_PREF') { prefs[msg.name] = msg.value; drawChoices(); }
     if (msg.action === 'OPEN_OPTIONS') open('../options/options.html#asides');
@@ -93,6 +93,12 @@
     });
     const gap = document.createElement('span'); gap.style.width = '20px';
     $('ways').replaceChildren(...row(PLACES, 'asidePlace'), gap, ...(['adaptive', 'video'].includes(prefs.asidePlace) ? row(STYLES, 'asideStyle') : []));
+    const pictures = document.createElement('button');
+    pictures.textContent = 'Pictures';
+    pictures.style.marginLeft = '20px';
+    pictures.setAttribute('aria-pressed', prefs.asidePictures);
+    pictures.onclick = () => { prefs.asidePictures = !prefs.asidePictures; query.set('pics', prefs.asidePictures ? 'on' : 'off'); history.replaceState(null, '', `?${query}`); applyPanelPrefs({ ...prefs }); drawChoices(); };
+    $('ways').append(pictures);
   }
   drawChoices();
   const terms = readSummary(demo.text).terms.filter((t) => t.sec).sort((a, b) => a.sec - b.sec);

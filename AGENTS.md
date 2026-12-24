@@ -85,6 +85,11 @@ video when clicked.
    word is meant in its everyday sense (`@plain [16:20] Lean`). Clients with
    `canSearch` (subscriptions) may use web search for this request only. The panel
    gets the result as `UPDATE_ASIDES`; a failed check changes nothing.
+   Pictures go through the same request. `scripts/aside-pictures.js` first looks the
+   names up on Wikipedia, and the check answers `9 show` or `10 hide` for each one
+   found, from the page's title, description and file name. The model never supplies
+   an address, and a picture without a `show` is never used. They travel as
+   `@picture 640x480 <address> <file>` under their `@term`.
 8. **Errors.** Every failure carries a code from `scripts/errors.js`;
    `classifyError` turns it into the title, detail and actions the panel shows.
    Each one names the AI, gives the real reason, and offers the button that fixes
@@ -162,6 +167,7 @@ failed.
 | Retries, provider order, part cache, messaging | `background/service-worker.js` |
 | Correcting misheard names | `scripts/name-corrections.js`, `buildVideoDetails` in `constants.js` |
 | What an aside says, and where it is underlined | `buildTermsDirective` in `constants.js`, `scripts/aside-checker.js`, `linkAsides` in `ui-builder.js` |
+| Pictures in asides | Finding them: `scripts/aside-pictures.js`. Choosing: `asideInstruction` in `aside-checker.js`. Drawing: `drawAsidePicture` in `live-asides.js`, used by both kinds of aside. The switch is `ASIDE_PICTURES` |
 | Live asides: when one is up, on the video, in the panel | `scripts/live-asides.js`, `styles/live-asides.css`. Choices are `ASIDE_PLACE`, `ASIDE_STYLE` and `ASIDE_OFF`, listed in the service worker and `options/options.html`; `tests/themes.test.cjs` checks they agree |
 | What a failure says | `scripts/errors.js`. How each CLI words a used-up plan is `readUsageLimit` there |
 | Buttons on the error card | `action` in `errors.js`, `ERROR_ACTIONS` in `ui-builder.js`. `tests/errors.test.cjs` checks they agree |

@@ -577,8 +577,9 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 | **Click-to-seek** | Every point is a link into the video |
 | **Live writing** | Watch each point land and light up its place in the video, checked against the captions first |
 | **Short version** | Play only the moments that matter, from 30 seconds to 15 minutes depending on the video |
-| **Asides** | Tap an underlined name or term, in the overview or a point, for a line or two of background, labelled as the AI's own. Checked against what was being said; with a subscription, unknown names are looked up on the web |
-| **Live asides** | The same asides come up by themselves as their words are said: inside the point that is playing, or on the video when the panel is out of sight, as in full screen. Just the word, or the whole aside. Yours to choose, or turn off, in settings |
+| **Asides** | Tap an underlined name or term, in the overview or a point, for a line or two of background, labelled as the AI's own. Checked against what was being said; with a subscription, unknown names are looked up on the web. Words a point's text doesn't mention are listed under it as **More on** |
+| **Live asides** | The same asides come up by themselves as their words are said: inside the point that is playing, or on the video when the panel is out of sight, as in full screen. Just the word, or the whole aside. It folds away once there was time to read it, and pausing the video brings the last one back. Yours to choose, or turn off, in settings |
+| **Pictures** | A picture from Wikipedia in the asides about people, places and things, when the AI judges that seeing it explains more than the words do. Never a logo. Can be turned off in settings |
 | **Follows playback** | The row playing now highlights itself; one control scrolls the list back to it |
 | **Overview** | The main point in one sentence, and the claims behind it with the time each is said |
 | **Provenance** | Open the detail pill on a summary to see which model wrote it, or to rewrite it at another level |
@@ -599,13 +600,14 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 ## Privacy and data handling
 
 > [!NOTE]
-> **No backend, no account, no telemetry.** Nothing about your viewing is collected, and the project has no server to collect it with. The only network requests the extension makes are to YouTube (which you were already talking to) and to the provider whose key you supplied.
+> **No backend, no account, no telemetry.** Nothing about your viewing is collected, and the project has no server to collect it with. The only network requests the extension makes are to YouTube (which you were already talking to), to the provider whose key you supplied, and to Wikipedia for pictures, which you can turn off.
 
 **What leaves your machine, and when**
 
 - **Nothing at all until you press Generate summary.** The panel is inert until then.
 - When you do, **the video's transcript, title and description are sent to the provider that generates the summary** — for members-only videos too. In **Auto** mode that's whichever configured provider runs, and if the first fails they are sent to the next.
 - Once a summary is on screen, **its asides go back to that same provider once**, with the few words spoken around each, to check they mean what was meant. With a Claude, ChatGPT or Gemini subscription, that service may also search the web for a name it doesn't know. With an API key nothing is searched.
+- At the same time, **the names in the asides are looked up on Wikipedia** to find pictures. It gets the names ("Bastille", "Alan Turing"), and your browser loads the few pictures that are used from it. The request says nothing else about the video, but as with any site you visit, Wikipedia sees your IP address. Turn off **Pictures in asides** in settings and Wikipedia is never contacted.
 - Keys being stored locally is *not* the same as local AI: the summarising happens on the provider's servers unless you point a custom provider at a local endpoint.
 
 **What stays on your machine**
