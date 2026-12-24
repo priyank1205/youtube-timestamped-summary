@@ -9,6 +9,8 @@ section under the new version number when you release.
 
 ## Unreleased
 
+## 1.15.0 — 2026-12-24
+
 ### Added
 
 - **Pictures in asides.** A person, a place or a machine now comes with a
