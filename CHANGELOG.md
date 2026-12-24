@@ -9,6 +9,13 @@ section under the new version number when you release.
 
 ## Unreleased
 
+### Fixed
+
+- **Section names sit properly at the top of the list.** While you scrolled, the
+  name that stays in view kept the wide gap meant for between sections, and the
+  points were cut off right against it. It is now a compact, evenly spaced bar
+  with a thin line for the points to pass under.
+
 ## 1.12.0 — 2026-12-24
 
 ### Added

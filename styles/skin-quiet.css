@@ -402,17 +402,38 @@
   color: var(--q-text-2) !important;
   opacity: 1 !important;
   letter-spacing: 0 !important;
-  padding: 26px 16px 8px !important;
+  padding: 26px 16px 10px !important;
   border-bottom: none !important;
   margin: 0 !important;
   line-height: 18px !important;
   text-transform: none !important;
   text-wrap: balance;
+  /* The 26px above is the gap between two sections. Once the heading is stuck
+     there is no section above it, so all but 12px of it scrolls out of view. */
   position: sticky;
-  top: 0;
+  top: -14px;
   z-index: 3;
   background: var(--q-surface);
   margin-top: 0 !important;
+  container-type: scroll-state;
+}
+
+/* While stuck, a line for the rows to pass under. Browsers without scroll-state
+   queries keep the heading as it is, without the line. */
+.yt-timestamps-container.yt-skin-quiet .yt-section-header::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--q-divider);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+@container scroll-state(stuck: top) {
+  .yt-timestamps-container.yt-skin-quiet .yt-section-header::after {
+    opacity: 1;
+  }
 }
 
 /* Rows: full-bleed, no cards — hierarchy from type and spacing */
