@@ -112,7 +112,7 @@ The point playing now stays marked as the video moves, so the list always shows 
 </td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/timestamp-row-expanded.webp" alt="An open point with its explanation, and beneath it a short note on the underlined word CoWoS, labelled Background from AI, not from the video"></td>
+<td><img src="docs/screenshots/timestamp-row-expanded.webp" alt="An open point with its explanation, and beneath it a short note on the underlined word CoWoS, labelled An aside from AI, not said in the video"></td>
 <td valign="top">
 
 ### Open a point for the detail
@@ -120,6 +120,18 @@ The point playing now stays marked as the video moves, so the list always shows 
 Headings stay scannable. Expand one for the explanation behind it.
 
 Often that answers the question, and the video never has to play at all. Words you may not know are underlined: tap one for a short explanation, labelled as the AI's own background rather than something the video said.
+
+</td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/live-aside.webp" alt="A live aside over the top right corner of a playing video: the word Enlightenment, a line and a half saying what it was, the label An aside from AI, not said in the video, and a Settings button"></td>
+<td valign="top">
+
+### Know the word as it's said
+
+As the video plays, a short aside comes up when someone says a name or word they don't explain. It opens inside the point that is playing, or on the video when you can't see the panel, as in full screen.
+
+On the video it starts as just the word. Point at it to read the rest, ignore it and it leaves. Where it appears, and whether it appears at all, is up to you.
 
 </td>
 </tr>
@@ -351,8 +363,7 @@ No provider is configured yet. Press **Add API key** in the panel — it opens t
 
 The extension summarises what was *said*, so it needs a caption track.
 
-1. Turn on **CC** in the player and let a few lines of captions appear.
-2. Refresh the page, then click **Generate summary** again.
+You don't need to turn on **CC**: when there is no transcript, the extension loads the captions itself. If it says **Play the video first**, press play, since YouTube only loads captions once a video has started. For anything else, refresh the page and try again.
 
 Some videos genuinely have no transcript — the creator disabled captions and YouTube's automatic ones never ran. There is nothing to summarise in that case.
 
@@ -421,7 +432,7 @@ Use the panel's **Copy details** button rather than pasting a raw console log. I
 flowchart TD
     A["You click<br/><b>Generate summary</b>"] --> B{"Is YouTube's transcript<br/>panel readable?"}
     B -- yes --> C["Timestamped cues<br/><code>[12:34] words…</code>"]
-    B -- "no / missing" --> D["<b>Caption fallback</b><br/>reads the track the player<br/>already loaded"]
+    B -- "no / missing" --> D["<b>Caption fallback</b><br/>has the player load its track"]
     D --> C
     C --> E{"Longer than<br/>90 minutes?"}
     E -- no --> F["One request"]
@@ -527,7 +538,7 @@ In the other direction, the transcript is passed to the model as *data, not inst
 
 When YouTube's transcript panel is missing or unreadable, a script that starts with the page keeps copies of caption responses the player loads through `fetch` or `XMLHttpRequest`, so the fallback can use text the player already received even when a second request for it would be refused.
 
-Those copies live in the page's memory only: at most **four tracks**, keyed by language and kind, cleared on navigation, never persisted. Request tokens, signatures and headers are not retained, and only `/api/timedtext` responses for the video currently open are considered. The fallback changes nothing about the summary panel, the playback position or your CC settings, and needs no additional permissions.
+Those copies live in the page's memory only: at most **four tracks**, keyed by language and kind, cleared on navigation, never persisted. Request tokens, signatures and headers are not retained, and only `/api/timedtext` responses for the video currently open are considered. When the player has not loaded any captions yet, the fallback switches CC on for the fraction of a second that takes, with the text hidden, then puts CC back as you had it. It never plays, pauses or seeks, and needs no additional permissions.
 
 </details>
 
@@ -548,10 +559,16 @@ Set per video from the chip in the panel header; the last choice becomes your de
 Counts scale with the real runtime and are floored — not capped — so a long video produces a long summary. A three-minute clip scales *down* instead of padding out invented moments.
 
 <div align="center">
-<img src="docs/screenshots/settings-summaries.webp" width="820" alt="The Summaries settings screen: Brief, Standard and In-depth as three cards with In-depth selected, then Auto, Light and Dark theme cards, then Refined and Original design cards, beside a live preview of the panel showing the overview card and timestamped rows">
+<img src="docs/screenshots/settings-summaries.webp" width="820" alt="The Summaries settings screen: Brief, Standard and In-depth as three cards with Standard selected, then Live asides switched on with Adaptive, On the video and In the panel, and Just the word or The full aside, beside a live preview of the panel">
 </div>
 
-<p align="center"><sup>Detail, theme and design on one screen, with a live preview of the panel they produce.</sup></p>
+<p align="center"><sup>Detail, live asides, theme and light or dark on one screen, with a live preview of the panel they produce.</sup></p>
+
+<div align="center">
+<img src="docs/screenshots/themes.webp" width="820" alt="The same summary in the six themes: Refined, Glow in the pink and red of the video, Ink in black and white with big type, Studio with an orange light, Cards with outlined sections, and Marker with a pink highlighter through the main point">
+</div>
+
+<p align="center"><sup>The six themes: Refined, Glow and Ink, then Studio, Cards and Marker. Each has a light version too.</sup></p>
 
 ## Features
 
@@ -560,13 +577,14 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 | **Click-to-seek** | Every point is a link into the video |
 | **Live writing** | Watch each point land and light up its place in the video, checked against the captions first |
 | **Short version** | Play only the moments that matter, from 30 seconds to 15 minutes depending on the video |
-| **Explained words** | Tap an underlined term for a line of background, labelled as the AI's own |
+| **Asides** | Tap an underlined name or term, in the overview or a point, for a line or two of background, labelled as the AI's own. Checked against what was being said; with a subscription, unknown names are looked up on the web |
+| **Live asides** | The same asides come up by themselves as their words are said: inside the point that is playing, or on the video when the panel is out of sight, as in full screen. Just the word, or the whole aside. Yours to choose, or turn off, in settings |
 | **Follows playback** | The row playing now highlights itself; one control scrolls the list back to it |
 | **Overview** | The main point in one sentence, and the claims behind it with the time each is said |
 | **Provenance** | Open the detail pill on a summary to see which model wrote it, or to rewrite it at another level |
 | **Copy** | Copy the whole summary with its times, or diagnostics with keys and signed URLs stripped |
 | **Collapsible** | Collapse the panel, or expand individual points |
-| **Two skins, three themes** | *Classic* and *Quiet* panel designs; System / Light / Dark |
+| **Six themes** | Refined, Glow (takes its color from the video), Ink, Studio, Cards and Marker (its pen matches the video, or stays the one you choose), each in light and dark |
 | **Auto provider fallback** | With two or more keys configured, a failing provider falls through to the next |
 | **Custom endpoints** | Any OpenAI-compatible API, including a local model |
 | **Recovers from a missing transcript** | Falls back to the player's own caption track |
@@ -587,6 +605,7 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 
 - **Nothing at all until you press Generate summary.** The panel is inert until then.
 - When you do, **the video's transcript, title and description are sent to the provider that generates the summary** — for members-only videos too. In **Auto** mode that's whichever configured provider runs, and if the first fails they are sent to the next.
+- Once a summary is on screen, **its asides go back to that same provider once**, with the few words spoken around each, to check they mean what was meant. With a Claude, ChatGPT or Gemini subscription, that service may also search the web for a name it doesn't know. With an API key nothing is searched.
 - Keys being stored locally is *not* the same as local AI: the summarising happens on the provider's servers unless you point a custom provider at a local endpoint.
 
 **What stays on your machine**
@@ -634,7 +653,7 @@ npm run check
 All checks use fixture captions and make **no YouTube or LLM requests**.
 
 > [!TIP]
-> The panel can be worked on without an extension-reload loop: serve the repo root and open **`/dev/preview.html`**, which loads the real `ui-builder.js` and both skins against a sample summary with stubbed `chrome.*` APIs.
+> The panel can be worked on without an extension-reload loop: serve the repo root and open **`/dev/preview.html`**, which loads the real `ui-builder.js` and every theme against a sample summary with stubbed `chrome.*` APIs.
 
 **Project layout**
 
@@ -643,7 +662,7 @@ All checks use fixture captions and make **no YouTube or LLM requests**.
 | `background/service-worker.js` | Provider calls, request lifecycle, anything touching API keys |
 | `scripts/` | Content scripts: extraction, caption fallback, panel rendering, validation |
 | `options/` | Settings page |
-| `styles/` | `content.css` (Classic) and `skin-quiet.css` (Quiet) |
+| `styles/` | `content.css` (structure), `skin-quiet.css` (the panel's look, Refined), `themes.css` (the other five themes) and `live-asides.css` |
 | `tests/` | `node:test` suites plus the browser harness |
 | `dev/preview.html` | Panel harness with stubbed `chrome.*` APIs |
 | `tools/` | Manifest check, version bump, changelog notes, release packaging |

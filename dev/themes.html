@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Themes</title>
+<style>
+  :root { --bg:#0f0f0f; --t:#f1f1f1; --d:#aaa; --chip:rgba(255,255,255,.1); }
+  [data-mode=light] { --bg:#fff; --t:#0f0f0f; --d:#606060; --chip:rgba(0,0,0,.06); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--t); font:14px/20px Roboto,system-ui,sans-serif; }
+  .bar { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; padding:12px 20px; background:var(--bg); }
+  .seg { display:inline-flex; gap:2px; padding:3px; border-radius:99px; background:var(--chip); }
+  .seg { max-width:100%; overflow-x:auto; scrollbar-width:none; }
+  .seg button { flex:none; white-space:nowrap; border:0; border-radius:99px; padding:6px 14px; background:none; color:var(--d); font:500 13px/18px inherit; font-family:inherit; cursor:pointer; }
+  .seg button[aria-pressed=true] { background:var(--t); color:var(--bg); }
+  .vids { display:flex; flex-wrap:wrap; gap:8px; }
+  .vids button { padding:0; border:0; border-radius:8px; overflow:hidden; width:72px; height:40px; cursor:pointer; background:none; opacity:.55; outline-offset:2px; }
+  .vids button[aria-pressed=true] { opacity:1; outline:2px solid var(--t); }
+  .vids img { width:100%; height:100%; object-fit:cover; display:block; }
+  main { display:grid; grid-template-columns:repeat(3,minmax(0,430px)); justify-content:center; gap:8px 12px; padding:4px 8px 40px; }
+  section h2 { margin:0 14px 2px; font-size:16px; line-height:24px; font-weight:500; }
+  section p { margin:0 14px 10px; color:var(--d); min-height:40px; }
+  .pic { display:block; width:calc(100% - 28px); margin:0 14px; aspect-ratio:16/7; object-fit:cover; border-radius:12px; }
+  iframe { width:100%; height:620px; border:0; display:block; }
+  .tabs { display:none; }
+  @media (max-width:480px) { .bar { padding:10px 14px; position:static; } .vids button { width:54px; height:32px; } main { padding:4px 0 40px; } }
+  @media (max-width:1180px) { .tabs { display:inline-flex; } main { grid-template-columns:minmax(0,430px); } main section:not(.on) { display:none; } }
+</style></head><body>
+<div class="bar">
+  <div class="seg tabs" id="tabs"></div>
+  <div class="vids" id="vids"></div>
+  <div class="seg" id="mode"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+  <div class="seg" id="state"><button data-v="1">Summary</button><button data-v="open">Open point</button><button data-v="short">Short version</button><button data-v="start">Start</button><button data-v="wait">Writing</button><button data-v="detail">Detail menu</button><button data-v="error">Error</button></div>
+</div>
+<main id="main"></main>
+<script>
+const LOOKS=[['quiet','Refined','The standard look. One red, plenty of space.'],['glow','Glow','Takes its color from the video.'],['ink','Ink','Only type. Size and weight say what matters, no boxes and no color.'],['studio','Studio','A piece of equipment. Buttons stand up, times sit in, one lamp is lit.'],['cards','Cards','A fine outline around each section. The one playing is brighter.'],['marker','Marker','A highlighter marks the main point, then runs along the title that is playing. It picks the pen closest to the video.']];
+const VIDS=['Hrbq66XqtCo','aircAruvnKk','LXb3EKWsInQ','dQw4w9WgXcQ','Ztat4l1ycQ4'];
+const q=new URLSearchParams(location.search);
+const S={vid:q.get('vid')||VIDS[0],mode:q.get('mode')||'dark',state:q.get('state')||'1',tab:q.get('tab')||'glow'};
+const $=(s)=>document.getElementById(s);
+const thumb=(v)=>`https://i.ytimg.com/vi/${v}/mqdefault.jpg`;
+main.innerHTML=LOOKS.map(([k,n,d])=>`<section data-k="${k}"><h2>${n}</h2><p>${d}</p><img class="pic" alt=""><iframe title="${n}"></iframe></section>`).join('');
+$('tabs').innerHTML=LOOKS.map(([k,n])=>`<button data-v="${k}">${n}</button>`).join('');
+$('vids').innerHTML=VIDS.map((v)=>`<button data-v="${v}" aria-label="Sample video"><img alt="" src="${thumb(v)}"></button>`).join('');
+
+async function dress(f,k){const w=f.contentWindow,d=w.document;
+  if(!d.getElementById('room')){const s=d.createElement('style');s.id='room';s.textContent='body{padding:14px!important;overflow-x:hidden}@media(max-width:400px){body{padding:14px 6px!important}}';d.head.append(s);}
+  const c=d.querySelector('.yt-timestamps-container');if(!c)return;
+  /* The preview has no video of its own, so Glow and Marker are told which picture to use. */
+  if(!w.realRead){w.realRead=w.readVideoColor;w.readVideoColor=()=>w.realRead(S.vid);}
+  delete c.dataset.colorOf;delete c.dataset.penOf;w.setPanelSkinPref(k);}
+const nap=(ms)=>new Promise((r)=>setTimeout(r,ms));
+async function stage(f,state){const d=f.contentWindow.document,$1=(q)=>d.querySelector(q);
+  if(state==='start')return;
+  if(state==='wait'){await nap(700);$1('.yt-timestamps-generate-button')?.click();return;}
+  if(state==='error')return;
+  for(let i=0;i<80&&($1('.yt-live')||!$1('.yt-timestamp-item .yt-expand-btn'));i++)await nap(150);await nap(900);
+  const p=d.getElementById('fake-player');p.currentTime=state==='1'?190:150;
+  if(state==='short')$1('.yt-short-link')?.click();
+  if(state==='detail'){$1('.yt-detail-chip')?.click();await nap(300);[...d.querySelectorAll('.yt-comb-stop')].at(-1)?.click();}
+  if(state==='open'){const r=[...d.querySelectorAll('.yt-timestamp-item')][1];r.querySelector('.yt-expand-btn').click();await nap(500);$1('.yt-accordion-content.expanded .yt-term')?.click();await nap(300);$1('.yt-accordion-body').scrollTo({top:r.offsetTop-150});d.activeElement?.blur();}}
+let run=0;
+async function load(){const mine=++run;for(const s of document.querySelectorAll('section')){if(!s.offsetParent){s.dataset.at='';continue;}if(mine!==run)return;const f=s.querySelector('iframe');const st=S.state;s.dataset.at=S.mode+S.state;
+  f.onload=()=>dress(f,s.dataset.k).then(()=>stage(f,st));
+  const t=`&theme=${S.mode}&skin=${s.dataset.k}`;f.src=st==='wait'?`preview.html?bare=start&v=wait&who=claude${t}`:st==='start'?`preview.html?bare=start${t}`:st==='error'?`preview.html?bare=1&error=1&who=quick${t}`:`preview.html?bare=1&who=quick${t}`;await nap(450);}}
+function paint(){document.documentElement.dataset.mode=S.mode;for(const [id,key] of [['tabs','tab'],['vids','vid'],['mode','mode'],['state','state']])$(id).querySelectorAll('button').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.v===S[key]));
+  document.querySelectorAll('section').forEach((s)=>{s.classList.toggle('on',s.dataset.k===S.tab);s.querySelector('.pic').src=thumb(S.vid);});}
+for(const [id,key] of [['tabs','tab'],['vids','vid'],['mode','mode'],['state','state']])$(id).addEventListener('click',(e)=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;paint();
+  if(key==='vid')document.querySelectorAll('section').forEach((s)=>dress(s.querySelector('iframe'),s.dataset.k));else if(key!=='tab'||[...document.querySelectorAll('section')].some((s)=>s.offsetParent&&s.dataset.at!==S.mode+S.state))load();});
+paint();load();
+</script></body></html>

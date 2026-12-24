@@ -89,22 +89,53 @@ test('the panel is told what it renders and nothing else', async () => {
   reset();
   Object.assign(state, {
     GEMINI_API_KEY: 'secret-gemini', ANTHROPIC_API_KEY: 'secret-anthropic',
-    SUMMARY_LENGTH: 'brief', THEME_PREF: 'dark', PANEL_SKIN: 'classic',
+    SUMMARY_LENGTH: 'brief', THEME_PREF: 'dark', PANEL_SKIN: 'glow', MARKER_PEN: 'pink',
+    ASIDE_PLACE: 'video', ASIDE_STYLE: 'full', ASIDE_MET: true,
     SELECTED_MODEL: 'anthropic'
   });
 
   const prefs = await send({ action: 'GET_PANEL_PREFS' });
 
   assert.deepEqual(Object.keys(prefs).sort(),
-    ['providerReady', 'skin', 'summaryLength', 'theme']);
+    ['asideMet', 'asidePlace', 'asideStyle', 'pen', 'providerReady', 'skin', 'summaryLength', 'theme']);
   assert.deepEqual(prefs, {
-    summaryLength: 'brief', theme: 'dark', skin: 'classic',
+    summaryLength: 'brief', theme: 'dark', skin: 'glow', pen: 'pink',
+    asidePlace: 'video', asideStyle: 'full', asideMet: true,
     providerReady: true
   });
   // Which provider is configured is not the panel's business, and neither is
   // any key: no value anywhere in the payload is a stored secret.
   assert.ok(!JSON.stringify(prefs).includes('anthropic'));
   assert.ok(!JSON.stringify(prefs).includes('secret'));
+});
+
+test('a look that is no longer offered reads as Refined', async () => {
+  for (const stored of ['classic', 'toString', '', undefined]) {
+    reset();
+    if (stored !== undefined) state.PANEL_SKIN = stored;
+    assert.equal((await send({ action: 'GET_PANEL_PREFS' })).skin, 'quiet');
+  }
+});
+
+test('Marker matches the video unless a pen it has was chosen', async () => {
+  for (const [stored, pen] of [[undefined, 'video'], ['lilac', 'lilac'], ['sky', 'video'], ['mauve', 'video']]) {
+    reset();
+    if (stored) state.MARKER_PEN = stored;
+    assert.equal((await send({ action: 'GET_PANEL_PREFS' })).pen, pen);
+  }
+});
+
+test('live asides are adaptive unless settings say otherwise, and off keeps the rest', async () => {
+  const asides = async (stored) => {
+    reset();
+    Object.assign(state, stored);
+    const { asidePlace, asideStyle, asideMet } = await send({ action: 'GET_PANEL_PREFS' });
+    return [asidePlace, asideStyle, asideMet];
+  };
+  assert.deepEqual(await asides({}), ['adaptive', 'word', false]);
+  assert.deepEqual(await asides({ ASIDE_PLACE: 'panel', ASIDE_STYLE: 'full' }), ['panel', 'full', false]);
+  assert.deepEqual(await asides({ ASIDE_PLACE: 'nowhere', ASIDE_STYLE: 'loud' }), ['adaptive', 'word', false]);
+  assert.deepEqual(await asides({ ASIDE_PLACE: 'video', ASIDE_OFF: true }), ['off', 'word', false]);
 });
 
 test('provider readiness covers a keyless local custom provider', async () => {
@@ -135,12 +166,22 @@ test('a page that is not the panel gets no answer', async () => {
   }
 });
 
-test('the panel may write one preference, by name and by value', async () => {
+test('the panel may write its own few preferences, by name and by value', async () => {
   reset();
 
   await send({ action: 'SET_PANEL_PREF', name: 'summaryLength', value: 'detailed' });
   await flush();
   assert.equal(state.SUMMARY_LENGTH, 'detailed');
+
+  // Offered on the aside itself. Where asides go is only for the settings page.
+  await send({ action: 'SET_PANEL_PREF', name: 'asideStyle', value: 'full' });
+  await send({ action: 'SET_PANEL_PREF', name: 'asideStyle', value: 'loud' });
+  await send({ action: 'SET_PANEL_PREF', name: 'asideMet', value: 'yes' });
+  await send({ action: 'SET_PANEL_PREF', name: 'asidePlace', value: 'video' });
+  await flush();
+  assert.equal(state.ASIDE_STYLE, 'full');
+  assert.equal(state.ASIDE_MET, undefined);
+  assert.equal(state.ASIDE_PLACE, undefined);
 
   // Not writable: another key entirely, a raw storage key, an unsupported value.
   await send({ action: 'SET_PANEL_PREF', name: 'GEMINI_API_KEY', value: 'injected' });

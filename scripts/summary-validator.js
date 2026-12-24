@@ -43,11 +43,14 @@ const MAX_LEAD_CHARS = 160;
 const MAX_CLAIM_CHARS = 220;
 const MAX_CLAIMS = 3;
 
-// Explanations of terms: how many a summary may carry, and how long each may be.
-const MAX_TERMS = 8;
+// Asides (@term lines): how long each may be. There is no limit on how many. The
+// video decides that, and each has to be about something said in it.
 const MAX_TERM_CHARS = 60;
 const MAX_EXPLANATION_CHARS = 280;
-const TERM_LINE = /^@term\s+([^:]+):\s*(.+)$/i;
+const TERM_LINE = /^@term\s+(?:\[?(\d{1,3}:\d{2}(?::\d{2})?)\]?\s*[-–—]?\s*)?([^:]+):\s*(.+)$/i;
+// How far from the time the model gave to look for the word itself.
+const SAID_WITHIN_SECONDS = 90;
+const MAX_LINE_SECONDS = 15;
 
 // A windowed run contributes one line per part; more than this many is not a
 // video summarised in parts, it is a stray ">" on every paragraph.
@@ -193,19 +196,82 @@ function nameSpeaker(claims) {
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Only a term the viewer will actually meet is kept: it has to appear, as a
-// whole word, in the description of a point that survived.
-function checkTerms(terms, points) {
+// A note as the panel shows it: no links or sources, which a model that has been
+// searching likes to add, and never cut in the middle of a word.
+export function readExplanation(raw) {
+  const plain = String(raw).replace(/\(?\[([^\]]*)\]\([^)]*\)\)?/g, '').replace(/\(?https?:\/\/\S+/g, '')
+    .replace(/\s+([.,;])/g, '$1').trim();
+  return plain ? clip(sentence(plain), MAX_EXPLANATION_CHARS) : '';
+}
+
+function readTermLine(line) {
+  const hit = TERM_LINE.exec(line);
+  const term = hit?.[2].replace(/^["'“‘]|["'”’]$/g, '').trim();
+  if (!term || term.length > MAX_TERM_CHARS) return null;
+  return {
+    term, // "?" is a name the model did not know: see aside-checker.js.
+    explanation: /^\?+\.?$/.test(hit[3].trim()) ? '?' : readExplanation(hit[3]),
+    ...(hit[1] ? { seconds: parseTimestamp(hit[1]) } : {})
+  };
+}
+
+// "open weights" and "open-weights" are one term.
+const termKey = (term) => term.toLowerCase().replace(/[\s\p{Pd}]+/gu, ' ').replace(/(?<=\p{L}{3})s$/u, '');
+
+// How a term is found in written text. Models often list "neural network" after
+// writing "neural-networks", so spacing, hyphens and a plural s may differ. A
+// single word also has to agree in its capital: "Lean" is a programming
+// language, "lean" is what people do on a door. The panel looks for terms the
+// same way (findTerm in ui-builder.js).
+const termPattern = (term, flags = 'iu') => new RegExp(`(?<![\\p{L}\\p{N}])${escaped(term.replace(/(?<=\p{L}{3})s$/u, ''))
+  .replace(/[\s\p{Pd}]+/gu, '[\\s\\p{Pd}]+')}s?(?![\\p{L}\\p{N}])`, flags);
+const isUpper = (text) => text[0] !== text[0].toLowerCase();
+
+export function findTerm(text, term) {
+  for (const hit of text.matchAll(termPattern(term, 'giu'))) {
+    if (/[\s\p{Pd}]/u.test(term) || isUpper(hit[0]) === isUpper(term)) return hit;
+    // An ordinary word takes a capital where a sentence starts.
+    if (!isUpper(term) && /(^|[.!?:]\s+["'“‘]?)$/.test(text.slice(0, hit.index))) return hit;
+  }
+  return null;
+}
+
+// The moment a term is said: the caption nearest the model's time that has the
+// word in it, which may run on into the next one. Captions write names the way
+// they sound, so a word that isn't there keeps the model's own caption.
+function whenSaid(term, seconds, cues, tolerance) {
+  const near = nearestCue(cues, seconds);
+  if (!near || Math.abs(near.seconds - seconds) > tolerance) return null;
+  const said = termPattern(term);
+  let best = null;
+  for (let i = 0; i < cues.length && cues[i].seconds <= seconds + SAID_WITHIN_SECONDS; i++) {
+    if (cues[i].seconds < seconds - SAID_WITHIN_SECONDS) continue;
+    const hit = said.exec(`${cues[i].text} ${cues[i + 1]?.text || ''}`);
+    if (!hit || hit.index > cues[i].text.length) continue;
+    if (best && Math.abs(cues[i].seconds - seconds) >= Math.abs(best.from - seconds)) continue;
+    // Captions give one time for a whole line. How far along it the word sits
+    // says how much later it is heard, so it isn't explained before it is said.
+    const lasts = Math.min(MAX_LINE_SECONDS, (cues[i + 1]?.seconds ?? cues[i].seconds) - cues[i].seconds);
+    best = { from: cues[i].seconds, said: cues[i].seconds + Math.floor(lasts * hit.index / (cues[i].text.length + 1)) };
+  }
+  return best ? best.said : near.seconds;
+}
+
+// An aside is kept when it is tied to something real: a moment in the video, or
+// a word in the summary (a point that survived, or the overview).
+function checkTerms(terms, points, overview, cues, tolerance) {
+  const texts = [...points.map((point) => point.description), ...(overview?.claims || []).map((claim) => claim.text)];
   const seen = new Set();
-  return terms.filter(({ term }) => {
-    // "open weights" and "open-weights" are one term.
-    const key = term.toLowerCase().replace(/[\s\p{Pd}]+/gu, ' ');
-    if (seen.has(key)) return false;
-    const whole = new RegExp(`(?<![\\p{L}\\p{N}])${escaped(term)}(?![\\p{L}\\p{N}])`, 'iu');
-    if (!points.some((point) => whole.test(point.description))) return false;
+  const kept = [];
+  for (const { term, explanation, seconds } of terms) {
+    const key = termKey(term);
+    if (seen.has(key)) continue;
+    const said = seconds == null ? null : whenSaid(term, seconds, cues, tolerance);
+    if (said === null && !texts.some((text) => findTerm(text, term))) continue;
     seen.add(key);
-    return true;
-  });
+    kept.push({ term, explanation, ...(said === null ? {} : { seconds: said, label: formatTimestamp(said) }) });
+  }
+  return kept;
 }
 
 /**
@@ -219,6 +285,19 @@ export function parseOverview(raw, points) {
     .map((line) => OVERVIEW_LINE.exec(line)?.[1]).filter(Boolean);
   const overview = checkOverview(readOverview(lines, false), points, 0);
   return overview?.lead ? overview : null;
+}
+
+/**
+ * The asides that came with that reply: about words in this overview, and not
+ * already explained.
+ */
+export function parseOverviewTerms(raw, overview, known = []) {
+  const taken = new Set(known.map(({ term }) => termKey(term)));
+  const terms = unwrap(raw).split('\n').map(cleanLine).map(readTermLine).filter(Boolean)
+    // Written without the transcript, so it knows no moment.
+    .map(({ term, explanation }) => ({ term, explanation }))
+    .filter(({ term }) => !taken.has(termKey(term)));
+  return checkTerms(terms, [], overview, [], 0);
 }
 
 // The same normalisation the panel applies, so what validates here is what
@@ -267,11 +346,8 @@ export function parseSummary(raw, { windowed = false } = {}) {
     if (clean.startsWith('@')) {
       const name = readNameLine(clean);
       if (name) { names.push(name); continue; }
-      const hit = TERM_LINE.exec(clean);
-      const term = hit?.[1].replace(/^["'“‘]|["'”’]$/g, '').trim();
-      if (term && term.length <= MAX_TERM_CHARS) {
-        terms.push({ term, explanation: clip(sentence(hit[2].trim()), MAX_EXPLANATION_CHARS) });
-      }
+      const aside = readTermLine(clean);
+      if (aside) terms.push(aside);
       continue;
     }
 
@@ -332,7 +408,11 @@ export function toText({ sections, overview, terms = [] }) {
         : `[${point.label}] - ${point.title}`);
     }
   }
-  for (const { term, explanation } of terms) lines.push(`@term ${term}: ${explanation}`);
+  for (const { term, explanation, label, plain = [] } of terms) {
+    lines.push(`@term ${label ? `[${label}] ` : ''}${term}: ${explanation}`);
+    // Where the same word is used in its everyday sense, and not underlined.
+    for (const where of plain) lines.push(`@plain [${where}] ${term}`);
+  }
   return lines.join('\n');
 }
 
@@ -417,7 +497,7 @@ export function assemble(parsed, cues, options = {}) {
   // not in the video and a term that no description uses are dropped, and a
   // summary left without either simply renders its chapter list.
   const overview = checkOverview(parsed.overview, cues, tolerance);
-  const terms = spread(checkTerms(parsed.terms, points), MAX_TERMS);
+  const terms = checkTerms(parsed.terms, points, overview, cues, tolerance);
   return { sections, points, dropped, overview, terms, names: fix.count || 0 };
 }
 
@@ -483,5 +563,8 @@ export function validateSummary(raw, cues = [], options = {}) {
       `${formatTimestamp(largestGap.to)} (${Math.round(largestGap.seconds / 60)} minutes uncovered).`);
   }
 
-  return { text: toText({ sections, overview, terms }), overview, terms, sections, points, dropped, warnings, largestGap };
+  // Nothing is shown for a name nobody knew until it has been looked up.
+  const known = terms.filter((term) => term.explanation !== '?');
+  const unsure = terms.filter((term) => term.explanation === '?');
+  return { text: toText({ sections, overview, terms: known }), overview, terms: known, unsure, sections, points, dropped, warnings, largestGap };
 }

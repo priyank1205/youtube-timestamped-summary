@@ -729,6 +729,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let prefDetail = 'standard';
   let prefTheme = 'system';
   let prefSkin = 'quiet';
+  let prefPen = 'video';
 
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -745,82 +746,104 @@ document.addEventListener('DOMContentLoaded', async () => {
     return n;
   };
 
-  // The glyphs the panel draws as SVG, copied path for path from
-  // ui-builder.js so the miniature does not approximate them with borders.
-  function copyIcon() {
-    const node = svg('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none',
-      stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round',
-      'stroke-linejoin': 'round', 'aria-hidden': 'true' });
-    node.append(svg('rect', { x: 8.5, y: 8.5, width: 11, height: 11, rx: 2.5 }),
-      svg('path', { d: 'M15.5 5.5a2 2 0 0 0-2-1h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 1 2' }));
+  // The glyphs the panel draws as SVG, copied path for path from ui-builder.js.
+  const glyph = (paths) => {
+    const node = svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
+      'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    node.append(...paths.map(([tag, attrs]) => svg(tag, attrs)));
     return node;
-  }
+  };
+  const copyIcon = () => glyph([['rect', { x: 8.5, y: 8.5, width: 11, height: 11, rx: 2.5 }],
+    ['path', { d: 'M15.5 5.5a2 2 0 0 0-2-1h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 1 2' }]]);
+  const playIcon = () => glyph([['path', { fill: 'currentColor', stroke: 'none',
+    d: 'M8 5.6v12.8a.8.8 0 0 0 1.2.7l10.3-6.4a.8.8 0 0 0 0-1.4L9.2 4.9A.8.8 0 0 0 8 5.6z' }]]);
 
   function caretIcon() {
-    const node = svg('svg', { width: 8, height: 5, viewBox: '0 0 10 6', fill: 'none',
-      'aria-hidden': 'true' });
+    const node = svg('svg', { width: 9, height: 9, viewBox: '0 0 10 6', fill: 'none' });
     node.append(svg('path', { d: 'M1 1l4 4 4-4', stroke: 'currentColor', 'stroke-width': 1.6,
       'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
     return node;
   }
 
-  // A miniature of the real panel. The two skins restyle one layout rather than
-  // each bringing their own, so this builds that one layout (header, overview,
-  // sections, rows) and lets the .pv CSS do the same job skin-quiet.css does
-  // over content.css. The first point is both playing and open, which is
-  // the state the panel spends most of a video in.
+  // The panel's own markup, under the panel's own stylesheets, so a theme looks
+  // here exactly as it does beside a video. Class names follow ui-builder.js.
+  // The first point is both playing and open, which is the state the panel
+  // spends most of a video in.
   function renderPreview(host, { light }) {
     if (!host) return;
     const level = DETAIL_META[prefDetail] ? prefDetail : 'standard';
     const shape = previewShape(level);
-    const classic = prefSkin === 'classic';
 
-    const pv = el('div', `pv${light ? ' lt' : ''}${classic ? ' classic' : ''}`);
+    const root = el('div', `yt-timestamps-container yt-skin-quiet yt-has-summary${light ? ' yt-theme-light' : ''}`);
+    root.inert = true;
+    root.setAttribute('aria-hidden', 'true');
+    if (prefSkin !== 'quiet') root.dataset.look = prefSkin;
+    if (prefSkin === 'glow') {
+      // No video here to take a color from, so one that shows the idea.
+      root.style.setProperty('--glow-h', 265);
+      root.style.setProperty('--glow-h2', 305);
+      root.style.setProperty('--glow-c', 1);
+    }
+    // Nor a pen to match, so one that is plainly not the usual yellow.
+    if (prefSkin === 'marker') root.dataset.pen = prefPen === 'video' ? 'green' : prefPen;
+    const panel = el('div', 'yt-timestamps-panel');
 
     // ---- header ----
-    const head = el('div', 'pv-head');
-    const chip = el('span', 'pv-chip');
-    const bars = el('span', 'pv-bars');
+    const head = el('div', 'yt-timestamps-panel-header');
+    const left = el('div', 'yt-timestamps-header-left');
+    const wrap = el('div', 'yt-detail-chip-wrap');
+    const chip = el('span', 'yt-detail-chip');
+    const bars = el('span', 'yt-detail-glyph');
     const lit = { brief: 1, standard: 3, detailed: 5 }[level];
     for (let i = 0; i < 5; i += 1) bars.append(el('i', i < lit ? 'on' : null));
-    chip.append(bars, el('span', null, DETAIL_META[level].label), caretIcon());
-    const copy = el('span', 'pv-copy');
+    const caret = el('span', 'yt-detail-chip-caret');
+    caret.append(caretIcon());
+    chip.append(bars, el('span', 'yt-detail-chip-label', DETAIL_META[level].label), caret);
+    wrap.append(chip);
+    left.append(el('h3', 'yt-timestamps-panel-header-title', 'Timestamped Summary'), wrap);
+    const copy = el('span', 'yt-icon-btn yt-copy-btn');
     copy.append(copyIcon());
-    head.append(el('b', null, 'Timestamped Summary'), chip, copy, el('span', 'pv-collapse', '›'));
-    pv.append(head);
+    head.append(left, copy, el('span', 'yt-accordion-toggle-icon', '›'));
+    panel.append(head);
 
-    const list = el('div', 'pv-list');
+    const list = el('div', 'yt-timestamps-list');
 
     // ---- overview ----
-    const over = el('div', 'pv-over');
+    const over = el('div', 'yt-overview');
     const claim = el('p', null, `${PREVIEW_CLAIM} `);
-    claim.append(el('span', 'pv-at', clockAt(0.7 + PREVIEW_CLAIM_POINT * shape.gap)));
-    over.append(el('h4', null, PREVIEW_LEAD), claim);
-    list.append(over);
-
-    list.append(el('div', 'pv-sec', 'The economics of inference'));
+    claim.append(el('span', 'yt-claim-time', clockAt(0.7 + PREVIEW_CLAIM_POINT * shape.gap)));
+    const short = el('span', 'yt-short-link');
+    short.append(playIcon(), el('span', null, 'Watch the 5 min version'));
+    over.append(el('h4', null, PREVIEW_LEAD), claim, short);
+    const section = el('div', 'yt-section');
+    const rows = el('div', 'yt-section-rows');
+    section.append(el('div', 'yt-section-header', 'The economics of inference'), rows);
+    list.append(over, section);
 
     for (let i = 0; i < shape.rows; i += 1) {
       const point = PREVIEW_POINTS[i];
       const open = i === 0;
-      const row = el('div', `pv-row${open ? ' open now' : ''}`);
-      // 0.7min in, then one point per gap — the spacing itself shows density.
-      const time = el('span', 'pv-time');
-      time.append(el('span', 'pv-timetext', clockAt(0.7 + i * shape.gap)));
-      row.append(time);
-      row.append(el('span', 'pv-t', point.title));
-      row.append(el('span', 'pv-plus', open ? '−' : '+'));
-      list.append(row);
-      if (open) list.append(el('div', 'pv-desc', point[level]));
+      const row = el('div', `yt-timestamp-item${open ? ' yt-now yt-row-open' : ''}`);
+      if (open) row.style.setProperty('--yt-now-progress', '38%');
+      // 0.7min in, then one point per gap: the spacing itself shows density.
+      const time = el('span', 'yt-time');
+      time.append(el('span', 'yt-time-text', clockAt(0.7 + i * shape.gap)));
+      const label = el('span', 'yt-time-label');
+      label.append(time, ' ', el('span', 'yt-title', point.title));
+      const toggle = el('span', `yt-expand-btn${open ? ' yt-open' : ''}`, '+');
+      toggle.setAttribute('aria-expanded', String(open));
+      row.append(label, toggle);
+      rows.append(row, el('div', `yt-accordion-content${open ? ' expanded' : ''}`, open ? point[level] : ''));
     }
+
+    const body = el('div', 'yt-timestamps-panel-content yt-accordion-body');
+    body.append(list);
+    panel.append(body);
+    root.append(panel);
 
     const remaining = shape.target - shape.rows;
-    if (remaining > 0) {
-      list.append(el('div', 'pv-more', `+ ${remaining} more point${remaining === 1 ? '' : 's'}`));
-    }
-
-    pv.append(list);
-    host.replaceChildren(pv);
+    host.replaceChildren(root, ...(remaining > 0
+      ? [el('p', 'bz-more', `+ ${remaining} more point${remaining === 1 ? '' : 's'}`)] : []));
   }
 
   function refreshPreviews() {
@@ -833,7 +856,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderPreview(document.getElementById('preview-summaries'), { light });
 
     // One picture, two readings: what the summary holds, and how it is drawn.
-    // Detail moves the first line, Theme and Design move the second.
+    // Detail moves the first line, the theme and light or dark the second.
     const cap = document.getElementById('preview-cap-summaries');
     if (!cap) return;
 
@@ -851,13 +874,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         : 'YouTube is in dark right now, so Auto renders dark.';
     const look = document.createElement('span');
     const design = document.createElement('b');
-    design.textContent = prefSkin === 'classic' ? 'Original' : 'Refined';
-    look.append(design, '. ', themeLine);
+    design.textContent = document.querySelector(`#skin-options [data-skin="${prefSkin}"]`)?.dataset.label || 'Refined';
+    const fromVideo = prefSkin === 'glow' ? ', in the color of whichever video you are watching. '
+      : prefSkin === 'marker' && prefPen === 'video' ? ', with the pen closest to each video\u2019s color. '
+        : '. ';
+    look.append(design, fromVideo, themeLine);
 
     cap.replaceChildren(density, look);
   }
 
-  // --- Panel theme ---
+  // --- Light or dark (the THEME_PREF preference) ---
   // The three cards are miniature panels; `data-label` carries the word for the
   // toast, because the button's own text also holds its description.
   const themeGroup = document.getElementById('theme-options');
@@ -875,19 +901,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         const pref = o.dataset.theme;
         setActiveTheme(pref);
         chrome.storage.local.set({ THEME_PREF: pref });
-        showToast(`Panel theme: ${o.dataset.label}`);
+        showToast(`Light or dark: ${o.dataset.label}`);
       });
     });
   }
 
-  // --- Panel design (the PANEL_SKIN preference) ---
+  // --- Panel theme (the PANEL_SKIN preference) ---
+  // A look that is no longer offered falls back to the first, Refined.
   const skinGroup = document.getElementById('skin-options');
+  const penGroup = document.getElementById('pen-options');
   if (skinGroup) {
     const skinOptions = Array.from(skinGroup.querySelectorAll('[data-skin]'));
     const setActiveSkin = (pref) => {
       const chosen = skinOptions.find((o) => o.dataset.skin === pref) || skinOptions[0];
       skinOptions.forEach((o) => o.setAttribute('aria-checked', o === chosen ? 'true' : 'false'));
       prefSkin = chosen ? chosen.dataset.skin : 'quiet';
+      if (penGroup) penGroup.hidden = prefSkin !== 'marker';
       refreshPreviews();
     };
     chrome.storage.local.get(['PANEL_SKIN'], (res) => setActiveSkin(res.PANEL_SKIN || 'quiet'));
@@ -895,9 +924,80 @@ document.addEventListener('DOMContentLoaded', async () => {
       o.addEventListener('click', () => {
         setActiveSkin(o.dataset.skin);
         chrome.storage.local.set({ PANEL_SKIN: o.dataset.skin });
-        showToast(`Panel design: ${o.dataset.label}`);
+        showToast(`Panel theme: ${o.dataset.label}`);
       });
     });
+  }
+
+  // --- Marker's pen (the MARKER_PEN preference), shown while Marker is on ---
+  if (penGroup) {
+    const pens = Array.from(penGroup.querySelectorAll('[data-pen]'));
+    const markerThumb = document.querySelector('#skin-options .bz-mini.marker');
+    const setActivePen = (pref) => {
+      const chosen = pens.find((o) => o.dataset.pen === pref) || pens[0];
+      pens.forEach((o) => o.setAttribute('aria-checked', o === chosen ? 'true' : 'false'));
+      prefPen = chosen.dataset.pen;
+      markerThumb?.style.setProperty('--pen', chosen.querySelector('i').style.getPropertyValue('--pen') || '#ffe23d');
+      refreshPreviews();
+    };
+    chrome.storage.local.get(['MARKER_PEN'], (res) => setActivePen(res.MARKER_PEN || 'video'));
+    pens.forEach((o) => {
+      o.addEventListener('click', () => {
+        setActivePen(o.dataset.pen);
+        chrome.storage.local.set({ MARKER_PEN: o.dataset.pen });
+        showToast(`Marker pen: ${o.dataset.label}`);
+      });
+    });
+  }
+
+  // --- Live asides: on or off (ASIDE_OFF), where (ASIDE_PLACE), and how much of
+  // one shows on the video (ASIDE_STYLE). Off keeps the other two as they were.
+  const asideSwitch = document.getElementById('aside-switch');
+  if (asideSwitch) {
+    const choices = document.getElementById('aside-choices');
+    const onVideo = document.getElementById('aside-video');
+    const drawSwitch = (on) => {
+      asideSwitch.setAttribute('aria-checked', String(on));
+      asideSwitch.querySelector('span').textContent = on ? 'On' : 'Off';
+      choices.hidden = !on;
+    };
+    const group = (id, attribute, key, fallback, toast, after) => {
+      const options = Array.from(document.querySelectorAll(`#${id} [data-${attribute}]`));
+      const draw = (pref) => {
+        const chosen = options.find((o) => o.dataset[attribute] === pref)
+          || options.find((o) => o.dataset[attribute] === fallback);
+        options.forEach((o) => o.setAttribute('aria-checked', String(o === chosen)));
+        after?.(chosen.dataset[attribute]);
+      };
+      options.forEach((o) => o.addEventListener('click', () => {
+        draw(o.dataset[attribute]);
+        chrome.storage.local.set({ [key]: o.dataset[attribute] });
+        showToast(`${toast}: ${o.dataset.label}`);
+      }));
+      return draw;
+    };
+    const drawPlace = group('aside-place', 'place', 'ASIDE_PLACE', 'adaptive', 'Live asides', (place) => { onVideo.hidden = place === 'panel'; });
+    const drawStyle = group('aside-style', 'style', 'ASIDE_STYLE', 'word', 'On the video');
+    chrome.storage.local.get(['ASIDE_OFF', 'ASIDE_PLACE', 'ASIDE_STYLE'], (res) => {
+      drawSwitch(res.ASIDE_OFF !== true);
+      drawPlace(res.ASIDE_PLACE);
+      drawStyle(res.ASIDE_STYLE);
+    });
+    // The aside on the video can change its own style while this page is open.
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes.ASIDE_STYLE) drawStyle(changes.ASIDE_STYLE.newValue);
+    });
+    asideSwitch.addEventListener('click', () => {
+      const on = asideSwitch.getAttribute('aria-checked') !== 'true';
+      drawSwitch(on);
+      chrome.storage.local.set({ ASIDE_OFF: !on });
+      showToast(`Live asides: ${on ? 'On' : 'Off'}`);
+    });
+    // An aside's own Settings button comes straight here.
+    if (location.hash === '#asides') {
+      showPane('summaries');
+      document.getElementById('asides').scrollIntoView();
+    }
   }
 
   // --- Detail: the level every new summary starts at ---
@@ -2235,13 +2335,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Where the flow comes from, in order of precedence:
     //   #setup     — asked for by name (install, the panel's button, the popup)
+    //   #asides    — from an aside on the video, which only exists once set up
     //   #settings  — explicitly declined; show the settings page
     //   no hash    — show it when there is no key, which is the only state in
     //                which this extension cannot do anything at all. That covers
     //                the gear in the panel and Chrome's own Options menu without
     //                either of them having to know about the flow.
     (async () => {
-      if (location.hash === '#settings' || resumeId) return;
+      if (['#settings', '#asides'].includes(location.hash) || resumeId) return;
       if (location.hash === '#setup') { openSetup(); return; }
       const stored = await new Promise((r) => chrome.storage.local.get(null, r));
       if (!configuredProviders(stored).length) openSetup();

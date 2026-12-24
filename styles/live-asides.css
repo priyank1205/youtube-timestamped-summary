@@ -1,0 +1,203 @@
+/* Live asides (scripts/live-asides.js): an aside coming up as its word is said. */
+
+/* --- On the video ------------------------------------------------------------
+   Lies over the whole player and lets everything through but the aside itself.
+   Above YouTube's controls, below its menus. Sizes follow the player, so it is
+   as easy to read across a room in full screen as in the small window. */
+.yt-la-stage {
+  position: absolute;
+  z-index: 62;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+}
+.ytp-player-minimized .yt-la-stage,
+:is(.ad-showing, .ad-interrupting) .yt-la-stage { display: none; }
+
+.yt-la-card {
+  --la-open: min(24em, 100cqw - 32px);
+  position: absolute;
+  top: var(--la-top, 16px);
+  right: clamp(12px, 1.6cqw, 32px);
+  box-sizing: border-box;
+  max-width: calc(100cqw - 32px);
+  overflow: hidden;
+  border-radius: 1.4em;
+  /* Its own dark glass whatever the theme: the picture behind can be anything. */
+  background: rgba(20, 20, 22, .8);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .13), 0 8px 28px rgba(0, 0, 0, .28);
+  color: #dcdce0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(13px, 11.2px + .45cqw, 22px);
+  line-height: 1.45;
+  text-align: left;
+  cursor: default;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px) scale(.97);
+  transform-origin: 100% 0;
+  /* Leaves a little faster than it comes. */
+  transition: opacity .22s ease-in, transform .3s ease-in, visibility 0s .3s;
+}
+.yt-la-card.on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+  transition: opacity .32s ease-out, transform .5s cubic-bezier(.2, .8, .2, 1), top .35s cubic-bezier(.2, .8, .2, 1);
+}
+.yt-la-card.open { width: var(--la-open); border-radius: 1em; }
+
+/* The word is the same element in both sizes, so it stays put while the rest
+   opens around it. Dotted, like the words that can be pressed in the panel. */
+.yt-la-word {
+  all: unset;
+  box-sizing: border-box;
+  display: block;
+  max-width: 100%;
+  padding: .55em 1.1em;
+  overflow: hidden;
+  color: #fff;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-decoration: underline dotted 1.5px rgba(255, 255, 255, .5);
+  text-underline-offset: .24em;
+  cursor: pointer;
+}
+.yt-la-word::first-letter,
+.yt-la-chip::first-letter { text-transform: uppercase; }
+.yt-la-card.open .yt-la-word {
+  /* Its full width from the first moment, so it never breaks on the way. */
+  width: var(--la-open);
+  max-width: none;
+  padding-right: 3.2em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-decoration-color: transparent;
+}
+
+.yt-la-more {
+  display: none;
+  box-sizing: border-box;
+  width: var(--la-open);
+  max-height: calc(100cqh - 5.5em);
+  padding: 0 1.1em .85em;
+  overflow-y: auto;
+  scrollbar-width: none;
+  transition: opacity .18s;
+}
+.yt-la-card.open .yt-la-more { display: block; }
+.yt-la-card.open .yt-la-word { margin-bottom: -.45em; }
+.yt-la-card.folding .yt-la-more { display: block; position: absolute; opacity: 0; }
+.yt-la-more p { margin: 0; font-size: 1em; line-height: 1.45; overflow-wrap: anywhere; }
+.yt-la-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5em;
+  margin-top: .55em;
+  color: #b7b7be;
+  font-size: max(12px, .8em);
+}
+.yt-la-foot small { font-size: inherit; }
+
+.yt-la-set,
+.yt-la-offer {
+  all: unset;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+}
+.yt-la-set { flex: none; padding: .3em .5em; margin: -.3em -.5em; }
+.yt-la-set:hover { color: #fff; }
+.yt-la-offer {
+  box-sizing: border-box;
+  display: block;
+  margin-top: .85em;
+  padding: .5em .9em;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .13);
+  color: #fff;
+  font-size: max(12px, .87em);
+  width: fit-content;
+}
+.yt-la-offer:hover { background: rgba(255, 255, 255, .21); }
+.yt-la-offer[hidden] { display: none; }
+
+.yt-la-x {
+  all: unset;
+  position: absolute;
+  top: calc(.98em - 16px);
+  right: .35em;
+  display: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #dcdce0;
+  font-size: 1.3em;
+  line-height: 1;
+  cursor: pointer;
+}
+.yt-la-card.open .yt-la-x { display: grid; }
+.yt-la-x:hover { background: rgba(255, 255, 255, .15); color: #fff; }
+.yt-la-stage :is(.yt-la-word, .yt-la-set, .yt-la-offer, .yt-la-x):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+.yt-la-word:focus-visible { border-radius: inherit; }
+
+/* --- In the panel ------------------------------------------------------------
+   Under the point that is playing. Folds to its word, which stays. */
+.yt-la-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 14px 12px;
+  color: var(--q-body);
+  font-size: 14px;
+  line-height: 21px;
+}
+.yt-la-chip {
+  all: unset;
+  padding: 3px 11px;
+  border-radius: 14px;
+  background: var(--q-chip);
+  color: var(--q-text-2);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.yt-la-chip:hover { background: var(--q-chip-hover); color: var(--q-text-1); }
+.yt-la-chip:focus-visible { outline: 2px solid var(--c-accent); outline-offset: -2px; }
+.yt-la-note:not(.open) :is(p, small) { display: none; }
+.yt-la-note.open {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  padding: 10px 14px 12px;
+  border-radius: 12px;
+  background: var(--q-chip);
+}
+.yt-la-note.open .yt-la-chip {
+  display: block;
+  padding: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--q-text-1);
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 500;
+}
+.yt-la-note p { margin: 1px 0 0; }
+.yt-la-note small { display: block; margin-top: 7px; color: var(--q-text-2); font-size: 12px; line-height: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .yt-la-card,
+  .yt-la-card.on { transform: none; transition: opacity .2s, visibility 0s .2s; }
+  .yt-la-card.on { transition-delay: 0s; }
+}

@@ -400,9 +400,10 @@ function createLiveView({ panel, maxHeight, video, clock, onStop }) {
 
     // Put something real where a placeholder was. What it needs beyond the
     // placeholder's height is taken up by the ones below sliding, not jumping.
-    function place(node, takes) {
+    function place(node, takes, into) {
         const from = ghosts.getBoundingClientRect().top;
-        ghosts.before(...[].concat(node));
+        if (into) into.append(...[].concat(node));
+        else ghosts.before(node);
         let kept = 0;
         for (let i = 0; i < takes && ghosts.firstElementChild; i++) {
             kept += ghosts.firstElementChild.offsetHeight;
@@ -479,7 +480,17 @@ function createLiveView({ panel, maxHeight, video, clock, onStop }) {
     function addHeading(text) {
         const head = liveEl('div', 'yt-section-header');
         settle(head, text);
-        place(head, 0);
+        addSection(head);
+    }
+
+    // The same boxes as the summary: a section, its name, and its rows.
+    let rows = null;
+    function addSection(head) {
+        const section = liveEl('div', 'yt-section');
+        rows = liveEl('div', 'yt-section-rows');
+        if (head) section.append(head);
+        section.append(rows);
+        place(section, 0);
     }
 
     function addPoint({ label, seconds, title }, quick) {
@@ -497,7 +508,8 @@ function createLiveView({ panel, maxHeight, video, clock, onStop }) {
         row.addEventListener('click', () => seek(seconds));
         // The summary keeps each point's closed details after its row, and its
         // spacing and dividers hang off that. Same markup, same pixels.
-        place([row, liveEl('div', 'yt-accordion-content')], 1);
+        if (!rows) addSection();
+        place([row, liveEl('div', 'yt-accordion-content')], 1, rows);
         const bar = lightUp(seconds, title);
         const flight = quick ? 0 : fly(bar, time, label);
         settle(name, title, Math.round(flight * 0.5 / 26));
@@ -593,7 +605,7 @@ function createLiveView({ panel, maxHeight, video, clock, onStop }) {
     }
 
     function reset() {
-        shown = []; queue = []; count = 0;
+        shown = []; queue = []; count = 0; rows = null;
         titles.clear();
         bars.forEach((b) => b.classList.remove('yt-live-hit'));
         for (const node of [...list.children]) if (node !== ghosts) node.remove();

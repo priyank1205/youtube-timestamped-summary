@@ -46,6 +46,9 @@ class SubscriptionClient extends LLMClient {
     super(providerConfig);
     this.providerConfig = providerConfig;
     this.cli = providerConfig.cli;
+    // The CLIs can look things up as part of the subscription. With an API key
+    // a web search is billed on its own, so the key providers never do.
+    this.canSearch = true;
   }
 
   // One request over one port. `onEvent` hears every message; the promise
@@ -100,7 +103,7 @@ class SubscriptionClient extends LLMClient {
     const model = options.modelId || this.providerConfig.defaultModel;
     let text = '';
     const reply = await this.request(
-      { type: 'generate', cli: this.cli, model, prompt },
+      { type: 'generate', cli: this.cli, model, prompt, ...(options.search ? { search: true } : {}) },
       {
         signal: options.signal,
         // Every chunk and heartbeat is proof the run is alive.

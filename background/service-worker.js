@@ -10,6 +10,7 @@ import { planWindows } from '../scripts/transcript-windows.js';
 import { createDraft, transcriptShape } from '../scripts/draft-reader.js';
 import { planHighlights } from '../scripts/highlight-planner.js';
 import { addOverview, OVERVIEW_TIMEOUT_MS } from '../scripts/overview-writer.js';
+import { checkAsides, ASIDE_CHECK_TIMEOUT_MS } from '../scripts/aside-checker.js';
 import { detailEstimate } from '../scripts/constants.js';
 
 // Content scripts can read chrome.storage.local by default, and this store
@@ -174,7 +175,31 @@ function beginRequest({ tabId, videoId, requestId }) {
   if (previous) previous.controller.abort();
   const entry = { requestId, videoId, controller: new AbortController() };
   activeRequests.set(tabId, entry);
+  asideChecks.get(tabId)?.abort();
   return entry;
+}
+
+// The check of a finished summary's asides, which runs on after its request has
+// ended so that it never holds up another. A new summary in the tab stops it.
+const asideChecks = new Map();   // tabId -> controller
+
+async function sendCheckedAsides({ tabId, videoId, requestId }, summary, cues, client, apiKey, { modelId, video }) {
+  const controller = new AbortController();
+  asideChecks.get(tabId)?.abort();
+  asideChecks.set(tabId, controller);
+  try {
+    const canSearch = client.canSearch === true;
+    const changed = await checkAsides(summary, cues, (instruction, entries) => client.callAPI(apiKey, entries, {
+      modelId, instruction, search: canSearch,
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(ASIDE_CHECK_TIMEOUT_MS)])
+    }), { video, canSearch });
+    if (!changed || controller.signal.aborted) return;
+    await sendTabMessage(tabId, { action: 'UPDATE_ASIDES', data: summary.text, requestId, videoId });
+  } catch (err) {
+    console.warn('Asides not checked:', err?.message);
+  } finally {
+    if (asideChecks.get(tabId) === controller) asideChecks.delete(tabId);
+  }
 }
 
 function endRequest(tabId, requestId) {
@@ -624,20 +649,39 @@ const WRITABLE_PANEL_PREFS = {
   summaryLength: {
     storageKey: 'SUMMARY_LENGTH',
     accepts: (value) => ['brief', 'standard', 'detailed'].includes(value)
-  }
+  },
+  // Offered on the aside itself, to someone who keeps opening it.
+  asideStyle: { storageKey: 'ASIDE_STYLE', accepts: (value) => ASIDE_STYLES.includes(value) },
+  asideMet: { storageKey: 'ASIDE_MET', accepts: (value) => value === true }
 };
+
+// 'quiet' is Refined, the standard look. Anything else in the profile, such as
+// the 'classic' look that is no longer offered, reads as Refined.
+const PANEL_THEMES = ['quiet', 'glow', 'ink', 'studio', 'cards', 'marker'];
+// Marker's pen: the one nearest the video's color, or always the same one.
+const MARKER_PENS = ['video', 'yellow', 'green', 'pink', 'orange', 'aqua', 'lilac'];
+
+// Where live asides come up, and how much of one shows on the video.
+const ASIDE_PLACES = ['adaptive', 'video', 'panel'];
+const ASIDE_STYLES = ['word', 'full'];
 
 async function panelPrefs() {
   const allProviders = await loadProviders();
   const storage = await chrome.storage.local.get([
-    'SUMMARY_LENGTH', 'THEME_PREF', 'PANEL_SKIN',
+    'SUMMARY_LENGTH', 'THEME_PREF', 'PANEL_SKIN', 'MARKER_PEN', 'ASIDE_OFF', 'ASIDE_PLACE', 'ASIDE_STYLE', 'ASIDE_MET',
     ...Object.values(allProviders).map((p) => p.storageKey)
   ]);
   const providerReady = configuredProviderIds(allProviders, storage).length > 0;
   return {
     summaryLength: storage.SUMMARY_LENGTH || 'standard',
     theme: storage.THEME_PREF || 'system',
-    skin: storage.PANEL_SKIN || 'quiet',
+    skin: PANEL_THEMES.includes(storage.PANEL_SKIN) ? storage.PANEL_SKIN : 'quiet',
+    pen: MARKER_PENS.includes(storage.MARKER_PEN) ? storage.MARKER_PEN : 'video',
+    asidePlace: storage.ASIDE_OFF === true ? 'off'
+      : ASIDE_PLACES.includes(storage.ASIDE_PLACE) ? storage.ASIDE_PLACE : 'adaptive',
+    asideStyle: ASIDE_STYLES.includes(storage.ASIDE_STYLE) ? storage.ASIDE_STYLE : 'word',
+    // Whether a live aside has been seen. The first one ever opens itself.
+    asideMet: storage.ASIDE_MET === true,
     // Whether generation is possible at all — the panel uses it to choose
     // between "Generate summary" and "Add API key".
     providerReady
@@ -677,7 +721,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   // rest are the preferences the panel renders directly.
   const relevant = Object.keys(changes).some((key) =>
     key.endsWith('_API_KEY') || key.endsWith('_SUBSCRIPTION') || key === 'CUSTOM_PROVIDERS' ||
-    ['SUMMARY_LENGTH', 'THEME_PREF', 'PANEL_SKIN'].includes(key));
+    ['SUMMARY_LENGTH', 'THEME_PREF', 'PANEL_SKIN', 'MARKER_PEN', 'ASIDE_OFF', 'ASIDE_PLACE', 'ASIDE_STYLE'].includes(key));
   if (relevant) {
     broadcastPanelPrefs();
     refreshActionBadge();
@@ -735,7 +779,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     // The panel asks for the setup flow by name while its button reads "Set up",
     // so someone who has never configured anything lands on the three-screen
     // flow rather than the full settings page.
-    const view = request.view === 'setup' ? '#setup' : '';
+    // An aside on the video leads to the settings for live asides.
+    const view = ['setup', 'asides'].includes(request.view) ? `#${request.view}` : '';
     chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html') + view });
     return;
   }
@@ -963,6 +1008,7 @@ async function handleAnalysis(binding, sendResponse, length) {
     if (stale()) return cancelled();
 
     let summary = null;
+    let checker = null;
     let firstFailure = null;
     let stopDraft = () => {};
 
@@ -1040,6 +1086,7 @@ async function handleAnalysis(binding, sendResponse, length) {
           if (stale()) return cancelled();
         }
         summary = validated;
+        checker = [client, apiKey];
         break;
       } catch (apiErr) {
         stopDraft();
@@ -1102,6 +1149,9 @@ async function handleAnalysis(binding, sendResponse, length) {
     console.log('Sending success response');
     endRequest(tabId, requestId);
     sendResponse({ success: true, data: summary.text, model: resolvedModel, meta });
+
+    // 7. The asides get a second look, with the summary already on screen.
+    sendCheckedAsides(binding, summary, cues, ...checker, summaryOptions);
   } catch (err) {
     if (stale()) {
       // Superseded or cancelled: the abort is the expected outcome, not a

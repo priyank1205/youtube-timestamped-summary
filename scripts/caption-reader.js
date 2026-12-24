@@ -1,7 +1,10 @@
 // Passed to chrome.scripting.executeScript in MAIN world. Keep every helper
 // inside this function: injected functions do not retain their module scope.
-// Only reads the current player's metadata and fetches its caption resources;
-// never toggles CC, seeks playback, or calls a separate player API.
+//
+// YouTube only answers caption requests its own player makes, so when nothing
+// has been loaded yet this switches CC on for the fraction of a second that
+// takes, keeps the text out of sight meanwhile, and puts CC back as it was. It
+// never seeks, plays or pauses, and never calls a separate player API.
 export async function readPlayerCaptions(videoId) {
   // Codes are the string values of ERROR_CODES in scripts/errors.js. This
   // function is injected into the MAIN world, so it cannot reference imports:
@@ -120,6 +123,54 @@ export async function readPlayerCaptions(videoId) {
     if (stale()) return failure(changedError, 'video_changed');
     const captured = readCaptured();
     if (captured) return captured;
+
+    // Have the player load the captions, as pressing CC would. During an ad CC
+    // belongs to the ad, so there it can only wait: `adWait` is how long.
+    const inAd = () => Boolean(player?.classList?.contains('ad-showing'));
+    // Before the first play there is no caption player to switch on (-1: not
+    // started, 5: waiting for a click).
+    const unplayed = () => !inAd() && [-1, 5].includes(player?.getPlayerState?.());
+    async function askPlayer(adWait) {
+      if (!capture || !tracks.length || typeof player?.toggleSubtitles !== 'function' ||
+          typeof player.isSubtitlesOn !== 'function') return null;
+      const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const until = async (done, ms) => {
+        const end = Date.now() + ms;
+        while (!done() && !stale() && Date.now() < end) await pause(50);
+        return done();
+      };
+      if (!await until(() => !inAd(), adWait) || !await until(() => !unplayed(), 2000) || stale()) return null;
+
+      const STICKY = 'yt-player-sticky-caption';   // where YouTube remembers CC
+      let remembered = null;
+      try { remembered = localStorage.getItem(STICKY); } catch { /* Not available. */ }
+      const wasOn = player.isSubtitlesOn();
+      const cover = document.createElement('style');
+      cover.textContent = '#movie_player .ytp-caption-window-container { visibility: hidden !important; }';
+      document.head.append(cover);
+      try {
+        // Already on but never seen loading: off and on again asks afresh.
+        if (wasOn) player.toggleSubtitles();
+        player.toggleSubtitles();
+        let found = null;
+        await until(() => (found = readCaptured()) || inAd(), 4000);
+        return found;
+      } finally {
+        // Even if the page has moved on: it is the same player, and CC would
+        // otherwise stay on for the next video.
+        if (player.isSubtitlesOn() !== wasOn) player.toggleSubtitles();
+        try {
+          if (remembered === null) localStorage.removeItem(STICKY);
+          else localStorage.setItem(STICKY, remembered);
+        } catch { /* Not available. */ }
+        cover.remove();
+      }
+    }
+    const adFirst = inAd();
+    const asked = await askPlayer(0);
+    if (stale()) return failure(changedError, 'video_changed');
+    if (asked) return asked;
+
     const candidates = [];
     const seenURLs = new Set();
     function enqueue(raw, preferJSON = false) {
@@ -142,7 +193,7 @@ export async function readPlayerCaptions(videoId) {
     for (const url of resources.slice(0, 2)) enqueue(url.href);
     for (const track of orderedTracks) enqueue(track.baseUrl, true);
     if (!candidates.length) {
-      return failure('No transcript found. If CC is available, turn it on and retry.', 'no_captions');
+      return failure('No transcript found.', 'no_captions');
     }
 
     // Bound fallback time so a failing caption server cannot hold up the panel.
@@ -167,10 +218,12 @@ export async function readPlayerCaptions(videoId) {
     }
     if (stale()) return failure(changedError, 'video_changed');
     // A player request may have completed while URL fallback was running.
-    const recentlyCaptured = readCaptured();
+    const recentlyCaptured = readCaptured() || (adFirst || inAd() ? await askPlayer(60000) : null);
+    if (stale()) return failure(changedError, 'video_changed');
     if (recentlyCaptured) return recentlyCaptured;
+    if (unplayed()) return failure('The captions load once the video has played.', 'captions_unplayed');
     return failure(capture
-      ? 'Could not read loaded captions. Refresh the video with CC enabled and retry.'
+      ? 'Could not read the captions. Refresh the page and try again.'
       : 'Caption capture needs a page refresh. Reload the extension, then refresh YouTube.');
   } catch {
     return failure('Could not read player captions. Please refresh the page and try again.');

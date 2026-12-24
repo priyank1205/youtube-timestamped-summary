@@ -19,8 +19,10 @@ const SELECTORS = {
 const PANEL_SELECTOR = 'ytd-engagement-panel-section-list-renderer';
 
 // How long to wait for segments to arrive, and how often to look. They come over
-// the network, so on a cold cache they can take seconds.
-const SEGMENT_TIMEOUT = 20000;
+// the network, so on a cold cache they can take seconds. Some videos open a
+// panel that never fills, and those are read from the captions instead, so this
+// is no longer than a slow panel needs.
+const SEGMENT_TIMEOUT = 8000;
 const POLL_INTERVAL = 250;
 
 // Find transcript segments anywhere on the page.
@@ -172,7 +174,7 @@ async function waitForTranscriptSegments(videoId, timeout = SEGMENT_TIMEOUT) {
 
   while (Date.now() < deadline) {
     // Stop the moment the page leaves the video this wait belongs to, rather
-    // than polling on for the rest of the twenty seconds.
+    // than polling on for the rest of the time.
     if (videoId && pageVideoId() !== videoId) return null;
     const found = findRenderedSegments();
     if (found) {

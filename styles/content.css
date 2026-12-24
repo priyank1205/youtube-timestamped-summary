@@ -204,14 +204,6 @@
   text-align: left;
 }
 
-.yt-empty-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: #666;
-}
-
 .yt-empty-text {
   font-size: 14px;
   color: #666;
@@ -303,32 +295,6 @@
   animation: ytDetailPopIn 0.14s ease;
 }
 
-/* Title row: "Detail <value>" on the left, "?" help toggle on the right */
-.yt-detail-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-
-.yt-detail-title {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.yt-detail-label {
-  font-size: 14px;
-  font-weight: 500;
-  color: #8f8f8f;
-}
-
-.yt-detail-value {
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-}
-
 .yt-detail-help-btn {
   display: inline-flex;
   align-items: center;
@@ -348,73 +314,6 @@
 .yt-detail-help-btn.active {
   color: #eaeaea;
   background: rgba(255, 255, 255, 0.08);
-}
-
-/* End captions above the track */
-.yt-detail-caps {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.yt-detail-cap {
-  font-size: 12px;
-  font-weight: 500;
-  color: #8f8f8f;
-  white-space: nowrap;
-}
-
-/* Grooved slider track */
-.yt-detail-track {
-  position: relative;
-  height: 30px;
-  border-radius: 9px;
-  background: #2c2c2c;
-  cursor: pointer;
-  outline: none;
-  touch-action: none;
-}
-
-.yt-detail-dot {
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #5c5c5c;
-  z-index: 1;
-  pointer-events: none;
-  transition: background 0.18s ease;
-}
-
-.yt-detail-dot.active {
-  background: #3a3a3a;
-}
-
-/* Lozenge thumb */
-.yt-detail-thumb {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  transform: translate(-50%, -50%);
-  width: 46px;
-  height: 22px;
-  border-radius: 7px;
-  background: #8f8f8f;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-  z-index: 2;
-  pointer-events: none;
-  transition: left 0.16s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.yt-detail-track:hover .yt-detail-thumb {
-  background: #9c9c9c;
-}
-
-.yt-detail-track:focus-visible .yt-detail-thumb {
-  box-shadow: 0 0 0 2px rgba(255, 77, 77, 0.6), 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
 /* Longer per-level explanation, revealed by the "?" icon */
@@ -777,19 +676,6 @@
   color: #333;
 }
 
-/* "Detail" slider — light track with a grey lozenge thumb */
-.yt-timestamps-container.yt-theme-light .yt-detail-label {
-  color: #606060;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-detail-value {
-  color: #0f0f0f;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-detail-cap {
-  color: #909090;
-}
-
 .yt-timestamps-container.yt-theme-light .yt-detail-help-btn {
   color: #909090;
 }
@@ -800,33 +686,6 @@
   background: rgba(0, 0, 0, 0.06);
 }
 
-.yt-timestamps-container.yt-theme-light .yt-detail-track {
-  background: #eaeaea;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-detail-dot {
-  background: #c4c4c4;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-detail-dot.active {
-  background: #d8d8d8;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-detail-thumb {
-  background: #fff;
-  border: 1px solid #d9c7c7;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
-}
-
-.yt-timestamps-container.yt-theme-light .yt-detail-track:hover .yt-detail-thumb {
-  background: #fff;
-  border-color: #cbb3b3;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-detail-track:focus-visible .yt-detail-thumb {
-  box-shadow: 0 0 0 2px rgba(204, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.18);
-}
-
 .yt-timestamps-container.yt-theme-light .yt-detail-help {
   border-top-color: #e6d8d8;
   color: #606060;
@@ -835,10 +694,6 @@
 /* Empty state */
 .yt-timestamps-container.yt-theme-light .yt-empty-text {
   color: #606060;
-}
-
-.yt-timestamps-container.yt-theme-light .yt-empty-icon {
-  color: #909090;
 }
 
 /* Generate button */
@@ -1339,16 +1194,6 @@
   color: var(--c-done);
 }
 
-/* Classic's light header is a red bar, where only white reads. */
-.yt-timestamps-container.yt-theme-light:not(.yt-skin-quiet) .yt-copy-btn,
-.yt-timestamps-container.yt-theme-light:not(.yt-skin-quiet) .yt-copy-btn.yt-copied {
-  color: #fff;
-}
-
-.yt-timestamps-container.yt-theme-light:not(.yt-skin-quiet) .yt-copy-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-
 /* The overview: the main point, then the claims behind it. Never clipped. */
 .yt-overview {
   padding: 14px 0 12px;
@@ -1706,6 +1551,13 @@
   cursor: pointer;
 }
 
+/* Drawn inside its own padding: on a first line, a ring outside it would be cut
+   off by the edge of the point's text. */
+.yt-timestamps-container .yt-term:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
 .yt-term:hover,
 .yt-term[aria-expanded="true"] {
   color: var(--c-text-1);
@@ -1719,6 +1571,8 @@
   border-radius: 10px;
   background: var(--c-chip);
   color: var(--c-body);
+  font-size: 13.5px;
+  line-height: 21px;
   animation: ytTermIn 0.18s ease-out;
 }
 
@@ -1788,16 +1642,6 @@
 /* What the panel itself is painted with, so the strip sits on no box of its own. */
 .yt-timestamps-container {
   --live-ground: var(--c-surface);
-}
-
-.yt-timestamps-container.yt-theme-light:not(.yt-skin-quiet) {
-  --live-ground: #f2f2f2;
-}
-
-/* One header height from the start screen to the summary. */
-.yt-timestamps-container:not(.yt-skin-quiet) .yt-timestamps-panel-header {
-  min-height: 56px;
-  box-sizing: border-box;
 }
 
 .yt-live {
@@ -2076,7 +1920,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: #d3132a;
+  background: var(--yt-land, #d3132a);
   opacity: 0;
   z-index: -1;
   pointer-events: none;
@@ -2161,7 +2005,7 @@
   height: 100%;
   place-items: center;
   border-radius: 999px;
-  background: #d3132a;
+  background: var(--yt-land, #d3132a);
   color: #fff;
   font-size: 12px;
   font-weight: 500;

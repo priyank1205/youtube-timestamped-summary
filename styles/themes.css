@@ -1,0 +1,235 @@
+/* styles/themes.css
+   ==========================================================================
+   The panel's themes: Glow, Ink, Studio, Cards and Marker.
+
+   Refined is styles/skin-quiet.css on its own. Each theme here is that same
+   panel, with the same layout, controls and states, given other colors and
+   finishes through a data-look attribute on the container (the PANEL_SKIN
+   preference, see applyPanelSkin in scripts/ui-builder.js). A theme always has
+   a dark and a light version, and must not move or remove anything.
+
+   Loads last: equal-specificity ties with skin-quiet.css go to this file.
+   ========================================================================== */
+
+@property --glow-h { syntax: '<number>'; inherits: true; initial-value: 60; }
+@property --glow-h2 { syntax: '<number>'; inherits: true; initial-value: 90; }
+@property --glow-c { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --glow-a { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --pen { syntax: '<color>'; inherits: true; initial-value: #ffe23d; }
+
+/* Every theme here: the lit time reads on its own color. */
+.yt-timestamps-container.yt-skin-quiet[data-look] :is(.yt-timestamp-item.yt-now .yt-time, .yt-now-dock-seek) { background: var(--q-accent); color: var(--q-on-accent) !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look] .yt-timestamp-item.yt-now::after, .yt-timestamps-container.yt-skin-quiet[data-look] .yt-now-dock-fill { background: var(--q-line); }
+/* Something went wrong looks wrong in every theme, never like good news. Ink
+   says it with its icon alone. */
+.yt-timestamps-container.yt-skin-quiet[data-look]:not([data-look=ink]) :is(.yt-error-head, .yt-error-title, .yt-error-icon) { color: #ff958e; }
+.yt-timestamps-container.yt-skin-quiet.yt-theme-light[data-look]:not([data-look=ink]) :is(.yt-error-head, .yt-error-title, .yt-error-icon) { color: #b3261e; }
+/* A new point lands in the theme's own color. White digits, so always a deep one. */
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] { --yt-land: oklch(.5 calc(.13 * var(--glow-c)) var(--glow-h)); }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] { --yt-land: #6a6a6a; }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] { --yt-land: #c2430a; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] { --yt-land: #5e5e63; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] { --yt-land: var(--pen-deep); }
+/* ============================ Glow =============================
+   Belongs to the video. Hue comes from its picture, lightness never does, so
+   the contrast is the same whatever the video. One pool of light lies behind
+   the header and the top of the list, and scrolls away with the list. */
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] {
+  transition: --glow-h .8s ease, --glow-h2 .8s ease, --glow-c .8s ease;
+  --g1: oklch(.43 calc(.105 * var(--glow-c)) var(--glow-h) / var(--glow-a)); --g2: oklch(.37 calc(.1 * var(--glow-c)) var(--glow-h2) / var(--glow-a));
+  --pool: linear-gradient(to bottom, transparent 8%, var(--q-surface) 100%),
+          radial-gradient(95% 130% at 0% -8%, var(--g1), transparent 78%),
+          radial-gradient(85% 120% at 100% -8%, var(--g2), transparent 76%);
+  --q-surface: oklch(.178 calc(.018 * var(--glow-c)) var(--glow-h)); --q-raised: oklch(.255 calc(.03 * var(--glow-c)) var(--glow-h));
+  --q-border: oklch(.92 calc(.06 * var(--glow-c)) var(--glow-h) / .13); --q-divider: oklch(.92 calc(.06 * var(--glow-c)) var(--glow-h) / .085);
+  --q-hover: oklch(.9 calc(.08 * var(--glow-c)) var(--glow-h) / .07); --q-fill: oklch(.9 calc(.08 * var(--glow-c)) var(--glow-h) / .055);
+  --q-chip: oklch(.88 calc(.09 * var(--glow-c)) var(--glow-h) / .13); --q-chip-hover: oklch(.88 calc(.09 * var(--glow-c)) var(--glow-h) / .22);
+  --q-text-1: oklch(.975 calc(.008 * var(--glow-c)) var(--glow-h)); --q-text-2: oklch(.81 calc(.03 * var(--glow-c)) var(--glow-h)); --q-text-3: oklch(.73 calc(.03 * var(--glow-c)) var(--glow-h)); --q-body: oklch(.885 calc(.018 * var(--glow-c)) var(--glow-h));
+  --q-accent: oklch(.84 calc(.13 * var(--glow-c)) var(--glow-h)); --q-accent-hover: oklch(.88 calc(.12 * var(--glow-c)) var(--glow-h)); --q-accent-text: oklch(.87 calc(.105 * var(--glow-c)) var(--glow-h)); --q-accent-tint: oklch(.84 calc(.13 * var(--glow-c)) var(--glow-h) / .22);
+  --q-on-accent: oklch(.2 calc(.04 * var(--glow-c)) var(--glow-h)); --q-accent-pulse: oklch(.84 calc(.13 * var(--glow-c)) var(--glow-h) / .12); --q-focus: var(--q-accent); --q-line: var(--q-accent);
+  --q-mod-top: var(--q-raised); --q-mod-bot: var(--q-raised); --q-mod-edge: var(--q-border); --q-mod-lip: transparent;
+  --q-mod-dim: var(--q-text-3); --q-mod-body: var(--q-body); --q-well: oklch(.165 calc(.02 * var(--glow-c)) var(--glow-h)); --q-well-edge: transparent; --q-well-lip: transparent;
+  --q-bar: oklch(.42 calc(.04 * var(--glow-c)) var(--glow-h)); --q-bar-on: var(--q-accent); --q-bar-glow: none; --q-stop-on-bg: var(--q-accent-tint); --q-stop-on-text: var(--q-accent-text);
+  --q-scrim: oklch(.14 calc(.02 * var(--glow-c)) var(--glow-h) / .55); --q-veil: oklch(.275 calc(.035 * var(--glow-c)) var(--glow-h) / .97); --yt-dock-scrim: oklch(.178 calc(.018 * var(--glow-c)) var(--glow-h) / .94);
+  --c-float: var(--q-raised); --c-chip-on: oklch(.43 calc(.05 * var(--glow-c)) var(--glow-h));
+  --q-scrollbar: oklch(.9 calc(.06 * var(--glow-c)) var(--glow-h) / .22);
+}
+.yt-timestamps-container.yt-skin-quiet[data-look=glow].yt-theme-light {
+  --g1: oklch(.87 calc(.085 * var(--glow-c)) var(--glow-h) / var(--glow-a)); --g2: oklch(.9 calc(.075 * var(--glow-c)) var(--glow-h2) / var(--glow-a));
+  --q-surface: oklch(.987 calc(.006 * var(--glow-c)) var(--glow-h)); --q-raised: #fff;
+  --q-border: oklch(.4 calc(.08 * var(--glow-c)) var(--glow-h) / .17); --q-divider: oklch(.4 calc(.08 * var(--glow-c)) var(--glow-h) / .11);
+  --q-hover: oklch(.4 calc(.1 * var(--glow-c)) var(--glow-h) / .06); --q-fill: oklch(.4 calc(.1 * var(--glow-c)) var(--glow-h) / .05);
+  --q-chip: oklch(.56 calc(.1 * var(--glow-c)) calc(var(--glow-h) + 12) / .15); --q-chip-hover: oklch(.56 calc(.1 * var(--glow-c)) calc(var(--glow-h) + 12) / .25);
+  --q-text-1: oklch(.21 calc(.02 * var(--glow-c)) var(--glow-h)); --q-text-2: oklch(.42 calc(.045 * var(--glow-c)) var(--glow-h)); --q-text-3: oklch(.48 calc(.04 * var(--glow-c)) var(--glow-h)); --q-body: oklch(.34 calc(.03 * var(--glow-c)) var(--glow-h));
+  --q-accent: oklch(.47 calc(.13 * var(--glow-c)) var(--glow-h)); --q-accent-hover: oklch(.42 calc(.13 * var(--glow-c)) var(--glow-h)); --q-accent-text: oklch(.43 calc(.12 * var(--glow-c)) var(--glow-h)); --q-accent-tint: oklch(.5 calc(.13 * var(--glow-c)) var(--glow-h) / .15);
+  --q-on-accent: #fff; --q-well: oklch(.96 calc(.012 * var(--glow-c)) var(--glow-h)); --q-bar: oklch(.82 calc(.035 * var(--glow-c)) var(--glow-h));
+  --q-scrim: oklch(.75 calc(.03 * var(--glow-c)) var(--glow-h) / .4); --q-veil: #fff; --yt-dock-scrim: oklch(.987 calc(.006 * var(--glow-c)) var(--glow-h) / .94); --c-float: #fff; --c-chip-on: #fff; --q-scrollbar: oklch(.4 calc(.08 * var(--glow-c)) var(--glow-h) / .25);
+}
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamps-panel, .yt-timestamps-container.yt-skin-quiet[data-look=glow].yt-theme-light .yt-timestamps-panel { border-radius: 18px; box-shadow: inset 0 1px 0 oklch(.95 calc(.07 * var(--glow-c)) var(--glow-h) / .12); }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamps-panel-header, .yt-timestamps-container.yt-skin-quiet[data-look=glow].yt-theme-light .yt-timestamps-panel-header { background-color: var(--q-surface); background-image: var(--pool); background-position: 0 0; background-size: 100% 300px; background-repeat: no-repeat; border-radius: 17px 17px 0 0; border-bottom-color: transparent; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-accordion-body { background-color: var(--q-surface); background-image: var(--pool); background-position: 0 -52px; background-size: 100% 300px; background-repeat: no-repeat; background-attachment: local; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamps-panel:has(> .yt-timestamps-empty-state, > * > .yt-timestamps-empty-state) { background-color: var(--q-surface); background-image: var(--pool); background-size: 100% 260px; background-repeat: no-repeat; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamps-panel:has(.yt-timestamps-empty-state) :is(.yt-timestamps-panel-header, .yt-accordion-body, .yt-timestamps-empty-state) { background: none; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-overview { padding: 12px 16px 14px; border-bottom: 0; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-overview h4 { font-size: 19px; line-height: 26px; font-weight: 650; letter-spacing: -.017em; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-short-link svg { color: var(--q-accent-text); }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-detail-chip { color: var(--q-text-1); }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-claim-time { color: var(--q-text-1); }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-section-header { color: var(--q-accent-text) !important; }
+/* A heading paints a ground only while rows pass under it. */
+@supports (container-type: scroll-state) {
+  .yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-section-header { background: none; }
+  .yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-section-header::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--q-surface); opacity: 0; }
+}
+@container scroll-state(stuck: top) { .yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-section-header::before { opacity: 1; } }
+/* Here you are: a lit chip on a row that catches a little of its light. */
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamp-item.yt-now { background: oklch(.84 calc(.13 * var(--glow-c)) var(--glow-h) / .075); }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamp-item.yt-now .yt-time { box-shadow: 0 0 16px oklch(.84 calc(.13 * var(--glow-c)) var(--glow-h) / .32); }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow].yt-theme-light .yt-timestamp-item.yt-now { background: oklch(.55 calc(.13 * var(--glow-c)) var(--glow-h) / .08); }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow].yt-theme-light .yt-timestamp-item.yt-now .yt-time { box-shadow: 0 2px 10px oklch(.5 calc(.13 * var(--glow-c)) var(--glow-h) / .25); }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamp-item.yt-now.yt-row-open, .yt-timestamps-container.yt-skin-quiet[data-look=glow].yt-theme-light .yt-timestamp-item.yt-now.yt-row-open { background: none; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-accordion-content.expanded { border-left-color: oklch(.84 calc(.13 * var(--glow-c)) var(--glow-h) / .38) !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow].yt-theme-light .yt-accordion-content.expanded { border-left-color: oklch(.5 calc(.13 * var(--glow-c)) var(--glow-h) / .35) !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamps-generate-button, .yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamps-generate-button:disabled { border-radius: 999px !important; }
+/* The wait: the light gathers in the header and breathes until words arrive. */
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamps-panel:has(.yt-live) .yt-timestamps-panel-header { background-size: 100% 190px; animation: ytGlowBreath 4.2s ease-in-out infinite; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamps-panel:has(.yt-live) .yt-accordion-body { background: var(--q-surface); }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-live-top { --live-ground: var(--q-surface); background-color: var(--q-surface); background-image: var(--pool); background-position: 0 -52px; background-size: 100% 190px; background-repeat: no-repeat; animation: ytGlowBreath 4.2s ease-in-out infinite; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-live-shade { display: none; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-live-strip i:not(.yt-live-hit) { opacity: .4; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamps-panel:has(.yt-live):not(:has(.yt-live .yt-timestamp-item .yt-title)) .yt-live-strip i { animation: ytGlowScan 2.6s linear infinite; animation-delay: calc(sibling-index() * 26ms); }
+@keyframes ytGlowBreath { 0%, 100% { --glow-a: 1; } 50% { --glow-a: .45; } }
+@keyframes ytGlowScan { 0%, 34%, 100% { opacity: .42; } 14% { opacity: 1; } }
+/* The finished summary: the light comes up once. */
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamps-panel:has(.yt-overview):not(:has(.yt-live)) { animation: ytGlowUp 1.1s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes ytGlowUp { from { --glow-a: .3; } to { --glow-a: 1; } }
+@media (prefers-reduced-motion: reduce) { .yt-timestamps-container.yt-skin-quiet[data-look=glow] *, .yt-timestamps-container.yt-skin-quiet[data-look=glow] { animation: none !important; } .yt-timestamps-container.yt-skin-quiet[data-look=glow] { transition: none; } }
+
+/* ============================= Ink =============================
+   Nothing but type. Pure black or white, no boxes, no color: size and weight
+   say what matters. */
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] { --q-surface:#000; --q-raised:#161616; --q-border:rgba(255,255,255,.2); --q-divider:rgba(255,255,255,.14); --q-hover:rgba(255,255,255,.08); --q-fill:transparent;
+  --q-chip:rgba(255,255,255,.12); --q-chip-hover:rgba(255,255,255,.22); --q-text-1:#fff; --q-text-2:#b8b8b8; --q-text-3:#979797; --q-body:#d6d6d6;
+  --q-accent:#fff; --q-accent-hover:#fff; --q-accent-text:#fff; --q-accent-tint:rgba(255,255,255,.18); --q-on-accent:#000; --q-line:#fff; --q-focus:#fff;
+  --q-mod-top:#161616; --q-mod-bot:#161616; --q-mod-lip:transparent; --q-mod-dim:#979797; --q-well:#0a0a0a; --q-bar:#444; --q-bar-on:#fff; --q-bar-glow:none; --q-stop-on-bg:rgba(255,255,255,.16); --q-stop-on-text:#fff;
+  --q-veil:#161616; --yt-dock-scrim:rgba(0,0,0,.94); --c-float:#1c1c1c; --c-chip-on:#4a4a4a; letter-spacing:-.011em; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink].yt-theme-light { --q-surface:#fff; --q-raised:#fff; --q-border:rgba(0,0,0,.22); --q-divider:rgba(0,0,0,.15); --q-hover:rgba(0,0,0,.05); --q-chip:rgba(0,0,0,.07); --q-chip-hover:rgba(0,0,0,.14);
+  --q-text-1:#000; --q-text-2:#525252; --q-text-3:#6b6b6b; --q-body:#2b2b2b; --q-accent:#000; --q-accent-hover:#000; --q-accent-text:#000; --q-accent-tint:rgba(0,0,0,.12); --q-on-accent:#fff; --q-line:#000; --q-focus:#000;
+  --q-mod-top:#fff; --q-mod-bot:#fff; --q-mod-dim:#6b6b6b; --q-well:#f4f4f4; --q-bar:#cfcfcf; --q-bar-on:#000; --q-stop-on-bg:rgba(0,0,0,.08); --q-stop-on-text:#000; --q-veil:#fff; --yt-dock-scrim:rgba(255,255,255,.94); --c-float:#fff; --c-chip-on:#fff; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-timestamps-panel { border-radius:14px; box-shadow:none; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-timestamps-panel-header { background:var(--q-surface); border-bottom-color:transparent; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-overview { padding:8px 16px 20px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-overview h4 { font-size:23px; line-height:28px; font-weight:750; letter-spacing:-.028em; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-overview p { margin-top:12px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-claim-time { background:none; padding:0; margin:0 3px 0 4px; color:var(--q-text-1); font-weight:650; font-size:12.5px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-section-header { font-size:18px !important; line-height:23px !important; font-weight:720 !important; letter-spacing:-.02em !important; color:var(--q-text-1) !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-time { background:none; min-width:52px; padding:0; margin-right:10px; text-align:left; font-size:13px !important; font-weight:500 !important; color:var(--q-text-2) !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-timestamp-item:not(.yt-now) .yt-time::before { display:none; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-timestamp-item:not(.yt-now):hover .yt-time-text { transform:none; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-timestamp-item:is(:hover,.yt-row-open):not(.yt-now) .yt-time { background:none; color:var(--q-text-1) !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-title { font-size:15.5px !important; font-weight:560 !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-timestamps-panel:not(.yt-short-on, :has(.yt-short-on)) .yt-timestamp-item.yt-past .yt-title { color:var(--q-text-3) !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-timestamp-item.yt-past .yt-time { background:none; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-ghost-chip { width:40px; height:10px; margin:6px 12px 6px 0; border-radius:4px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-live-glow { inset:0 6px 0 -8px; border-radius:999px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-live-ghost .yt-time { align-self:center; width:40px; min-width:40px; height:10px; margin-right:22px; border-radius:4px; background:var(--q-ghost); overflow:hidden; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-timestamp-item.yt-now .yt-time { min-width:60px; padding:0 7px; margin:0 6px 0 -4px; text-align:center; font-weight:650 !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-timestamp-item.yt-now .yt-title { font-weight:720 !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-timestamp-item.yt-now::after { height:3px; }
+
+/* ============================ Studio ===========================
+   A piece of equipment. Keys stand up, wells sit in, and one lamp is lit. */
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] { --q-surface:#17181a; --q-raised:#2a2c30; --q-border:#000; --q-divider:rgba(255,255,255,.06); --q-hover:rgba(255,255,255,.05); --q-fill:rgba(255,255,255,.03);
+  --q-chip:#2b2d31; --q-chip-hover:#383b40; --q-text-1:#eceded; --q-text-2:#aeb1b6; --q-text-3:#94979d; --q-body:#c9cbcf;
+  --q-accent:#ff6a26; --q-accent-hover:#ff7b3d; --q-accent-text:#ff9a68; --q-accent-tint:rgba(255,106,38,.18); --q-on-accent:#1a0a02; --q-line:#ff6a26; --q-focus:#ff9a68;
+  --q-mod-top:#2c2e32; --q-mod-bot:#232528; --q-mod-edge:#000; --q-mod-lip:rgba(255,255,255,.1); --q-mod-dim:#94979d; --q-well:#0e0f10; --q-bar:#3b3e43; --q-bar-on:#ff6a26; --q-bar-glow:0 0 6px rgba(255,106,38,.5); --q-stop-on-bg:rgba(255,106,38,.16); --q-stop-on-text:#ffb591;
+  --q-veil:#2a2c30; --yt-dock-scrim:rgba(23,24,26,.95); --c-float:#2a2c30; --c-chip-on:#4a4e54;
+  --key: inset 0 1px 0 rgba(255,255,255,.13), inset 0 -1px 0 rgba(0,0,0,.35), 0 1px 2px rgba(0,0,0,.6); --well: inset 0 1px 3px rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.05); --well-bg:#0e0f10; }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio].yt-theme-light { --q-surface:#eceded; --q-raised:#fafafa; --q-border:rgba(0,0,0,.2); --q-divider:rgba(0,0,0,.08); --q-hover:rgba(0,0,0,.035); --q-fill:rgba(0,0,0,.03);
+  --q-chip:#fbfbfb; --q-chip-hover:#fff; --q-text-1:#1b1c1e; --q-text-2:#54575c; --q-text-3:#5f6267; --q-body:#36383c;
+  --q-accent:#e8500c; --q-accent-hover:#d84300; --q-accent-text:#a83200; --q-accent-tint:rgba(232,80,12,.13); --q-on-accent:#170800; --q-line:#e8500c; --q-focus:#a83200;
+  --q-mod-top:#fff; --q-mod-bot:#f1f1f1; --q-mod-edge:rgba(0,0,0,.2); --q-mod-lip:#fff; --q-mod-dim:#5f6267; --q-well:#d9dadb; --q-bar:#b9bbbf; --q-bar-on:#e8500c; --q-stop-on-bg:rgba(232,80,12,.12); --q-stop-on-text:#a83200;
+  --q-veil:#fafafa; --yt-dock-scrim:rgba(236,237,237,.95); --c-float:#fafafa; --c-chip-on:#fff;
+  --key: inset 0 1px 0 #fff, 0 1px 2px rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.14); --well: inset 0 1px 2px rgba(0,0,0,.2), 0 1px 0 rgba(255,255,255,.9); --well-bg:#dddedf; }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-timestamps-panel, .yt-timestamps-container.yt-skin-quiet[data-look=studio].yt-theme-light .yt-timestamps-panel { border-radius:16px; box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 6px 18px rgba(0,0,0,.28); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio].yt-theme-light .yt-timestamps-panel { box-shadow:inset 0 1px 0 #fff, 0 4px 14px rgba(0,0,0,.1); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-timestamps-panel-header { background:linear-gradient(#2d2f33,#212326); border-bottom:1px solid #000; box-shadow:inset 0 1px 0 rgba(255,255,255,.1); border-radius:15px 15px 0 0; }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio].yt-theme-light .yt-timestamps-panel-header { background:linear-gradient(#fdfdfd,#e9eaea); border-bottom-color:rgba(0,0,0,.16); box-shadow:inset 0 1px 0 #fff; }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] :is(.yt-detail-chip,.yt-timestamps-generate-button,.yt-live-stop,.yt-short-length), .yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-timestamps-generate-button:disabled { box-shadow:var(--key); border-color:transparent; border-radius:999px !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-timestamps-generate-button { background:linear-gradient(#33363a,#282a2d); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio].yt-theme-light .yt-timestamps-generate-button { background:linear-gradient(#fff,#f1f1f1); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-timestamps-generate-button:active { box-shadow:var(--well); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] :is(.yt-time,.yt-claim-time) { background:var(--well-bg); box-shadow:var(--well); font-family:var(--q-mono) !important; font-size:11.5px !important; letter-spacing:-.02em; }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-time { min-width:64px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-timestamp-item:is(:hover,.yt-row-open):not(.yt-now) .yt-time { background:var(--well-bg); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-timestamp-item.yt-now .yt-time { box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 0 14px rgba(255,106,38,.5); font-weight:650 !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio].yt-theme-light .yt-timestamp-item.yt-now .yt-time { box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 1px 6px rgba(232,80,12,.45); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-term-note { background:var(--well-bg); box-shadow:var(--well); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] :is(.yt-comb-stops, .yt-comb-field, .yt-ghost-chip, .yt-short-lengths) { background:var(--well-bg); box-shadow:var(--well); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-comb-field:focus-visible { box-shadow:var(--well), 0 0 0 2px var(--q-focus); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] :is(.yt-comb-stop.active, .yt-rewrite-btn, .yt-error-btn) { box-shadow:var(--key); }
+
+/* ============================ Cards ============================
+   Each section is one outlined card. A single hairline does all the work, so
+   there is no color and nothing is filled until it is playing. */
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] { --q-surface:#111112; --card-line:rgba(255,255,255,.13); --card-line-on:rgba(255,255,255,.22); --card-now:#202023; --q-raised:#1f1f21; --q-hover:#19191b; --q-fill:#19191b; --q-chip:rgba(255,255,255,.085); --q-chip-hover:rgba(255,255,255,.16);
+  --q-text-1:#f4f4f5; --q-text-2:#adadb2; --q-text-3:#9b9ba1; --q-body:#cfcfd3; --q-mod-top:#1f1f21; --q-mod-bot:#1f1f21; --q-mod-dim:#9b9ba1; --q-well:#151516; --q-bar:#434347;
+  --q-veil:#29292c; --yt-dock-scrim:rgba(17,17,18,.94); --c-float:#1d1d1f; --c-chip-on:#4a4a4e;
+  --q-accent:#f4f4f5; --q-accent-hover:#fff; --q-accent-text:#e2e2e5; --q-accent-tint:rgba(255,255,255,.18); --q-on-accent:#101011; --q-line:#f4f4f5; --q-focus:#e2e2e5; --q-bar-on:#f4f4f5; --q-stop-on-bg:rgba(255,255,255,.18); --q-stop-on-text:#e2e2e5; --q-border:rgba(255,255,255,.1); --q-divider:rgba(255,255,255,.09); --q-mod-lip:transparent; --q-bar-glow:none; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards].yt-theme-light { --q-surface:#fff; --card-line:rgba(0,0,0,.13); --card-line-on:rgba(0,0,0,.26); --card-now:#f1f1f3; --q-scrim:rgba(245,245,246,.72); --q-raised:#fff; --q-border:rgba(0,0,0,.1); --q-divider:rgba(0,0,0,.085); --q-hover:#f6f6f7; --q-fill:#f6f6f7; --q-chip:rgba(0,0,0,.06); --q-chip-hover:rgba(0,0,0,.12);
+  --q-text-1:#131314; --q-text-2:#58585d; --q-text-3:#626267; --q-body:#38383c; --q-mod-top:#fff; --q-mod-bot:#fff; --q-mod-dim:#626267; --q-well:#f6f6f7; --q-bar:#c9c9cd; --q-veil:#fff; --yt-dock-scrim:rgba(255,255,255,.94); --c-float:#fff; --c-chip-on:#fff;
+  --q-accent:#1d1d1f; --q-accent-hover:#000; --q-accent-text:#3a3a3e; --q-line:#1d1d1f; --q-focus:#3a3a3e; --q-bar-on:#2a2a2d; --q-stop-on-text:#3a3a3e;
+  --q-on-accent:#fff; --q-accent-tint:rgba(0,0,0,.13); --q-stop-on-bg:rgba(0,0,0,.12); }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-timestamps-panel { border-radius:18px; box-shadow:none; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-timestamps-panel-header { background:var(--q-surface); border-bottom-color:transparent; padding-left:16px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-overview { border:0; padding-bottom:4px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-timestamps-list { padding-bottom:16px; }
+/* One left edge and one right edge: the cards end where the text does. */
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-section-rows { margin:0 16px; border:1px solid var(--card-line); border-radius:12px; overflow:clip; transition:border-color .4s ease; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-timestamp-item { padding-inline:11px 7px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-timestamp-item:hover { background:var(--q-hover); }
+/* The card being played is the brighter one, and its row the only filled one. */
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-section-rows:has(.yt-now) { border-color:var(--card-line-on); }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-timestamp-item.yt-now { background:var(--card-now); }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-time { color:var(--q-accent-text) !important; background:var(--q-chip); }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-timestamp-item.yt-past:not(:hover, .yt-row-open) .yt-time { color:var(--q-text-3) !important; background:color-mix(in srgb, var(--q-chip) 45%, transparent); }
+/* An open point is already inside a card, so it needs no line of its own. */
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-accordion-content, .yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-accordion-content.expanded { border-left:0 !important; margin-inline:0 !important; padding-inline:14px !important; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-timestamp-item.yt-now:has(+ .expanded), .yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-timestamp-item.yt-now + .yt-accordion-content.expanded { background:none !important; }
+/* A stuck name closes the card under it: its line is the card's top edge. */
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-section-header::after { inset-inline:16px; background:var(--card-line); }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-section:has(.yt-now) .yt-section-header::after { background:var(--card-line-on); }
+/* Placeholders sit where the rows will. */
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-live-ghosts { margin:0 17px; }
+
+/* ============================ Marker ===========================
+   A highlighter on a plain page. It marks the main point, then runs along the
+   title of whatever is playing. One pen at a time, named by data-pen (see
+   applyMarkerPen in scripts/video-color.js): every color here comes from it. */
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] { --pen:#ffe23d; --pen-deep:#857000; transition:--pen .6s ease; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker][data-pen=green] { --pen:#a4f05a; --pen-deep:#3f7a10; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker][data-pen=pink] { --pen:#ff9ccf; --pen-deep:#b53a7c; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker][data-pen=orange] { --pen:#ffb951; --pen-deep:#a05c00; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker][data-pen=aqua] { --pen:#5fe8e4; --pen-deep:#0f7674; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker][data-pen=lilac] { --pen:#cdadff; --pen-deep:#7a4fc0; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker][data-pen=sky] { --pen:#8fcbff; --pen-deep:#2a6da6; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] { --q-surface:#191919; --q-raised:#262626; --q-border:rgba(255,255,255,.1); --q-divider:rgba(255,255,255,.08); --q-hover:rgba(255,255,255,.05); --q-fill:rgba(255,255,255,.04);
+  --q-chip:rgba(255,255,255,.09); --q-chip-hover:rgba(255,255,255,.17); --q-text-1:#f5f5f0; --q-text-2:#b2b2ac; --q-text-3:#9a9a94; --q-body:#d2d2cc;
+  --q-accent:var(--pen); --q-accent-hover:color-mix(in srgb, var(--pen) 85%, #fff); --q-accent-text:color-mix(in srgb, var(--pen) 82%, #fff); --q-accent-tint:color-mix(in srgb, var(--pen) 17%, transparent); --q-on-accent:#141414; --q-line:transparent; --q-focus:var(--pen);
+  --q-mod-top:#262626; --q-mod-bot:#262626; --q-mod-lip:transparent; --q-mod-dim:#9a9a94; --q-well:#141414; --q-bar:#444; --q-bar-on:var(--pen); --q-bar-glow:none; --q-stop-on-bg:color-mix(in srgb, var(--pen) 16%, transparent); --q-stop-on-text:color-mix(in srgb, var(--pen) 82%, #fff);
+  --q-veil:#2a2a2a; --yt-dock-scrim:rgba(25,25,25,.94); --c-float:#2a2a2a; --c-chip-on:#4a4a4a; --mark:var(--pen); --run:color-mix(in srgb, var(--pen) 32%, transparent); }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker].yt-theme-light { --q-surface:#fff; --q-raised:#fff; --q-border:rgba(0,0,0,.13); --q-divider:rgba(0,0,0,.09); --q-hover:rgba(0,0,0,.035); --q-fill:rgba(0,0,0,.03); --q-chip:rgba(0,0,0,.06); --q-chip-hover:rgba(0,0,0,.12);
+  --q-text-1:#141414; --q-text-2:#565656; --q-text-3:#686868; --q-body:#363636; --q-accent:var(--pen); --q-accent-hover:color-mix(in srgb, var(--pen) 90%, #000); --q-accent-text:#141414; --q-accent-tint:color-mix(in srgb, var(--pen) 50%, transparent); --q-focus:#141414;
+  --q-mod-top:#fff; --q-mod-bot:#fff; --q-mod-dim:#686868; --q-well:#f3f3f3; --q-bar:#d4d4d4; --q-bar-on:color-mix(in srgb, var(--pen) 70%, var(--pen-deep)); --q-stop-on-bg:color-mix(in srgb, var(--pen) 48%, #fff); --q-stop-on-text:#141414; --q-veil:#fff; --yt-dock-scrim:rgba(255,255,255,.94); --c-float:#fff; --c-chip-on:#fff; --mark:color-mix(in srgb, var(--pen) 88%, #fff); --run:color-mix(in srgb, var(--pen) 80%, #fff); }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-timestamps-panel { border-radius:12px; box-shadow:none; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-timestamps-panel-header { background:var(--q-surface); }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-overview h4 { display:inline; padding:2px 5px; margin-left:-5px; font-size:18px; line-height:29px; font-weight:650; color:#141414; background:var(--mark); border-radius:3px; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-overview p:first-of-type { margin-top:12px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-title { padding:0 4px; margin-left:-4px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-timestamp-item.yt-now .yt-title { background:linear-gradient(var(--run),var(--run)) 0 0 / var(--yt-now-progress,0%) 100% no-repeat; border-radius:3px; transition:background-size .3s linear; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-now-dock-fill { background:var(--q-accent) !important; }
+/* The stroke is drawn as the main point arrives, and hinted at on the start screen. */
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-live .yt-overview h4 { background:linear-gradient(var(--mark),var(--mark)) 0 0 / 100% 100% no-repeat; animation:ytMarkerStroke .7s cubic-bezier(.3,.1,.2,1) both; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-ghost-row:first-child .yt-ghost-bar { background:var(--run); opacity:.75; }
+@keyframes ytMarkerStroke { from { background-size:0 100%; } }
+@media (prefers-reduced-motion: reduce) { .yt-timestamps-container.yt-skin-quiet[data-look=marker] * { animation:none !important; } }

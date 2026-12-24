@@ -13,6 +13,7 @@
 export const ERROR_CODES = {
   NO_CAPTIONS: 'no_captions',
   CAPTIONS_UNREADABLE: 'captions_unreadable',
+  CAPTIONS_UNPLAYED: 'captions_unplayed',
   VIDEO_CHANGED: 'video_changed',
   NO_KEY: 'no_key',
   AUTH: 'auth',
@@ -39,11 +40,15 @@ export const ERROR_CODES = {
 const CATEGORIES = {
   [ERROR_CODES.NO_CAPTIONS]: {
     title: 'No captions for this video',
-    detail: 'There is no transcript to summarize. If CC is available, turn it on and try again.'
+    detail: 'This video has no transcript or captions, so there is nothing to summarize.'
   },
   [ERROR_CODES.CAPTIONS_UNREADABLE]: {
     title: "Couldn't read the captions",
     detail: "YouTube's transcript didn't load. Refresh the page and try again."
+  },
+  [ERROR_CODES.CAPTIONS_UNPLAYED]: {
+    title: 'Play the video first',
+    detail: 'YouTube loads the captions for this video once it starts. Press play, then try again.'
   },
   [ERROR_CODES.VIDEO_CHANGED]: {
     title: 'The video changed',

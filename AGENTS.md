@@ -29,7 +29,8 @@ video when clicked.
 2. **Transcript.** `transcript-engine.js` reads YouTube's transcript panel into
    `[mm:ss] words` cues. If that fails, `caption-reader.js` falls back to
    caption tracks that `caption-capture.js` (a MAIN-world script started with
-   the page) copied as the player loaded them. `video-details.js` reads the
+   the page) copied as the player loaded them. If none were loaded, it switches
+   CC on for a moment, out of sight, and puts it back. `video-details.js` reads the
    title and description from the player; a summary goes ahead without them if
    that fails.
 3. **Service worker** (`background/service-worker.js`) owns everything with a
@@ -56,14 +57,15 @@ video when clicked.
    #Section Heading
    [12:34] - Title: Description
    @highlights [12:34] [23:45]
-   @term word: Explanation
+   @term [12:34] word: Explanation
    ```
 
    `@name` lines, asked for only when there is a title or description, are
    checked and applied to the whole summary by `scripts/name-corrections.js`.
    `@highlights` marks moments for the short version and never reaches the
-   panel. `@term` lines are the only text not taken from the transcript, and the
-   panel labels them so.
+   panel. `@term` lines ("asides" in the panel) are the only text not taken from the transcript, and the
+   panel labels them so. Each is tied to the moment its word is said. A name the
+   model doesn't know comes as `@term [12:34] word: ?` and is held back.
 5. **Windows.** `scripts/transcript-windows.js` splits long videos into
    consecutive parts, each its own request; `generateWindowed` in the service
    worker runs them in parallel and joins them in video order. API providers
@@ -77,7 +79,13 @@ video when clicked.
    points to that check is refused as a whole. A cut-off reply
    (`finishReason` `length` / `max_tokens`) is refused too. Overview claims and
    terms that don't check out are dropped without failing the summary.
-7. **Errors.** Every failure carries a code from `scripts/errors.js`;
+7. **Asides.** With the summary already on screen, `scripts/aside-checker.js`
+   sends the asides back once with the words spoken around each and the sentences
+   it would be underlined in. The reply corrects or drops notes and says where a
+   word is meant in its everyday sense (`@plain [16:20] Lean`). Clients with
+   `canSearch` (subscriptions) may use web search for this request only. The panel
+   gets the result as `UPDATE_ASIDES`; a failed check changes nothing.
+8. **Errors.** Every failure carries a code from `scripts/errors.js`;
    `classifyError` turns it into the title, detail and actions the panel shows.
    **Copy details** builds a report that strips keys and signed URLs.
 
@@ -147,12 +155,16 @@ failed.
 | Long-video splitting | `scripts/transcript-windows.js`, `windowing` in `providers.js` |
 | Retries, provider order, part cache, messaging | `background/service-worker.js` |
 | Correcting misheard names | `scripts/name-corrections.js`, `buildVideoDetails` in `constants.js` |
+| What an aside says, and where it is underlined | `buildTermsDirective` in `constants.js`, `scripts/aside-checker.js`, `linkAsides` in `ui-builder.js` |
+| Live asides: when one is up, on the video, in the panel | `scripts/live-asides.js`, `styles/live-asides.css`. Choices are `ASIDE_PLACE`, `ASIDE_STYLE` and `ASIDE_OFF`, listed in the service worker and `options/options.html`; `tests/themes.test.cjs` checks they agree |
 | What a failure says | `scripts/errors.js` |
 | The overview of a long video | `scripts/overview-writer.js`, `overviewInstruction` in `constants.js` |
 | The wait while a summary is made | `scripts/live-view.js` (panel), `scripts/draft-reader.js` (worker), "The wait" in `styles/content.css` |
 | The short version | `scripts/highlight-planner.js` (which moments), `scripts/short-version.js` (playing them) |
 | Add a provider | a client in `scripts/`, an entry in `PROVIDERS`, its API domain in `host_permissions` |
-| Panel UI | `scripts/ui-builder.js`, `styles/content.css` (Classic), `styles/skin-quiet.css` (Quiet) |
+| Panel UI | `scripts/ui-builder.js`, `styles/content.css` (structure), `styles/skin-quiet.css` (the look, which is also the Refined theme) |
+| Themes | `styles/themes.css`: colors and finish only, never layout. Adding one also means `PANEL_THEMES` in the service worker, `PANEL_LOOKS` in `ui-builder.js` and a card in `options/options.html`; `tests/themes.test.cjs` checks they agree |
+| Glow's color, Marker's pen | `scripts/video-color.js` (two hues from the thumbnail for Glow, the nearest of a few fixed pens for Marker; lightness is fixed in `themes.css` so contrast never depends on the video). A pen to choose from also goes in `MARKER_PENS` in the service worker and the pen row in `options/options.html` |
 | Settings page | `options/options.js`, `options/options.html` (styles are inline) |
 | Toolbar popup | `popup/` |
 | Release tooling | `tools/` |
@@ -165,7 +177,13 @@ failed.
 - The panel without a reload loop: serve the repo root and open
   `dev/preview.html`, which loads the real `ui-builder.js` with stubbed
   `chrome.*` APIs. `?bare=1` opens straight on a summary; add `theme=light`,
-  `skin=classic`, `width=300`, `error=1` or `v=keynote` for other states.
+  `skin=glow` (or `ink`, `studio`, `cards`, `marker`), `width=300`, `error=1` or `v=keynote` for other states.
+- All six themes side by side, in every state and on several videos:
+  `dev/themes.html`.
+- Live asides: `dev/live-asides.html` plays a real YouTube video beside the real
+  panel, with the choices from settings on top. Real full screen on YouTube puts
+  the whole page in full screen, so what is inside `#movie_player` goes along;
+  an agent's browser can't enter it, so ask the owner.
 - The wait while a summary is made: `dev/generating.html` plays it at each AI's
   measured speed, beside the old one. `dev/preview.html?bare=start&who=claude`
   (or `gemini`, `chatgpt`, `long`, `fail`, `quick`) plays it on its own.

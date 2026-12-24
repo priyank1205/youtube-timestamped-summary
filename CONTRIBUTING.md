@@ -37,7 +37,7 @@ These use fixture captions and make no YouTube or LLM requests.
 
 The panel itself can be worked on without an extension reload loop: serve the
 repo root and open `/dev/preview.html`, which loads the real `ui-builder.js` and
-both skins against a sample summary.
+every theme against a sample summary.
 
 CI runs the same `npm run check` on Node 20 and 22, then builds the release zip
 and attaches it to the run.
@@ -49,7 +49,7 @@ and attaches it to the run.
 | `background/service-worker.js` | Provider calls, request lifecycle, anything touching API keys |
 | `scripts/` | Content scripts: extraction, caption fallback, panel rendering, validation |
 | `options/` | Settings page |
-| `styles/` | `content.css` (Classic) and `skin-quiet.css` (Quiet) |
+| `styles/` | `content.css` (structure), `skin-quiet.css` (the panel's look, Refined) and `themes.css` (the other five themes) |
 | `tests/` | `node:test` suites plus the browser harness |
 | `dev/preview.html` | Panel harness with stubbed `chrome.*` APIs |
 | `CHANGELOG.md` | What changed per version; the source of release notes |

@@ -53,6 +53,10 @@ const PANEL_PREF_DEFAULTS = {
     summaryLength: 'standard',
     theme: 'system',
     skin: 'quiet',
+    pen: 'video',
+    asidePlace: 'adaptive',
+    asideStyle: 'word',
+    asideMet: true,
     providerReady: false
 };
 let _panelPrefs = { ...PANEL_PREF_DEFAULTS };
@@ -73,8 +77,8 @@ function readPanelPrefs(callback) {
     }
 }
 
-// Persist one of the two preferences the panel owns (the Detail level it last
-// generated with, and whether the first-run hint has been dismissed). The
+// Persist one of the preferences the panel owns (the Detail level it last
+// generated with, how live asides open, and whether one has been seen). The
 // background re-checks the name and the value; nothing else can be written from
 // here.
 function writePanelPref(name, value) {
@@ -94,7 +98,8 @@ function applyPanelPrefs(prefs) {
     const previous = _panelPrefs;
     _panelPrefs = { ...PANEL_PREF_DEFAULTS, ...prefs };
     if (_panelPrefs.theme !== previous.theme) setPanelThemePref(_panelPrefs.theme);
-    if (_panelPrefs.skin !== previous.skin) setPanelSkinPref(_panelPrefs.skin);
+    if (_panelPrefs.skin !== previous.skin || _panelPrefs.pen !== previous.pen) setPanelSkinPref(_panelPrefs.skin);
+    _liveAsides?.setPrefs(asidePrefs());
     // Saving a key in the other tab flips this panel on its own.
     if (_panelPrefs.providerReady !== previous.providerReady) refreshGenerateButtonMode();
 }
@@ -124,44 +129,36 @@ function setPanelThemePref(pref) {
     applyPanelTheme(_themePref);
 }
 
-// --- Panel skin (classic / quiet) ------------------------------------------
-// Design-direction toggle: the redesigned "Quiet" skin (styles/skin-quiet.css)
-// is opt-in via the PANEL_SKIN preference while it's being evaluated. 'classic'
-// (no class) stays the shipping default; 'quiet' adds `yt-skin-quiet` to the
-// container, which the skin stylesheet scopes every override under.
+// --- Panel theme: which look -----------------------------------------------
+// Every look is the same panel, drawn by styles/skin-quiet.css. 'quiet' is
+// Refined, that stylesheet on its own; the others add a `data-look` that
+// styles/themes.css gives its own colors and finish. Nothing but CSS differs
+// between them, so a change of look never rebuilds the panel.
+const PANEL_LOOKS = ['glow', 'ink', 'studio', 'cards', 'marker'];
 let _skinPref = PANEL_PREF_DEFAULTS.skin;
 
 function applyPanelSkin(pref, containerEl) {
     const container = containerEl || document.querySelector('.yt-timestamps-container');
     if (!container) return;
-    container.classList.toggle('yt-skin-quiet', pref === 'quiet');
+    container.classList.add('yt-skin-quiet');
+    if (PANEL_LOOKS.includes(pref)) container.dataset.look = pref;
+    else delete container.dataset.look;
+    // Glow takes its color from the video's own picture.
+    if (pref === 'glow') applyVideoColor(container, getCurrentVideoId());
+    // Marker picks up the pen nearest to it, unless one was chosen in settings.
+    if (pref === 'marker') applyMarkerPen(container, _panelPrefs.pen, getCurrentVideoId());
 }
 
 // Update the stored preference and re-apply (called when the override changes).
-// The skins differ in markup, not just CSS (Quiet builds the ghost-preview
-// empty state and the v2 Detail slider), so a live toggle also rebuilds the
-// panel contents for the new skin.
 function setPanelSkinPref(pref) {
-    _skinPref = pref || 'classic';
+    _skinPref = pref || PANEL_PREF_DEFAULTS.skin;
     applyPanelSkin(_skinPref);
-
-    const container = document.querySelector('.yt-timestamps-container');
-    if (!container) return;
-    // Don't tear down an in-flight generation; the next render (summary or
-    // error reset) will already use the new skin's markup.
-    if (_live) return;
-    const cached = getCachedSummary(getCurrentVideoId());
-    if (container.classList.contains('yt-has-summary') && cached) {
-        renderTimestampsUI(cached.text, cached.meta);
-    } else if (!container.classList.contains('yt-has-summary')) {
-        renderEmptyState(container);
-    }
 }
 
 // Reading the preferences costs a round trip to the background, and nothing
 // about that is fast enough for a first paint. The panel used to mount with the
 // module defaults, then correct itself once the answer arrived — which is the
-// visible Classic-then-Quiet swap on every page load and reload. So the read is
+// visible swap of looks on every page load and reload. So the read is
 // started the moment this script runs, long before YouTube's sidebar exists to
 // mount into, and the first mount waits on it (see injectSidebar).
 //
@@ -322,8 +319,7 @@ function observeHeaderHeight(panel) {
     if (!header) return;
     _headerObserver = new ResizeObserver(() => measureDockAnchor(panel));
     // The border box, not the default content box: what the dock hangs from is
-    // the header's outer edge, and padding or a border can move that on its own
-    // — switching skins alone takes the header's bottom border from 2px to 1px.
+    // the header's outer edge, and padding or a border can move that on its own.
     _headerObserver.observe(header, { box: 'border-box' });
 }
 
@@ -393,6 +389,7 @@ let _pbAttachTimer = null;
 let _pbLastTime = null;      // to tell playback drift from a seek
 let _headerObserver = null;
 let _shortVersion = null;
+let _liveAsides = null;
 
 // A row becomes current the moment the playhead reaches it. Seeking is not
 // frame-exact — setting currentTime lands on the nearest keyframe, which can be
@@ -649,6 +646,7 @@ function attachPlaybackVideo(attempt) {
     _pbOnTime = () => updatePlaybackIndicator();
     for (const evt of PB_VIDEO_EVENTS) video.addEventListener(evt, _pbOnTime);
     updatePlaybackIndicator();
+    _liveAsides?.follow(video);
 }
 
 function startPlaybackTracking(points, panel, scrollContainer) {
@@ -671,6 +669,8 @@ function stopPlaybackTracking() {
     endLiveView();
     _shortVersion?.destroy();
     _shortVersion = null;
+    _liveAsides?.destroy();
+    _liveAsides = null;
     if (_pbAttachTimer) {
         clearTimeout(_pbAttachTimer);
         _pbAttachTimer = null;
@@ -730,7 +730,7 @@ function storedDetailIndex() {
 // generates (see runAnalysis), so abandoned fiddling doesn't change the default.
 let _pendingDetail = DETAIL_OPTIONS[DETAIL_DEFAULT_INDEX].value;
 
-// --- The density field (quiet skin) ---------------------------------------
+// --- The density field ---------------------------------------
 //
 // Slot count in the field. Fixed on purpose: the field's job is to show the three
 // levels to scale against each other, and the readout above it carries the
@@ -809,113 +809,7 @@ function detailLitSet(count) {
     return lit;
 }
 
-// The classic skin's control: end captions, a grooved track with a dot per level,
-// and a lozenge thumb that snaps detent to detent.
-function buildClassicDetailBody(select, helpBtn) {
-    const lastIndex = DETAIL_OPTIONS.length - 1;
-    const THUMB_W = 46;
-    const posLeft = (frac) => `calc(${THUMB_W / 2}px + (100% - ${THUMB_W}px) * ${frac})`;
-    const fracOf = (i) => (lastIndex ? i / lastIndex : 0);
-
-    const node = document.createDocumentFragment();
-
-    // Title row: "Detail <value>" on the left, the "?" help toggle on the right.
-    const top = document.createElement('div');
-    top.className = 'yt-detail-top';
-    const titleGroup = document.createElement('div');
-    titleGroup.className = 'yt-detail-title';
-    const label = document.createElement('span');
-    label.className = 'yt-detail-label';
-    label.textContent = 'Detail';
-    const value = document.createElement('span');
-    value.className = 'yt-detail-value';
-    titleGroup.appendChild(label);
-    titleGroup.appendChild(value);
-    top.appendChild(titleGroup);
-    top.appendChild(helpBtn);
-
-    // End captions on their own row, above the track.
-    const caps = document.createElement('div');
-    caps.className = 'yt-detail-caps';
-    const capLeft = document.createElement('span');
-    capLeft.className = 'yt-detail-cap';
-    capLeft.textContent = 'Quick';
-    const capRight = document.createElement('span');
-    capRight.className = 'yt-detail-cap';
-    capRight.textContent = 'Thorough';
-    caps.appendChild(capLeft);
-    caps.appendChild(capRight);
-
-    const track = document.createElement('div');
-    track.className = 'yt-detail-track';
-    track.setAttribute('role', 'slider');
-    track.setAttribute('tabindex', '0');
-    track.setAttribute('aria-label', 'Summary detail');
-    track.setAttribute('aria-valuemin', '0');
-    track.setAttribute('aria-valuemax', String(lastIndex));
-
-    const dots = DETAIL_OPTIONS.map((opt, i) => {
-        const dot = document.createElement('span');
-        dot.className = 'yt-detail-dot';
-        dot.style.left = posLeft(fracOf(i));
-        track.appendChild(dot);
-        return dot;
-    });
-
-    const thumb = document.createElement('div');
-    thumb.className = 'yt-detail-thumb';
-    track.appendChild(thumb);
-
-    node.appendChild(top);
-    node.appendChild(caps);
-    node.appendChild(track);
-
-    // Map a pointer x-position to the nearest level index.
-    function indexFromClientX(clientX, current) {
-        const rect = track.getBoundingClientRect();
-        const usable = rect.width - THUMB_W;
-        if (usable <= 0) return current;
-        let frac = (clientX - rect.left - THUMB_W / 2) / usable;
-        frac = Math.min(1, Math.max(0, frac));
-        return Math.round(frac * lastIndex);
-    }
-
-    let dragging = false;
-    track.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        dragging = true;
-        try { track.setPointerCapture(e.pointerId); } catch (_) {}
-        select(indexFromClientX(e.clientX, 0));
-    });
-    track.addEventListener('pointermove', (e) => {
-        if (!dragging) return;
-        select(indexFromClientX(e.clientX, 0));
-    });
-    const endDrag = (e) => {
-        if (!dragging) return;
-        dragging = false;
-        try { track.releasePointerCapture(e.pointerId); } catch (_) {}
-    };
-    track.addEventListener('pointerup', endDrag);
-    track.addEventListener('pointercancel', endDrag);
-    attachDetailKeys(track, select);
-
-    return {
-        node,
-        focusTarget: track,
-        render(index) {
-            const opt = DETAIL_OPTIONS[index];
-            thumb.style.left = posLeft(fracOf(index));
-            value.textContent = opt.label;
-            track.setAttribute('aria-valuenow', String(index));
-            track.setAttribute('aria-valuetext', opt.label);
-            dots.forEach((d, i) => d.classList.toggle('active', i === index));
-        }
-    };
-}
-
-// The quiet skin's control: a field of slots standing in for the video's runtime,
+// The control itself: a field of slots standing in for the video's runtime,
 // with the points this level would return lit across it. The picture answers "how
 // much is In-depth?" before the sentence under it has been read; the readout
 // carries the real count, because the field is drawn to scale, not to the point.
@@ -1064,10 +958,6 @@ function buildCombDetailBody(select, helpBtn) {
     return {
         node,
         focusTarget: field,
-        // The module hangs off the header's bottom edge and spans the panel, so
-        // it reads as part of the panel rather than a card hovering beside the
-        // chip. The panel behind it dims and blurs; see openPop.
-        fullWidth: true,
         render(index) {
             currentIndex = index;
             const opt = DETAIL_OPTIONS[index];
@@ -1123,10 +1013,6 @@ function buildDetailChip(written = null) {
     let helpOpen = false;
     const lastIndex = DETAIL_OPTIONS.length - 1;
 
-    // Skin variant, decided at build time. Quiet builds the density field; classic
-    // keeps the original lozenge slider.
-    const quiet = _skinPref === 'quiet';
-
     // --- Chip (lives in the header) ---
     const wrap = document.createElement('div');
     wrap.className = 'yt-detail-chip-wrap';
@@ -1140,18 +1026,16 @@ function buildDetailChip(written = null) {
 
     // A five-bar mark of the level's own density, so the chip is a small piece of
     // the field rather than a word with an arrow beside it.
-    let glyphBars = [];
-    if (quiet) {
-        const glyph = document.createElement('span');
-        glyph.className = 'yt-detail-glyph';
-        glyph.setAttribute('aria-hidden', 'true');
-        for (let i = 0; i < 5; i++) {
-            const bar = document.createElement('i');
-            glyph.appendChild(bar);
-            glyphBars.push(bar);
-        }
-        chip.appendChild(glyph);
+    const glyphBars = [];
+    const glyph = document.createElement('span');
+    glyph.className = 'yt-detail-glyph';
+    glyph.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 5; i++) {
+        const bar = document.createElement('i');
+        glyph.appendChild(bar);
+        glyphBars.push(bar);
     }
+    chip.appendChild(glyph);
 
     const chipLabel = document.createElement('span');
     chipLabel.className = 'yt-detail-chip-label';
@@ -1166,7 +1050,7 @@ function buildDetailChip(written = null) {
 
     // --- Popover, mounted on open ---
     const pop = document.createElement('div');
-    pop.className = quiet ? 'yt-detail-pop yt-detail-pop-comb' : 'yt-detail-pop';
+    pop.className = 'yt-detail-pop yt-detail-pop-comb';
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', 'Summary detail');
     pop.hidden = true;
@@ -1186,9 +1070,7 @@ function buildDetailChip(written = null) {
     help.className = 'yt-detail-help';
     help.hidden = true;
 
-    const body = quiet
-        ? buildCombDetailBody(select, helpBtn)
-        : buildClassicDetailBody(select, helpBtn);
+    const body = buildCombDetailBody(select, helpBtn);
 
     pop.appendChild(body.node);
     pop.appendChild(help);
@@ -1217,10 +1099,8 @@ function buildDetailChip(written = null) {
         const opt = DETAIL_OPTIONS[index];
         chipLabel.textContent = opt.label;
         help.textContent = opt.help;
-        if (quiet) {
-            const filled = Math.max(1, Math.round((detailLitSlots(index) / DETAIL_FIELD_SLOTS) * glyphBars.length));
-            glyphBars.forEach((bar, i) => bar.classList.toggle('on', i < filled));
-        }
+        const filled = Math.max(1, Math.round((detailLitSlots(index) / DETAIL_FIELD_SLOTS) * glyphBars.length));
+        glyphBars.forEach((bar, i) => bar.classList.toggle('on', i < filled));
         body.render(index);
         if (rewriteBtn) {
             // Rarely needed at the same level, the obvious next step at another.
@@ -1289,25 +1169,14 @@ function buildDetailChip(written = null) {
         const header = panel && panel.querySelector('.yt-timestamps-panel-header');
         const headerBottom = header ? header.getBoundingClientRect().bottom : chipRect.bottom;
 
-        if (body.fullWidth && panel) {
-            // Hung off the header's bottom edge and inset from the panel's sides,
-            // so the module belongs to the panel instead of floating beside the
-            // chip that opened it.
-            const panelRect = panel.getBoundingClientRect();
-            pop.style.left = `${panelRect.left - contRect.left + 12}px`;
-            pop.style.width = `${Math.max(240, panelRect.width - 24)}px`;
-            pop.style.top = `${headerBottom - contRect.top + 12}px`;
-            addScrim(panel, headerBottom);
-        } else {
-            // Anchor the popover just below the chip, clamped inside the container
-            // so it never spills past the right edge.
-            const popW = pop.offsetWidth || 236;
-            let left = chipRect.left - contRect.left;
-            const maxLeft = contRect.width - popW - 8;
-            if (left > maxLeft) left = Math.max(8, maxLeft);
-            pop.style.left = `${left}px`;
-            pop.style.top = `${chipRect.bottom - contRect.top + 8}px`;
-        }
+        // Hung off the header's bottom edge and inset from the panel's sides, so
+        // the module belongs to the panel instead of floating beside the chip
+        // that opened it. The panel behind it dims and blurs.
+        const panelRect = (panel || container).getBoundingClientRect();
+        pop.style.left = `${panelRect.left - contRect.left + 12}px`;
+        pop.style.width = `${Math.max(240, panelRect.width - 24)}px`;
+        pop.style.top = `${headerBottom - contRect.top + 12}px`;
+        addScrim(panel, headerBottom);
 
         open = true;
         container.classList.add('yt-detail-open');
@@ -1315,7 +1184,7 @@ function buildDetailChip(written = null) {
         chip.classList.add('open');
         // Cheap when the counts are already cached; re-asks only when the player
         // has since reported a duration the build-time request didn't have.
-        if (quiet) readDetailEstimate(() => render());
+        readDetailEstimate(() => render());
         body.focusTarget.focus();
         // Defer so the opening click doesn't immediately close it.
         setTimeout(() => document.addEventListener('click', onDocClick, true), 0);
@@ -1347,7 +1216,7 @@ function buildDetailChip(written = null) {
     // The field's point counts come from the background, where the density model
     // lives. Asked for at build time so the answer is in hand well before the chip
     // can be clicked open, and the field never renumbers itself under the cursor.
-    if (quiet) readDetailEstimate(() => render());
+    readDetailEstimate(() => render());
 
     if (written) return wrap;
 
@@ -1452,27 +1321,14 @@ function renderEmptyState(container) {
 
     const emptyState = document.createElement('div');
     emptyState.className = 'yt-timestamps-empty-state';
-    if (_skinPref === 'quiet') {
-        // Quiet: a faint "ghost preview" of the output itself — placeholder
-        // section label + rows that shimmer while a summary is generating.
-        emptyState.innerHTML = `
-            <div class="yt-ghost-preview" aria-hidden="true">
-                <div class="yt-ghost-row"><span class="yt-ghost-chip"></span><span class="yt-ghost-bar" style="width: 76%"></span></div>
-                <div class="yt-ghost-row"><span class="yt-ghost-chip"></span><span class="yt-ghost-bar" style="width: 58%"></span></div>
-            </div>
-            <div class="yt-empty-text">An overview, then chapters linked to the video</div>
-        `;
-    } else {
-        emptyState.innerHTML = `
-            <div class="yt-empty-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="10"/>
-                    <polyline points="12 6 12 12 16 14"/>
-                </svg>
-            </div>
-            <div class="yt-empty-text">Generate an AI-powered summary with timestamps</div>
-        `;
-    }
+    // A faint preview of the output itself: two rows of a summary to come.
+    emptyState.innerHTML = `
+        <div class="yt-ghost-preview" aria-hidden="true">
+            <div class="yt-ghost-row"><span class="yt-ghost-chip"></span><span class="yt-ghost-bar" style="width: 76%"></span></div>
+            <div class="yt-ghost-row"><span class="yt-ghost-chip"></span><span class="yt-ghost-bar" style="width: 58%"></span></div>
+        </div>
+        <div class="yt-empty-text">An overview, then chapters linked to the video</div>
+    `;
     panelBody.appendChild(emptyState);
 
     // Create action area element
@@ -1505,21 +1361,13 @@ function renderEmptyState(container) {
 
     // Re-read the preferences and keep the panel in sync with live YouTube theme
     // toggles (when following the system). The mount already waited for the
-    // first answer, so this normally confirms what was drawn; the rebuild below
-    // is the fallback for the case where it could not — a bounded wait that
-    // timed out — since the skin affects the markup built above (ghost preview,
-    // Detail slider variant) and not just its CSS. The re-entrant call sees the
-    // matching pref and settles.
-    const renderedSkin = _skinPref;
+    // first answer, so this normally confirms what was drawn; it only changes
+    // anything when that bounded wait timed out.
     readPanelPrefs((prefs) => {
         _themePref = prefs.theme;
         applyPanelTheme(_themePref, container);
         _skinPref = prefs.skin;
         applyPanelSkin(_skinPref, container);
-        if (_skinPref !== renderedSkin && !_live) {
-            renderEmptyState(container);
-            return;
-        }
     });
 }
 
@@ -1529,7 +1377,7 @@ let _mountPending = false;
 //
 // The panel is built once, in the skin and theme the user actually chose. On
 // the very first mount of a page those are still in flight (see
-// primePanelPrefs), so the mount waits for them: drawing Classic and correcting
+// primePanelPrefs), so the mount waits for them: drawing the default and correcting
 // to Quiet a moment later is a flash the user sees on every load. Every later
 // mount — SPA navigation, miniplayer toggle — has the answer already and is
 // synchronous, as before.
@@ -1746,9 +1594,7 @@ function setGenerateButtonMode(genBtn) {
             genBtn.textContent = 'Generate summary';
             genBtn.classList.remove('yt-needs-keys');
             genBtn.onclick = runAnalysis;
-            if (emptyText) emptyText.textContent = _skinPref === 'quiet'
-                ? 'An overview, then chapters linked to the video'
-                : 'Generate an AI-powered summary with timestamps';
+            if (emptyText) emptyText.textContent = 'An overview, then chapters linked to the video';
         } else {
             // There is exactly one thing to configure, so the panel says what it
             // is rather than counting steps. The line above names the API key —
@@ -2145,8 +1991,12 @@ function readSummary(summaryText) {
             else summary.lead = summary.lead ? `${summary.lead} ${gist[1]}` : gist[1];
             continue;
         }
-        const term = /^@term\s+([^:]+):\s*(.+)$/.exec(clean);
-        if (term) summary.terms.push({ term: term[1].trim(), explanation: term[2].trim() });
+        // The word before this line is meant in its everyday sense there.
+        const plain = /^@plain\s+\[([^\]]+)\]/.exec(clean);
+        if (plain) { summary.terms.at(-1)?.plain.push(plain[1]); continue; }
+        const term = /^@term\s+(?:\[([\d:]+)\]\s*)?([^:]+):\s*(.+)$/.exec(clean);
+        if (term) summary.terms.push({ term: term[2].trim(), explanation: term[3].trim(), plain: [],
+            ...(term[1] ? { sec: clockSeconds(term[1]) } : {}) });
         else if (!clean.startsWith('@')) summary.lines.push(clean);
     }
     return summary;
@@ -2179,7 +2029,7 @@ function summaryToCopy({ lead, claims, lines }) {
 //
 // It carries no runtime, reading time or point count. The runtime is on the
 // player an inch away, and the rest would restate the list underneath.
-function buildOverview({ lead, claims }) {
+function buildOverview({ lead, claims, terms = [] }) {
     const block = document.createElement('div');
     block.className = 'yt-overview';
     // Joins the Quiet skin's entrance cascade at position 0, ahead of the rows.
@@ -2208,21 +2058,32 @@ function buildOverview({ lead, claims }) {
                 if (video.paused) video.play()?.catch?.(() => {});
             });
             // The last word and its time never part company at a line end.
-            const cut = text.lastIndexOf(' ') + 1;
+            // Nor do the words of a name that ends the sentence, or its aside
+            // would have nothing whole to be found in.
+            let cut = text.lastIndexOf(' ') + 1;
+            for (const { term } of terms) {
+                const hit = findTerm(text, term);
+                if (hit && hit.index < cut && hit.index + hit[0].length > cut) cut = hit.index;
+            }
             const tail = document.createElement('span');
             tail.append(text.slice(cut), btn);
+            // A long name has to be able to wrap in a narrow panel.
+            if (text.length - cut > 24) tail.style.whiteSpace = 'normal';
             body.append(text.slice(0, cut), tail, ' ');
         }
         block.appendChild(body);
+        _asideBoxes.push({ box: body, where: 'overview', put: (note) => body.after(note) });
+        block.addEventListener('keydown', closeTermOnEscape);
     }
     return block;
 }
 
-// --- Explained words ---------------------------------------------------------
+// --- Asides ------------------------------------------------------------------
 //
-// A word the summary explains is underlined the first time an explanation uses
-// it. Pressing it opens a note under the point. The note is the AI's own
-// background knowledge, the one thing here that isn't from the video, and says so.
+// A name or word with background behind it is underlined, once in the overview
+// and once in each point that uses it, since points are opened one at a time and
+// in any order. Pressing it opens the aside under the text. An aside is the AI's
+// own knowledge, the one thing here that isn't from the video, and says so.
 
 let _openTerm = null;
 
@@ -2235,7 +2096,8 @@ function closeTerm(focusWord) {
     if (focusWord) word.focus({ preventScroll: true });
 }
 
-function openTerm(word, { term, explanation }, box) {
+function openTerm(word, entry, put) {
+    const { term, explanation } = entry;
     closeTerm();
     const note = document.createElement('div');
     note.className = 'yt-term-note';
@@ -2243,35 +2105,50 @@ function openTerm(word, { term, explanation }, box) {
     const name = document.createElement('b');
     name.textContent = term;
     const source = document.createElement('small');
-    source.textContent = 'Background from AI, not from the video';
+    source.textContent = 'An aside from AI, not said in the video';
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'yt-term-close';
     close.textContent = '×';
-    close.setAttribute('aria-label', 'Close explanation');
+    close.setAttribute('aria-label', 'Close aside');
     close.addEventListener('click', () => closeTerm(true));
     note.append(name, explanation, source, close);
-    box.append(note);
+    put(note);
     word.setAttribute('aria-expanded', 'true');
-    _openTerm = { word, note };
+    _openTerm = { word, note, entry };
     // Bring the note into the panel's own view, never scrolling the page.
-    const body = box.closest('.yt-accordion-body');
+    const body = note.closest('.yt-accordion-body');
     if (body) {
         body.scrollTop += Math.max(0,
             note.getBoundingClientRect().bottom + 16 - body.getBoundingClientRect().bottom);
     }
 }
 
-// Write a description into `box`, turning the first use of each waiting term
-// into a button. `waiting` is shared by the whole list and shrinks as it goes.
-function fillDescription(box, description, waiting) {
-    box.textContent = description;
-    for (const entry of [...waiting]) {
-        const whole = new RegExp(`(?<![\\p{L}\\p{N}])${entry.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu');
-        const node = [...box.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && whole.test(n.data));
+// The same reading as findTerm in summary-validator.js: spacing, hyphens and a
+// plural s may differ, but "Lean" the language is never "lean" the verb.
+const isUpper = (text) => text[0] !== text[0].toLowerCase();
+function findTerm(text, term) {
+    const whole = new RegExp(`(?<![\\p{L}\\p{N}])${
+        term.replace(/(?<=\p{L}{3})s$/u, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[\s\p{Pd}]+/gu, '[\\s\\p{Pd}]+')
+    }s?(?![\\p{L}\\p{N}])`, 'giu');
+    for (const hit of text.matchAll(whole)) {
+        if (/[\s\p{Pd}]/u.test(term) || isUpper(hit[0]) === isUpper(term)) return hit;
+        if (!isUpper(term) && /(^|[.!?:]\s+["'“‘]?)$/.test(text.slice(0, hit.index))) return hit;
+    }
+    return null;
+}
+
+const longestFirst = (terms) => [...terms].sort((a, b) => b.term.length - a.term.length);
+
+// Turn the first use of each term in `box` into a button. `terms` is longest
+// first, so "soft power index" is not taken by "soft power". `put` places the
+// opened aside.
+function linkTerms(box, terms, put) {
+    for (const entry of terms) {
+        const node = [...box.childNodes].flatMap((n) => (n.nodeName === 'SPAN' ? [...n.childNodes] : [n]))
+            .find((n) => n.nodeType === Node.TEXT_NODE && findTerm(n.data, entry.term));
         if (!node) continue;
-        waiting.splice(waiting.indexOf(entry), 1);
-        const found = whole.exec(node.data);
+        const found = findTerm(node.data, entry.term);
         const rest = node.splitText(found.index);
         rest.data = rest.data.slice(found[0].length);
         const word = document.createElement('button');
@@ -2282,15 +2159,68 @@ function fillDescription(box, description, waiting) {
         word.setAttribute('aria-expanded', 'false');
         word.addEventListener('click', () => {
             if (_openTerm?.word === word) closeTerm();
-            else openTerm(word, entry, box);
+            else openTerm(word, entry, put);
         });
         rest.before(word);
     }
-    box.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape' || !_openTerm) return;
-        e.stopPropagation();
-        closeTerm(true);
+}
+
+// Every text on screen that asides are linked in, so that they can be linked
+// again when the checked ones arrive (see aside-checker.js).
+let _asideBoxes = [];
+let _asideRequest = null;
+
+function linkAsides(terms) {
+    const ordered = longestFirst(terms);
+    for (const { box, where, put } of _asideBoxes) {
+        // An aside being read stays put, unless it turned out to be wrong.
+        const open = _openTerm && box.contains(_openTerm.word) ? _openTerm : null;
+        if (open) {
+            const same = terms.some((t) => t.term === open.entry.term && t.explanation === open.entry.explanation && !t.plain.includes(where));
+            if (same) continue;
+            closeTerm();
+        }
+        for (const word of box.querySelectorAll('.yt-term')) word.replaceWith(word.textContent);
+        box.normalize();
+        linkTerms(box, ordered.filter((t) => !t.plain.includes(where)), put);
+    }
+}
+
+function updateAsides({ videoId, requestId, data }) {
+    const kept = _summaryCache[videoId];
+    if (!requestId || kept?.meta?.requestId !== requestId) return;
+    kept.text = data;
+    if (_asideRequest !== requestId) return;
+    const { terms } = readSummary(data);
+    linkAsides(terms);
+    _liveAsides?.setAsides(terms);
+}
+
+// Live asides: the same asides, coming up as their words are said (live-asides.js).
+const asidePrefs = () => ({ place: _panelPrefs.asidePlace, style: _panelPrefs.asideStyle, met: _panelPrefs.asideMet });
+
+function startLiveAsides({ panel, body, points, terms, videoId }) {
+    const keep = (name, value) => {
+        writePanelPref(name, value);
+        _liveAsides?.setPrefs(asidePrefs());
+    };
+    _liveAsides = mountLiveAsides({
+        panel, body, points, prefs: asidePrefs(),
+        isCurrent: () => videoId === getCurrentVideoId(),
+        onStyle: (style) => keep('asideStyle', style),
+        onMet: () => keep('asideMet', true),
+        onSettings: () => {
+            try { chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'asides' }); } catch { /* The extension was reloaded. */ }
+        }
     });
+    _liveAsides.setAsides(terms);
+    if (_pbVideo) _liveAsides.follow(_pbVideo);
+}
+
+function closeTermOnEscape(e) {
+    if (e.key !== 'Escape' || !_openTerm) return;
+    e.stopPropagation();
+    closeTerm(true);
 }
 
 // Copies the whole summary and says so on itself.
@@ -2363,6 +2293,8 @@ function renderTimestampsUI(summaryText, meta) {
     _expandedAccordion = null;
     _expandedAccordionBtn = null;
     _openTerm = null;
+    _asideBoxes = [];
+    _asideRequest = request?.requestId || null;
     
     // Create panel elements
     const panel = document.createElement('div');
@@ -2413,8 +2345,6 @@ function renderTimestampsUI(summaryText, meta) {
         overview = buildOverview(summary);
         timestampsList.appendChild(overview);
     }
-    // Longest first, so "soft power index" is not taken by "soft power".
-    const waitingTerms = summary.terms.slice().sort((a, b) => b.term.length - a.term.length);
     let itemCount = 0;
     // {sec, el} for every rendered point, handed to the playback tracker once
     // the panel is in the document.
@@ -2425,6 +2355,19 @@ function renderTimestampsUI(summaryText, meta) {
     // the overview, which leads the cascade.
     let orderIndex = 1;
 
+    // Each section is its own box: a name stays at the top while its points
+    // scroll by and leaves with the last of them, however many lines it takes.
+    let rows = null;
+    const openSection = (name) => {
+        const section = document.createElement('div');
+        section.className = 'yt-section';
+        rows = document.createElement('div');
+        rows.className = 'yt-section-rows';
+        if (name) section.appendChild(name);
+        section.appendChild(rows);
+        timestampsList.appendChild(section);
+    };
+
     summary.lines.forEach(cleanLine => {
         // readSummary has already normalized the common LLM formatting drift
         // that would otherwise drop valid points: code fences/backticks, a
@@ -2434,7 +2377,7 @@ function renderTimestampsUI(summaryText, meta) {
             sectionHeader.className = 'yt-section-header';
             sectionHeader.textContent = cleanLine.substring(1).trim();
             sectionHeader.style.setProperty('--yt-i', orderIndex++);
-            timestampsList.appendChild(sectionHeader);
+            openSection(sectionHeader);
             return;
         }
 
@@ -2489,7 +2432,9 @@ function renderTimestampsUI(summaryText, meta) {
             
             const accordionContent = document.createElement('div');
             accordionContent.className = 'yt-accordion-content';
-            fillDescription(accordionContent, description, waitingTerms);
+            accordionContent.textContent = description;
+            _asideBoxes.push({ box: accordionContent, where: time, put: (note) => accordionContent.append(note) });
+            accordionContent.addEventListener('keydown', closeTermOnEscape);
             
             expandBtn.onclick = e => {
                 e.stopPropagation();
@@ -2569,8 +2514,8 @@ function renderTimestampsUI(summaryText, meta) {
             
             playbackPoints.push({ sec, el: tsDiv });
 
-            timestampsList.appendChild(tsDiv);
-            timestampsList.appendChild(accordionContent);
+            if (!rows) openSection();
+            rows.append(tsDiv, accordionContent);
         }
     });
 
@@ -2590,10 +2535,16 @@ function renderTimestampsUI(summaryText, meta) {
     applyPlayerHeight();
     observePlayerResize();
 
+    linkAsides(summary.terms);
+
     // Follow the playhead. Needs the panel measured and in the document: the
     // dock hangs off the header's height, and deciding whether the current row
     // is on screen means reading real rectangles.
     startPlaybackTracking(playbackPoints, panel, panelContent);
+    startLiveAsides({
+        panel, body: panelContent, points: playbackPoints, terms: summary.terms,
+        videoId: request?.videoId || getCurrentVideoId()
+    });
     if (request?.highlights?.length) {
         _shortVersion = mountShortVersion({
             plans: request.highlights, points: playbackPoints,

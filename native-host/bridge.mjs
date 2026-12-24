@@ -11,7 +11,8 @@
 // by that many bytes of UTF-8 JSON. One port carries one request:
 //
 //   -> { type: 'status', cli }                    <- { type: 'status', ok, reason?, models, defaultModel }
-//   -> { type: 'generate', cli, model, prompt }   <- { type: 'activity' }*  { type: 'delta', text }*
+//   -> { type: 'generate', cli, model, prompt, search? }
+//                                               <- { type: 'activity' }*  { type: 'delta', text }*
 //                                                 <- { type: 'done', text, finishReason } | { type: 'error', code, message }
 //
 // The browser closes stdin when the extension drops the port (navigation,
@@ -38,6 +39,11 @@ const CONFIG = loadConfig();
 
 const SYSTEM_PROMPT = 'You turn YouTube transcripts into the timestamped summary the user message asks for. ' +
   'Answer with the summary only, in exactly the format requested. Do not run commands, read files or browse.';
+
+// For checking the asides (scripts/aside-checker.js), the one request that may
+// look something up. Web search is all it gets: no files, no commands.
+const SEARCH_PROMPT = 'You check short background notes for a video summary, as the user message asks. ' +
+  'You may search the web for names you do not know. Answer with the lines asked for only. Do not run commands or read files.';
 
 // A CLI that writes nothing for this long is stuck; one that keeps writing may
 // take longer, up to the ceiling.
@@ -259,7 +265,8 @@ export function classifyFailure(text) {
 }
 
 // Spawn a generation. `emit` gets the protocol messages; returns a kill switch.
-export function generate({ cli, model, prompt, effort }, emit) {
+export function generate({ cli, model, prompt, effort, search = false }, emit) {
+  const system = search ? SEARCH_PROMPT : SYSTEM_PROMPT;
   const bin = binFor(cli);
   const cwd = workDir();
   let args;
@@ -279,8 +286,9 @@ export function generate({ cli, model, prompt, effort }, emit) {
       '--no-session-persistence',
       '--strict-mcp-config',
       '--setting-sources', '',
-      '--tools', '',
-      '--system-prompt', SYSTEM_PROMPT,
+      '--tools', search ? 'WebSearch' : '',
+      ...(search ? ['--allowedTools', 'WebSearch'] : []),
+      '--system-prompt', system,
       ...(effort ? ['--effort', effort] : []),
       ...(model && model !== 'default' ? ['--model', model] : [])
     ];
@@ -296,10 +304,11 @@ export function generate({ cli, model, prompt, effort }, emit) {
       '--json',
       '-C', cwd,
       '-o', outFile,
-      '-c', `model_reasoning_effort="${effort || 'medium'}"`,
+      '-c', `model_reasoning_effort="${effort || (search ? 'low' : 'medium')}"`,
+      ...(search ? ['-c', 'web_search="live"'] : []),
       ...(model && model !== 'default' ? ['-m', model] : [])
     ];
-    input = `${SYSTEM_PROMPT}\n\n${prompt}`;
+    input = `${system}\n\n${prompt}`;
   } else if (cli === 'agy') {
     // Pass the prompt over stdin as stream-json so long transcripts avoid
     // command-line length limits; --sandbox and --disable-slash-commands keep
@@ -313,7 +322,7 @@ export function generate({ cli, model, prompt, effort }, emit) {
       ...(model && model !== 'default' ? ['--model', model] : []),
       '-p', ''
     ];
-    input = `${JSON.stringify({ event: 'user', message: { content: `${SYSTEM_PROMPT}\n\n${prompt}` } })}\n`;
+    input = `${JSON.stringify({ event: 'user', message: { content: `${system}\n\n${prompt}` } })}\n`;
   } else {
     emit({ type: 'error', code: 'cli_failed', message: `Unknown CLI "${cli}".` });
     return () => {};
@@ -421,7 +430,8 @@ export function generate({ cli, model, prompt, effort }, emit) {
         return;
       }
       // Without partial messages (an older CLI) the reply is only in the result.
-      const reply = text || String(finalResult?.result || '');
+      // One that searched also said things between searches; the answer is the result.
+      const reply = (search && finalResult?.result) || text || String(finalResult?.result || '');
       finish({ type: 'done', text: reply, finishReason: finalResult?.stop_reason || null });
       return;
     }
@@ -431,7 +441,7 @@ export function generate({ cli, model, prompt, effort }, emit) {
         finish({ type: 'error', code: classifyFailure(said), message: `Gemini: ${said}` });
         return;
       }
-      const reply = text || String(finalResult?.response || '');
+      const reply = (search && finalResult?.response) || text || String(finalResult?.response || '');
       finish({
         type: 'done',
         text: reply,

@@ -9,6 +9,75 @@ section under the new version number when you release.
 
 ## Unreleased
 
+### Added
+
+- **Live asides.** While the video plays, a short aside comes up as a name or
+  word is said that the video doesn't explain. Choose where in settings.
+  **Adaptive**, the default, opens it inside the point that is playing, and
+  moves to the video whenever you can't see the panel: in full screen, in
+  theater view, with the panel folded or scrolled away. **On the video** and
+  **In the panel** keep it in one place, and a switch turns live asides off.
+- **On the video, just the word or the full aside.** The word sits in the top
+  right corner. Point at it to read the rest, or click to pause the video while
+  you read. It leaves by itself, never while you are reading, and pausing the
+  video brings the last one back. The first one you ever see opens on its own,
+  so you know what the word is. If you keep opening them, the aside offers to
+  always show in full. It keeps clear of YouTube's own pop-ups and never shows
+  over an ad.
+- **Six themes.** Settings now has a choice of looks for the panel, each in light
+  and dark, and the preview beside it shows the real thing. **Refined** is the
+  look you already have. **Glow** takes its color from the video you are
+  watching. **Ink** is black, white and big type. **Studio** looks like a piece
+  of equipment, with raised keys and one orange light. **Cards** draws a fine
+  outline around every section, and brightens the one that is playing. **Marker** draws a highlighter through the main point,
+  then along the title that is playing.
+- **Marker picks its pen from the video.** It uses whichever highlighter is
+  closest to the video's own color: yellow, green, pink, orange, aqua, lilac or
+  sky blue. If you would rather always have the same one, choose it under
+  Marker in settings. Glow and Marker read the video's thumbnail inside your
+  browser. That needs no new permission and sends nothing anywhere.
+
+### Changed
+
+- **Asides: far more words you can tap.** A name or word with a dotted line
+  under it opens a line or two of background. There used to be one or two in a
+  whole summary, because the AI only explained words from its own summary and
+  most of those were then thrown away. Now it reads the video for names and
+  terms, and the video decides how many there are: none for a simple one, dozens
+  for a long expert talk. They cover people, organizations, places, events,
+  books, technical terms and foreign words. They also appear in the overview,
+  and a word is underlined in every point that uses it, not only the first.
+  Each one still says it comes from AI and not from the video.
+- **Asides know what is meant.** A few seconds after a summary appears, its
+  asides are checked against what was being said at that moment. "Duet", said by
+  someone at Anthropic, is Claude Duet. A word is underlined only where it means
+  the thing explained, so "lean teams" says nothing about Lean the programming
+  language. With a Claude, ChatGPT or Gemini subscription, names newer than the
+  AI are looked up on the web. With an API key, where a web search is billed on
+  its own, they are left out instead of guessed at. The check is one more short
+  request for each summary, two or three for a very long one. For subscriptions,
+  run `bash native-host/install.sh` once to turn on the lookups.
+- **Theme and light or dark are now two separate choices.** What used to be
+  called Theme (Auto, Light, Dark) is now **Light or dark**.
+
+### Removed
+
+- **The Original design.** If you were using it, the panel now shows Refined.
+
+### Fixed
+
+- **Videos with captions but no transcript just work.** You had to turn on
+  captions yourself and press Try again. The extension now asks YouTube's
+  player for them, which takes about a third of a second, and leaves captions
+  on or off exactly as you had them. During an ad it waits for the ad to end.
+  If the video has never been played, it asks you to press play first.
+- **A long section name no longer peeks out from under the next one.** Each name
+  now stays at the top only while its own points scroll by.
+- **The copy button no longer sits on the detail pill** when the sidebar is a
+  little narrow. The pill now drops its word sooner.
+- **The time that is playing stays lit when you open its point.** In Refined it
+  used to fade to a tint.
+
 ## 1.12.1 — 2026-12-24
 
 ### Fixed

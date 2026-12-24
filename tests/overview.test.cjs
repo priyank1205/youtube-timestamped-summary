@@ -148,28 +148,34 @@ test('a long video gets one overview written from its finished points', async ()
   }
 });
 
-test('an explained term is kept only when a point says it, once, as a whole word', async () => {
+test('an aside without a time is kept only when a point says it, once, as a whole word', async () => {
   const result = await validate([
     ...OUTLINE,
-    '@term Lava: Melted rock that has reached the surface',
-    '@term lava: A second try.',
+    '@term lava: Melted rock that has reached the surface',
+    '@term Lava: A second try.',
     '@term rout: Only part of a word here.',
     '@term nether: Never mentioned.',
     '@term Trains: Only in a title.',
     '@note something else',
     '@highlights [00:10]'
   ]);
-  assert.deepEqual(result.terms, [{ term: 'Lava', explanation: 'Melted rock that has reached the surface.' }]);
-  assert.ok(result.text.endsWith('\n@term Lava: Melted rock that has reached the surface.'));
+  assert.deepEqual(result.terms, [{ term: 'lava', explanation: 'Melted rock that has reached the surface.' }]);
+  assert.ok(result.text.endsWith('\n@term lava: Melted rock that has reached the surface.'));
   assert.ok(!/@note|@highlights/.test(result.text));
   assert.equal(result.points.length, 2);
 });
 
-test('terms are asked for sparingly, and more sparingly in each part of a long video', async () => {
+test('the video decides how many asides there are, not a number in the prompt or a cap', async () => {
   const { composeSummaryPrompt } = await load('../scripts/constants.js');
-  assert.match(composeSummaryPrompt({}), /up to 6 lines beginning with @term/);
-  assert.match(composeSummaryPrompt({ window: { index: 1, count: 3, startLabel: '0:00', endLabel: '20:00' } }),
-    /up to 2 lines beginning with @term/);
+  for (const options of [{}, { length: 'brief', durationMinutes: 2 }, { length: 'detailed', durationMinutes: 80 }]) {
+    const asides = /Asides\n[\s\S]*?\n\nAccuracy of attribution/.exec(composeSummaryPrompt(options))[0];
+    assert.match(asides, /may have none/);
+    assert.doesNotMatch(asides, /(aim for|about|up to|at least|at most) \d+ lines/i);
+  }
+  const words = Array.from({ length: 60 }, (_, i) => `${String.fromCharCode(97 + i % 26)}${String.fromCharCode(97 + Math.floor(i / 26))}word`);
+  const many = await validate([`[00:10] - A: ${words.join(' ')}.`, '[00:20] - B: Done.', ...words.map((w) => `@term ${w}: Meaning.`)]);
+  assert.equal(many.terms.length, 60);
+  assert.deepEqual((await validate(['[00:10] - A: Elephants.', '[00:20] - B: Done.'])).terms, []);
 });
 
 test('a claim never opens with "He" before anyone has been named', async () => {
@@ -190,4 +196,48 @@ test('one term spelled two ways is explained once', async () => {
     '@term open weights: Published parameters.', '@term open-weights: Published parameters.'
   ]);
   assert.deepEqual(result.terms.map((t) => t.term), ['open weights']);
+});
+
+test('an aside survives a plural or a hyphen the description spells differently', async () => {
+  const result = await validate([
+    '[00:10] - A: Early neural-networks used a sigmoid function.', '[00:20] - B: Lifting shifts the sum.',
+    '@term neural network: Layers of simple units.', '@term sigmoid functions: An S-shaped curve.', '@term lift: Only part of a word here.'
+  ]);
+  assert.deepEqual(result.terms.map((t) => t.term), ['neural network', 'sigmoid functions']);
+});
+
+test('a term agrees with the word in its capital: "Lean" the language is not "lean" the verb', async () => {
+  const { findTerm } = await load('../scripts/summary-validator.js');
+  assert.equal(findTerm('Others lean aggressively into agent swarms.', 'Lean'), null);
+  assert.equal(findTerm('Proofs are written in Lean today.', 'Lean').index, 22);
+  assert.equal(findTerm('They lean on Lean for proofs.', 'Lean').index, 13);
+  assert.equal(findTerm('It spits fire. Lava cools fast.', 'lava').index, 15);
+  assert.equal(findTerm('The Lava Hotel is full.', 'lava'), null);
+  assert.ok(findTerm('Early Neural-Networks were small.', 'neural network'));
+});
+
+test('an aside carries the moment its word is said, and needs no place in the summary', async () => {
+  const { validateSummary, parseTranscriptCues } = await load('../scripts/summary-validator.js');
+  const cues = parseTranscriptCues('[00:00] Hello there\n[00:10] One two three and then the Bastille\n[00:20] fell\n[05:00] The end');
+  const { terms, text } = validateSummary(['[00:00] - A: Hello.', '[00:20] - B: Fell.',
+    '@term [00:20] Bastille: A prison in Paris.', '@term [05:00] Enigma: Not in the captions as spelled.', '@term [59:00] Nowhere: Past the end.'
+  ].join('\n'), cues);
+  // Late in its caption, so a few seconds after the caption starts.
+  assert.deepEqual(terms.map((t) => [t.term, t.label]), [['Bastille', '00:17'], ['Enigma', '05:00']]);
+  assert.match(text, /\n@term \[00:17\] Bastille: A prison in Paris\./);
+});
+
+test('the overview of a long video brings asides for its own words', async () => {
+  const { addOverview } = await load('../scripts/overview-writer.js');
+  const point = { seconds: 10, label: '00:10', title: 'A', description: 'B.' };
+  const summary = { sections: [{ heading: null, points: [point] }], points: [point], terms: [{ term: 'Lean', explanation: 'A language.' }] };
+  await addOverview(summary, async () => ({ text: ['>Main point.', '>It moves past human-in-the-loop work in Lean. [00:10]',
+    '@term human-in-the-loop: A person approves each step.', '@term Lean: Again.', '@term swarm: Not in these lines.'].join('\n') }));
+  assert.deepEqual(summary.terms.map((t) => t.term), ['Lean', 'human-in-the-loop']);
+});
+
+test('speakers get an aside only when the title or description can say who they are', async () => {
+  const { composeSummaryPrompt } = await load('../scripts/constants.js');
+  assert.match(composeSummaryPrompt({ video: { title: 'A talk', description: '' } }), /For the people speaking, write one aside each/);
+  assert.match(composeSummaryPrompt({}), /Skip the people speaking\./);
 });

@@ -85,6 +85,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             sendResponse({ success: false, error: err.message });
         }
         return true;
+    } else if (request.action === "UPDATE_ASIDES") {
+        // The same summary, with its asides checked. Bound to the request that
+        // made it, so it never lands on another video or a newer summary.
+        updateAsides(request);
+        sendResponse({ success: true });
+        return true;
     } else if (request.action === "PROGRESS_UPDATE") {
         if (typeof isCurrentGeneration === 'function' && !isCurrentGeneration(request)) {
             sendResponse({ success: false, stale: true });

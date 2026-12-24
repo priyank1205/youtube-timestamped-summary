@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>YouTube Transcript Extractor Settings</title>
+  <!-- The panel's own styles, for the preview: what it shows is what the sidebar draws. -->
+  <link rel="stylesheet" href="../styles/content.css">
+  <link rel="stylesheet" href="../styles/skin-quiet.css">
+  <link rel="stylesheet" href="../styles/themes.css">
   <style>
     * {
       margin: 0;
@@ -2057,7 +2061,7 @@
     .bz-opts.c3 { grid-template-columns: repeat(3, 1fr); }
     .bz-opts.c2 { grid-template-columns: repeat(2, 1fr); max-width: 430px; }
     .bz-o {
-      position: relative; text-align: left; font: inherit; cursor: pointer;
+      display: flex; flex-direction: column; justify-content: flex-start; position: relative; text-align: left; font: inherit; cursor: pointer;
       padding: 12px 13px 13px; border-radius: 10px;
       background: #17171c; border: 1px solid #25252d;
       box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
@@ -2096,25 +2100,92 @@
     .bz-o .bz-half.lt i.hd { background: #9d9da4; width: 52%; }
 
 
-    /* design thumbnails: one mini panel each, drawn the way that skin draws */
-    .bz-o .bz-thumb.solo { display: block; height: 56px; padding: 0; }
-    .bz-o .bz-mini { display: flex; flex-direction: column; gap: 5px; height: 100%; padding: 9px 10px; background: #0f0f0f; }
-    .bz-o .bz-mini i { display: block; border-radius: 2px; }
-    .bz-o .bz-mini i.t { height: 5px; width: 46%; }
-    .bz-o .bz-mini i.r { height: 4px; width: 100%; background: #2c2c2c; }
-    .bz-o .bz-mini i.r.short { width: 68%; }
-    .bz-o .bz-mini.refined i.t { background: #d95a46; }
-    .bz-o .bz-mini.refined { gap: 7px; }
-    .bz-o .bz-mini.original i.t { background: linear-gradient(90deg, #ff2d2d, #ff8a3d); width: 70%; height: 7px; }
-    .bz-o .bz-mini.original i.r { background: #3a3a3a; }
-    .bz-o .bz-mini.original { gap: 4px; }
+    /* panel theme thumbnails: a main point and two times, finished the way that
+       theme finishes them */
+    .bz-o .bz-thumb.solo { display: block; height: 76px; padding: 0; }
+    .bz-o .bz-mini { display: flex; flex-direction: column; justify-content: center; gap: 7px; height: 100%; padding: 0 12px; background: #101013; --acc: #e0182d; --chip: #2a2a2f; --line: #37373d; --lead: #e8e8ec; }
+    .bz-o .bz-mini i { display: flex; align-items: center; gap: 7px; }
+    .bz-o .bz-mini i.t { height: 6px; width: 72%; border-radius: 2px; background: var(--lead); margin-bottom: 3px; }
+    .bz-o .bz-mini i.r::before { content: ''; width: 20px; height: 8px; border-radius: 9px; background: var(--chip); }
+    .bz-o .bz-mini i.r::after { content: ''; width: 50%; height: 4px; border-radius: 2px; background: var(--line); }
+    .bz-o .bz-mini i.on::before { background: var(--acc); }
+    .bz-o .bz-mini i.on::after { width: 38%; background: #8d8d96; }
+    .bz-o .bz-mini.glow { background: radial-gradient(90% 120% at 0 0, #38508f, transparent 75%), radial-gradient(80% 110% at 100% 0, #5d3a78, transparent 75%), #0e1018; --acc: #a9c4ff; --chip: #2b3040; --line: #394055; }
+    .bz-o .bz-mini.ink { background: #000; --acc: #fff; --chip: #555; --line: #5a5a5a; --lead: #fff; }
+    .bz-o .bz-mini.ink i.t { height: 10px; width: 82%; }
+    .bz-o .bz-mini.ink i.r:not(.on)::before { height: 4px; width: 14px; margin-right: 6px; border-radius: 2px; }
+    .bz-o .bz-mini.studio { background: linear-gradient(#303236 0 14px, #000 14px 15px, #191a1c 15px); padding-top: 14px; gap: 6px; --acc: #ff6a26; --chip: #08090a; --line: #3b3d42; }
+    .bz-o .bz-mini.studio i.t { height: 5px; margin-bottom: 2px; }
+    .bz-o .bz-mini.studio i.r::before { box-shadow: inset 0 1px 1px #000, 0 1px 0 rgba(255,255,255,0.09); }
+    .bz-o .bz-mini.studio i.on::before { box-shadow: 0 0 7px rgba(255,106,38,0.7); }
+    .bz-o .bz-mini.cards { background: #111112; padding: 0 10px; gap: 0; --acc: #f4f4f5; --chip: #37373b; --line: #434347; }
+    .bz-o .bz-mini.cards i.t { height: 5px; width: 60%; margin: 0 0 8px; }
+    .bz-o .bz-mini.cards i.r { height: 20px; padding: 0 7px; border: 1px solid #5c5c61; border-radius: 0 0 6px 6px; }
+    .bz-o .bz-mini.cards i.on { background: #1b1b1d; border-bottom-color: #2b2b2e; border-radius: 6px 6px 0 0; }
+    .bz-o .bz-mini.marker { background: #191919; --acc: var(--pen, #ffe23d); --chip: #333; --line: #3d3d3d; --lead: var(--pen, #ffe23d); }
+    .bz-o .bz-mini.marker i.t { height: 11px; }
 
-    /* ---- preview column: a faithful miniature of the real panel -----------
-       Every value below is measured off the rendered panel in dev/preview.html
-       and lifted from styles/skin-quiet.css and styles/content.css, so what is
-       drawn here is what the sidebar draws. Descriptions are collapsed in the
-       real panel too — the first row is shown open, and marked as the point
-       playing now, the way the panel looks while a video runs. */
+    /* Marker's pens: a row of caps, with the matching one first. */
+    .bz-pens { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 13px; border-radius: 10px; background: #17171c; border: 1px solid #25252d; }
+    .bz-pens[hidden] { display: none; }
+    .bz-pens-name { font-size: 12px; font-weight: 600; color: #c8c8d2; margin-right: 6px; }
+    .bz-pen { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 5px; border: 1px solid transparent; border-radius: 99px; background: none; color: #a6a6b0; font: 500 12px/1 inherit; font-family: inherit; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+    .bz-pen i { width: 20px; height: 20px; border-radius: 50%; background: var(--pen); box-shadow: inset 0 0 0 1px rgba(0,0,0,0.18); }
+    .bz-pen.match { padding-right: 13px; margin-right: 4px; background: #202027; }
+    .bz-pen.match i { background: conic-gradient(#ffe23d, #a4f05a, #5fe8e4, #8fcbff, #cdadff, #ff9ccf, #ffb951, #ffe23d); }
+    .bz-pen:hover { background: #26262e; }
+    .bz-pen[aria-checked="true"] { border-color: #fff; color: #fff; }
+
+    /* Live asides: where they come up, drawn as a small watch page each. */
+    .bz-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; margin-bottom: 6px; }
+    .bz-head .bz-k { margin: 0; }
+    .bz-switch { display: inline-flex; align-items: center; gap: 9px; margin: -8px -6px -8px 0; padding: 8px 6px; border: 0; border-radius: 8px; background: none; color: #a6a6b0; font: inherit; font-size: 12px; cursor: pointer; }
+    .bz-switch i { position: relative; width: 34px; height: 20px; border-radius: 99px; background: #33333c; box-shadow: inset 0 1px 2px rgba(0,0,0,0.4); transition: background .2s ease; }
+    .bz-switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #d6d6dc; box-shadow: 0 1px 3px rgba(0,0,0,0.5); transition: transform .25s cubic-bezier(.2,.8,.2,1), background .2s ease; }
+    .bz-switch[aria-checked="true"] i { background: var(--bz-hot); }
+    .bz-switch[aria-checked="true"] i::after { transform: translateX(14px); background: #fff; }
+    .bz-switch:hover { color: #fff; }
+    #asides { scroll-margin-top: 24px; }
+    #aside-choices { margin-top: 16px; }
+    #aside-choices[hidden], #aside-video[hidden] { display: none; }
+    .bz-sub { margin: 18px 0 10px; font-size: 12.25px; color: var(--bz-mid); }
+    #aside-style { max-width: none; }
+    /* The tick sits by the name: the corner is where these pictures say something. */
+    #asides .bz-o[aria-checked="true"]::after { top: 99px; right: 11px; }
+    #asides .bz-thumb { isolation: isolate; }
+
+    .bz-watch { position: relative; display: block; height: 100%; background: #101013; }
+    .bz-watch i { position: absolute; display: block; border-radius: 4px; }
+    .bz-watch .v { inset: 11px 38% 11px 10px; background: linear-gradient(150deg, #454f66, #2d2b3a 70%); z-index: 1; }
+    .bz-watch .p { inset: 11px 10px 11px 65%; background: #1b1b20; padding: 6px 5px; display: flex; flex-direction: column; gap: 4px; }
+    .bz-watch s { flex: none; height: 4px; border-radius: 2px; background: #3a3a43; }
+    .bz-watch s.on { background: #85858f; }
+    .bz-watch u { display: block; background: var(--bz-hot); border-radius: 3px; }
+    .bz-watch .v u { position: absolute; top: 5px; right: 5px; width: 22px; height: 8px; border-radius: 5px; }
+    .bz-watch .p u { height: 14px; }
+    .bz-watch.video .p u, .bz-watch.panel .v u { display: none; }
+    /* Adaptive goes to full screen and back, and its aside goes along. */
+    .bz-watch.adaptive .v { animation: bz-full 7s cubic-bezier(.3,0,.1,1) infinite; }
+    .bz-watch.adaptive .v u { animation: bz-word 7s ease infinite; }
+    .bz-watch.adaptive .p u { animation: bz-note 7s ease infinite; }
+    .bz-o:not([aria-checked="true"], :hover) .bz-watch.adaptive * { animation-play-state: paused; }
+    @keyframes bz-full { 0%, 40%, 95%, 100% { inset: 11px 38% 11px 10px; border-radius: 4px; } 52%, 84% { inset: 0; border-radius: 0; } }
+    @keyframes bz-word { 0%, 50%, 90%, 100% { opacity: 0; transform: translateY(-4px); } 58%, 82% { opacity: 1; transform: none; } }
+    @keyframes bz-note { 0%, 8% { height: 0; opacity: 0; margin-bottom: -4px; } 18%, 95% { height: 14px; opacity: 1; margin-bottom: 0; } 100% { height: 0; opacity: 0; margin-bottom: -4px; } }
+
+    .bz-clip { position: relative; display: block; height: 100%; background: linear-gradient(150deg, #454f66, #2d2b3a 70%); }
+    .bz-clip > u { position: absolute; top: 9px; right: 9px; width: 52px; height: 17px; border-radius: 9px; background: rgba(12,12,14,0.82); }
+    .bz-clip > u::before { content: ''; position: absolute; top: 6.500px; left: 9px; width: 34px; height: 4px; border-radius: 2px; background: #fff; }
+    .bz-clip.full > u { width: min(104px, 100% - 18px); overflow: hidden; height: 48px; border-radius: 7px; text-decoration: none; }
+    .bz-clip.full s { position: absolute; left: 9px; height: 3px; border-radius: 2px; background: #85858f; }
+    .bz-clip.full s:nth-child(1) { top: 17px; width: 84px; } .bz-clip.full s:nth-child(2) { top: 25px; width: 78px; } .bz-clip.full s:nth-child(3) { top: 33px; width: 46px; }
+    @media (prefers-reduced-motion: reduce) { .bz-watch.adaptive * { animation: none !important; } }
+    @media (max-width: 680px) { #aside-style { grid-template-columns: 1fr 1fr; } }
+
+    /* ---- preview column ----------------------------------------------------
+       The panel itself: its own markup and its own stylesheets (linked at the
+       top of this page), with nothing in it that can be pressed. The first
+       point is open and playing, the way the panel looks while a video runs. */
     .pane-aside {
       background: var(--bz-well); min-width: 0;
       box-shadow: inset 1px 0 0 #1a1a20, inset 4px 0 10px -8px #000;
@@ -2124,184 +2195,14 @@
        have scrolled away from is no preview. It travels with you instead. */
     .pane-stick { position: sticky; top: 34px; display: flex; flex-direction: column; }
     .bz-prevwrap { max-width: 412px; }
-
-    /* Refined skin (the default). The tokens are the --q-* ones in
-       styles/skin-quiet.css, so the miniature inherits that skin's decisions
-       rather than approximating them. */
-    .pv {
-      --s: #101013; --head: linear-gradient(#1a1a1e, #101013); --bd: rgba(255,255,255,0.1);
-      --dv: rgba(255,255,255,0.075); --chip: rgba(255,255,255,0.08);
-      --t1: #f4f4f6; --t2: #a8a8b1; --t3: #92929c; --body: #cacad2;
-      --acc: #e0182d; --acc-t: #ff7873; --on-acc: #ffffff;
-      background: var(--s); border: 1px solid var(--bd); border-radius: 14px;
-      overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.35);
-      /* The panel lives inside YouTube and inherits its stack, so the miniature
-         asks for the same one instead of the settings page's. */
-      font-family: Roboto, Arial, sans-serif; font-size: 13px;
-    }
-    .pv.lt {
-      --s: #ffffff; --head: #ffffff; --bd: rgba(20,20,40,0.13); --dv: rgba(20,20,40,0.09);
-      --chip: rgba(20,20,40,0.055);
-      --t1: #111114; --t2: #5b5b65; --t3: #686873; --body: #3b3b44;
-      --acc: #d3132a; --acc-t: #c00f23;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-    }
-
-    /* Header. Both skins draw the same four things (the extension's name, the
-       detail pill, copy and the collapse chevron) and only restyle them. */
-    .pv-head {
-      display: flex; align-items: center; min-height: 50px; box-sizing: border-box;
-      padding: 8px 6px 8px 14px; background: var(--head); border-bottom: 1px solid var(--dv);
-    }
-    .pv-head b { font-size: 13.5px; font-weight: 600; color: var(--t1); white-space: nowrap; }
-    .pv-chip {
-      display: inline-flex; align-items: center; gap: 5px; height: 26px; margin-left: 7px;
-      padding: 0 8px; border-radius: 999px; background: var(--chip); color: var(--t2);
-      font-size: 12px; font-weight: 500; white-space: nowrap;
-    }
-    .pv-chip svg { display: block; opacity: 0.65; }
-    .pv-bars { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 10px; }
-    .pv-bars i { width: 1.5px; height: 3px; border-radius: 0.5px; background: var(--acc-t); opacity: 0.35; }
-    .pv-bars i.on { height: 6px; opacity: 1; }
-    .pv-bars i.on:nth-child(2) { height: 10px; }
-    .pv-bars i.on:nth-child(3) { height: 5px; }
-    .pv-bars i.on:nth-child(4) { height: 9px; }
-    .pv-bars i.on:nth-child(5) { height: 7px; }
-    .pv-copy { margin-left: auto; padding: 0 4px; color: var(--t2); }
-    .pv-copy svg { display: block; }
-    .pv-collapse {
-      padding: 0 4px; font-size: 18px; line-height: 1; color: var(--t3); transform: rotate(-90deg);
-    }
-
-    .pv-list { padding: 0 0 12px; }
-
-    /* The overview: the main point, then a claim with the time it is said. */
-    .pv-over { padding: 18px 16px 16px; border-bottom: 1px solid var(--dv); }
-    .pv-over h4 {
-      margin: 0; font-size: 17px; line-height: 24px; font-weight: 600;
-      letter-spacing: -0.014em; color: var(--t1); text-wrap: balance;
-    }
-    .pv-over p { margin: 8px 0 0; font-size: 14px; line-height: 23px; color: var(--body); }
-    .pv-at {
-      padding: 2px 6px; border-radius: 999px; background: var(--chip); color: var(--t2);
-      font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; vertical-align: 1px;
-    }
-
-    .pv-sec {
-      font-size: 13px; line-height: 18px; font-weight: 600; color: var(--t2);
-      padding: 24px 16px 6px;
-    }
-    .pv-row { display: flex; align-items: center; padding: 12px 16px; position: relative; }
-    .pv-row + .pv-row, .pv-desc + .pv-row { border-top: 1px solid var(--dv); }
-    .pv-time {
-      position: relative; font-size: 12px; line-height: 22px; font-weight: 500; color: var(--body); background: var(--chip);
-      padding: 0 7px; border-radius: 999px; margin-right: 12px; min-width: 58px;
-      box-sizing: border-box; text-align: center; font-variant-numeric: tabular-nums; flex: 0 0 auto;
-    }
-    .pv-timetext { display: inline-block; }
-    /* The point playing right now, with a line showing progress through it:
-       the state the panel is in for most of a video. */
-    .pv-row.now .pv-time { background: var(--acc); color: var(--on-acc); }
-    /* Refined holds its hover affordance open on the current point: the play
-       glyph in, the digits nudged across. */
-    .pv-row.now .pv-time::before {
-      content: ''; position: absolute; left: 6px; top: 50%; width: 0; height: 0;
-      border-left: 5px solid currentColor;
-      border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent;
-      transform: translateY(-50%);
-    }
-    .pv-row.now .pv-timetext { transform: translateX(3px); }
-    .pv-row.now::after {
-      content: ''; position: absolute; left: 0; bottom: 0; height: 2px;
-      width: 38%; background: var(--acc);
-    }
-    .pv-t { font-size: 14px; font-weight: 500; color: var(--t1); line-height: normal; flex: 1; min-width: 0; }
-    /* One element for the expand control: Refined blanks the glyph and draws a
-       chevron over it, which is exactly what the skin does to .yt-expand-btn. */
-    .pv-plus { flex: 0 0 auto; font-size: 0; color: var(--t3); padding: 8px 10px; margin-left: 8px; }
-    .pv-plus::after {
-      content: ''; display: block; width: 7px; height: 7px;
-      border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor;
-      transform: rotate(45deg);
-    }
-    .pv-row.open .pv-plus::after { transform: rotate(-135deg); }
-    .pv-desc {
-      font-size: 13.5px; line-height: 21px; color: var(--body);
-      margin: 8px 16px 14px; padding: 1px 0 1px 12px; border-left: 2px solid var(--dv);
-    }
-    /* Not part of the panel — the rows are trimmed here, and this says by how
-       many, so the point count above still means something. */
-    .pv-more { padding: 14px 16px 0; font-size: 11px; color: var(--t3); }
-
-    /* Original skin — values from styles/content.css: a 16px shell on #0d0d0d
-       under a gradient header bar, rows as #1a1a1a cards on #333 at 8px, the
-       red time pill, and a section rule that is 12px/700 white at half opacity. */
-    .pv.classic { --s: #0d0d0d; --bd: #333; --dv: #333; --t1: #fff; --t2: #b0b0b0; --body: #d4d4d4; border-radius: 16px; }
-    .pv.classic .pv-head {
-      background: linear-gradient(135deg, #000 0%, #1a1a1a 100%);
-      border-bottom: 2px solid #591010; border-radius: 16px 16px 0 0;
-    }
-    .pv.classic .pv-head b { font-size: 13.5px; font-weight: 700; color: #fff; }
-    .pv.classic .pv-bars { display: none; }
-    .pv.classic .pv-chip {
-      height: 20px; gap: 4px; padding: 0 8px; border: 1px solid rgba(255,255,255,0.14);
-      font-size: 11px; color: #ededed;
-    }
-    .pv.classic .pv-collapse { font-size: 22px; font-weight: 700; color: #888; }
-    .pv.classic .pv-list { padding: 0 14px 14px; }
-    .pv.classic .pv-over { padding: 14px 0 12px; }
-    .pv.classic .pv-sec {
-      text-transform: uppercase;
-      font-size: 12px; font-weight: 700; color: rgba(255,255,255,0.5); letter-spacing: 0.5px;
-      padding: 8px 0; margin: 12px 0 8px; border-bottom: 1px solid #333;
-    }
-    .pv.classic .pv-row {
-      background: #1a1a1a; border: 1px solid #333; border-radius: 8px;
-      padding: 10px 14px; margin: 4px 0; overflow: hidden;
-    }
-    .pv.classic .pv-row + .pv-row, .pv.classic .pv-desc + .pv-row { border-top-color: #333; }
-    .pv.classic .pv-time {
-      font-size: 12px; font-weight: 700; color: #FF0033; background: rgba(255,0,51,0.2);
-      border-radius: 16px; padding: 4px 8px; margin-right: 8px; min-width: 0; text-align: left;
-    }
-    .pv.classic .pv-row.open .pv-time { background: rgba(255,0,51,0.2); color: #FF0033; }
-    .pv.classic .pv-row.now { background: #262626; border-color: #FF0033; box-shadow: none; }
-    .pv.classic .pv-row.now .pv-time { background: #FF0033; color: #fff; }
-    .pv.classic .pv-row.now .pv-time::before { display: none; }
-    .pv.classic .pv-row.now .pv-timetext { transform: none; }
-    .pv.classic .pv-row.now::after { height: 2px; background: #FF0033; opacity: 0.75; }
-    .pv.classic .pv-t { font-size: 14px; font-weight: 500; color: #fff; }
-    .pv.classic .pv-plus { font-size: 16px; font-weight: 700; color: #888; padding: 8px 12px; line-height: normal; }
-    .pv.classic .pv-plus::after { display: none; }
-    .pv.classic .pv-desc {
-      background: #262626; border: 1px solid #333; border-top: 0; border-radius: 0 0 6px 6px;
-      margin: 0 0 6px; padding: 12px 14px; font-size: 14px; line-height: 1.6; color: #c4bebe;
-    }
-    .pv.classic .pv-more { padding: 12px 0 0; margin-top: 8px; border-top: 1px solid #333; }
-
-    /* Original in light is not the dark panel lightened: content.css turns the
-       header into a solid red bar and drops the shell to grey with white cards
-       on top, the way YouTube's own light side panels work. */
-    .pv.classic.lt { --s: #f2f2f2; --bd: #dcdcdc; --dv: #d4d4d4; --t1: #0f0f0f; --t2: #5b5b5b; --body: #383838; }
-    .pv.classic.lt .pv-copy { color: #fff; }
-    .pv.classic.lt .pv-head { background: #e41d1d; border-bottom: 1px solid #d2d2d2; }
-    .pv.classic.lt .pv-head b { color: #fcfcfc; }
-    .pv.classic.lt .pv-collapse { color: #fcfcfc; }
-    .pv.classic.lt .pv-chip { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.35); color: #fff; }
-    .pv.classic.lt .pv-sec { color: rgba(0,0,0,0.5); border-bottom-color: #d4d4d4; }
-    .pv.classic.lt .pv-row { background: #fbfbfb; border-color: #e0e0e0; }
-    .pv.classic.lt .pv-row + .pv-row, .pv.classic.lt .pv-desc + .pv-row { border-top-color: #e0e0e0; }
-    .pv.classic.lt .pv-time { color: #FF0033; background: rgba(255,0,51,0.08); }
-    .pv.classic.lt .pv-t { color: #525151; }
-    .pv.classic.lt .pv-row.open { background: #f0e3e3; }
-    .pv.classic.lt .pv-row.open .pv-t { color: #473b3b; }
-    .pv.classic.lt .pv-row.now { background: #fff4f4; border-color: #cc0000; }
-    .pv.classic.lt .pv-row.now .pv-time { background: #cc0000; color: #fff; }
-    .pv.classic.lt .pv-row.now .pv-t { color: #0f0f0f; }
-    .pv.classic.lt .pv-row.now::after { background: #cc0000; }
-    .pv.classic.lt .pv-plus { color: #606060; }
-    .pv.classic.lt .pv-desc { background: #faf6f6; border-color: #e2cece; color: #515151; }
-    .pv.classic.lt .pv-more { border-top-color: #d4d4d4; }
+    .bz-prevwrap .yt-timestamps-container { margin: 0; }
+    .bz-prevwrap .yt-accordion-body { max-height: none !important; overflow: hidden !important; }
+    .bz-prevwrap .yt-section-header { position: relative; top: auto; }
+    /* Picking a theme should show the theme, not replay the panel's entrance. */
+    .bz-prevwrap * { animation: none !important; }
+    /* Not part of the panel: the points are trimmed here, and this says by how
+       many, so the count below still means something. */
+    .bz-more { margin: 10px 16px 0; font-size: 11px; color: var(--bz-faint); }
 
     .bz-cap { margin-top: auto; padding-top: 18px; max-width: 412px; font-size: 11.5px; color: var(--bz-faint); line-height: 1.55; }
     .bz-cap b { color: var(--bz-mid); font-weight: 600; }
@@ -2425,7 +2326,7 @@
       .stat-grid { grid-template-columns: 1fr; }
       .stat-hero { flex-direction: column; align-items: flex-start; gap: 18px; }
     }
-    @media (max-width: 680px) { .bz-opts.c3 { grid-template-columns: 1fr; } }
+    @media (max-width: 680px) { .bz-opts.c3 { grid-template-columns: 1fr; } #skin-options { grid-template-columns: 1fr 1fr; } }
   </style>
 
   <!-- ======================================================================
@@ -2919,9 +2820,90 @@
             <p class="bz-hint" id="detail-effect"></p>
           </div>
 
+          <div class="sec" id="asides">
+            <div class="bz-head">
+              <p class="bz-k">Live asides</p>
+              <button type="button" class="bz-switch" id="aside-switch" role="switch" aria-checked="true" aria-label="Live asides"><span>On</span><i></i></button>
+            </div>
+            <p class="bz-para">A short note on a name or word the video doesn't explain, right as it's said.</p>
+            <div id="aside-choices">
+              <div class="bz-opts c3" id="aside-place" role="radiogroup" aria-label="Where live asides appear">
+                <button type="button" class="bz-o" role="radio" data-place="adaptive" data-label="Adaptive" aria-checked="true">
+                  <span class="bz-thumb solo" aria-hidden="true"><span class="bz-watch adaptive"><i class="v"><u></u></i><i class="p"><s class="on"></s><u></u><s></s><s></s></i></span></span>
+                  <b>Adaptive</b><span>In the panel. On the video when you can't see the panel, as in full screen</span>
+                </button>
+                <button type="button" class="bz-o" role="radio" data-place="video" data-label="On the video" aria-checked="false">
+                  <span class="bz-thumb solo" aria-hidden="true"><span class="bz-watch video"><i class="v"><u></u></i><i class="p"><s class="on"></s><u></u><s></s><s></s></i></span></span>
+                  <b>On the video</b><span>In the top right corner</span>
+                </button>
+                <button type="button" class="bz-o" role="radio" data-place="panel" data-label="In the panel" aria-checked="false">
+                  <span class="bz-thumb solo" aria-hidden="true"><span class="bz-watch panel"><i class="v"><u></u></i><i class="p"><s class="on"></s><u></u><s></s><s></s></i></span></span>
+                  <b>In the panel</b><span>Inside the point that is playing</span>
+                </button>
+              </div>
+              <!-- Only where an aside can land on the video. -->
+              <div id="aside-video">
+                <p class="bz-sub" id="aside-style-name">When it's on the video, show</p>
+                <div class="bz-opts c2" id="aside-style" role="radiogroup" aria-labelledby="aside-style-name">
+                  <button type="button" class="bz-o" role="radio" data-style="word" data-label="Just the word" aria-checked="true">
+                    <span class="bz-thumb solo" aria-hidden="true"><span class="bz-clip word"><u></u></span></span>
+                    <b>Just the word</b><span>Point at it to read the rest. Click to pause the video while you read</span>
+                  </button>
+                  <button type="button" class="bz-o" role="radio" data-style="full" data-label="The full aside" aria-checked="false">
+                    <span class="bz-thumb solo" aria-hidden="true"><span class="bz-clip full"><u><s></s><s></s><s></s></u></span></span>
+                    <b>The full aside</b><span>Opens by itself and leaves once there was time to read it</span>
+                  </button>
+                </div>
+                <p class="bz-hint">Missed one? Pause the video and the last one comes back.</p>
+              </div>
+            </div>
+          </div>
+
           <div class="sec">
             <p class="bz-k">Theme</p>
-            <div class="bz-opts c3" id="theme-options" role="radiogroup" aria-label="Panel theme">
+            <div class="bz-opts c3" id="skin-options" role="radiogroup" aria-label="Panel theme">
+              <button type="button" class="bz-o" role="radio" data-skin="quiet" data-label="Refined" aria-checked="true">
+                <span class="bz-thumb solo" aria-hidden="true"><span class="bz-mini refined"><i class="t"></i><i class="r on"></i><i class="r"></i></span></span>
+                <b>Refined</b><span>The standard look, with one red</span>
+              </button>
+              <button type="button" class="bz-o" role="radio" data-skin="glow" data-label="Glow" aria-checked="false">
+                <span class="bz-thumb solo" aria-hidden="true"><span class="bz-mini glow"><i class="t"></i><i class="r on"></i><i class="r"></i></span></span>
+                <b>Glow</b><span>Takes its color from each video</span>
+              </button>
+              <button type="button" class="bz-o" role="radio" data-skin="ink" data-label="Ink" aria-checked="false">
+                <span class="bz-thumb solo" aria-hidden="true"><span class="bz-mini ink"><i class="t"></i><i class="r on"></i><i class="r"></i></span></span>
+                <b>Ink</b><span>Black, white and big type</span>
+              </button>
+              <button type="button" class="bz-o" role="radio" data-skin="studio" data-label="Studio" aria-checked="false">
+                <span class="bz-thumb solo" aria-hidden="true"><span class="bz-mini studio"><i class="t"></i><i class="r on"></i><i class="r"></i></span></span>
+                <b>Studio</b><span>Raised keys and one orange light</span>
+              </button>
+              <button type="button" class="bz-o" role="radio" data-skin="cards" data-label="Cards" aria-checked="false">
+                <span class="bz-thumb solo" aria-hidden="true"><span class="bz-mini cards"><i class="t"></i><i class="r on"></i><i class="r"></i></span></span>
+                <b>Cards</b><span>A fine outline around every section</span>
+              </button>
+              <button type="button" class="bz-o" role="radio" data-skin="marker" data-label="Marker" aria-checked="false">
+                <span class="bz-thumb solo" aria-hidden="true"><span class="bz-mini marker"><i class="t"></i><i class="r on"></i><i class="r"></i></span></span>
+                <b>Marker</b><span>A highlighter on what matters</span>
+              </button>
+            </div>
+            <!-- Only for Marker, the one theme with something more to choose. -->
+            <div class="bz-pens" id="pen-options" role="radiogroup" aria-label="Marker pen" hidden>
+              <span class="bz-pens-name">Pen</span>
+              <button type="button" class="bz-pen match" role="radio" data-pen="video" data-label="Match the video" aria-checked="true"><i></i><span>Match the video</span></button>
+              <button type="button" class="bz-pen" role="radio" data-pen="yellow" data-label="Yellow" aria-label="Yellow" title="Yellow" aria-checked="false"><i style="--pen:#ffe23d"></i></button>
+              <button type="button" class="bz-pen" role="radio" data-pen="green" data-label="Green" aria-label="Green" title="Green" aria-checked="false"><i style="--pen:#a4f05a"></i></button>
+              <button type="button" class="bz-pen" role="radio" data-pen="pink" data-label="Pink" aria-label="Pink" title="Pink" aria-checked="false"><i style="--pen:#ff9ccf"></i></button>
+              <button type="button" class="bz-pen" role="radio" data-pen="orange" data-label="Orange" aria-label="Orange" title="Orange" aria-checked="false"><i style="--pen:#ffb951"></i></button>
+              <button type="button" class="bz-pen" role="radio" data-pen="aqua" data-label="Aqua" aria-label="Aqua" title="Aqua" aria-checked="false"><i style="--pen:#5fe8e4"></i></button>
+              <button type="button" class="bz-pen" role="radio" data-pen="lilac" data-label="Lilac" aria-label="Lilac" title="Lilac" aria-checked="false"><i style="--pen:#cdadff"></i></button>
+            </div>
+            <p class="bz-hint">Every theme shows the same summary and has a light and a dark version. Open YouTube tabs change right away.</p>
+          </div>
+
+          <div class="sec">
+            <p class="bz-k">Light or dark</p>
+            <div class="bz-opts c3" id="theme-options" role="radiogroup" aria-label="Light or dark">
               <button type="button" class="bz-o" role="radio" data-theme="system" data-label="Auto" aria-checked="true">
                 <span class="bz-thumb" aria-hidden="true"><span class="bz-half lt"><i class="hd"></i><i></i><i></i></span><span class="bz-half dk"><i class="hd"></i><i></i><i></i></span></span>
                 <b>Auto</b><span>Follows YouTube</span>
@@ -2935,30 +2917,7 @@
                 <b>Dark</b><span>Always dark</span>
               </button>
             </div>
-            <p class="bz-hint">Auto matches whatever theme YouTube is in, and follows it when you switch.</p>
-          </div>
-
-          <div class="sec">
-            <p class="bz-k">Design</p>
-            <div class="bz-opts c2" id="skin-options" role="radiogroup" aria-label="Panel design">
-              <button type="button" class="bz-o" role="radio" data-skin="quiet" data-label="Refined" aria-checked="true">
-                <span class="bz-thumb solo" aria-hidden="true">
-                  <span class="bz-mini refined">
-                    <i class="t"></i><i class="r"></i><i class="r short"></i><i class="r"></i>
-                  </span>
-                </span>
-                <b>Refined</b><span>One accent colour, more space between things</span>
-              </button>
-              <button type="button" class="bz-o" role="radio" data-skin="classic" data-label="Original" aria-checked="false">
-                <span class="bz-thumb solo" aria-hidden="true">
-                  <span class="bz-mini original">
-                    <i class="t"></i><i class="r"></i><i class="r short"></i><i class="r"></i>
-                  </span>
-                </span>
-                <b>Original</b><span>The first design, with more colour and motion</span>
-              </button>
-            </div>
-            <p class="bz-hint">Refined is the current design. Original is kept for anyone who preferred it, and both show the same summary.</p>
+            <p class="bz-hint">Auto matches whatever YouTube is in, and follows it when you switch.</p>
           </div>
         </div>
 

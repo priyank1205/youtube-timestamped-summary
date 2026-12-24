@@ -319,3 +319,71 @@ test('uses captions arriving during failed URL requests', async () => {
   env.context.window[Symbol.for('yt-transcript-ext.caption-capture')] = { read: () => entries };
   assert.equal((await env.read()).success, true);
 });
+
+// A player that answers only its own requests, as YouTube's does: nothing is
+// captured until CC goes on, and fetching a track's URL returns nothing.
+function player({ on = false, ad = false, loads = true, onLoad } = {}) {
+  const env = setup({ fetch: async () => reply('') });
+  const state = { on, ad, entries: [], toggles: 0, playing: 1, sticky: 'as it was', covered: 0, shown: false };
+  const element = {
+    getPlayerResponse: () => env.response, getOption: () => undefined,
+    classList: { contains: (name) => name === 'ad-showing' && state.ad },
+    getPlayerState: () => state.playing,
+    isSubtitlesOn: () => state.on,
+    toggleSubtitles() {
+      state.toggles++; state.on = !state.on; state.sticky = String(state.on);
+      if (state.on && !state.covered) state.shown = true;
+      if (state.on && !state.ad && loads) setTimeout(() => {
+        state.entries.push({ videoId: id, languageCode: 'en', body: JSON.stringify(payload) });
+        onLoad?.(env);
+      }, 20);
+    }
+  };
+  Object.assign(env.context.document, {
+    getElementById: () => element,
+    createElement: () => ({ remove: () => { state.covered--; } }),
+    head: { append: () => { state.covered++; } }
+  });
+  env.context.localStorage = {
+    getItem: () => state.sticky, setItem: (_, value) => { state.sticky = value; }, removeItem: () => { state.sticky = null; }
+  };
+  env.context.window[Symbol.for('yt-transcript-ext.caption-capture')] = { read: () => state.entries };
+  return { ...env, state };
+}
+
+for (const on of [false, true]) {
+  test(`captions are loaded without a click and CC is left ${on ? 'on' : 'off'}, as it was`, async () => {
+    const { state, read, calls } = player({ on });
+    assert.equal((await read()).data, '[0:01] Hello world\n');
+    assert.equal(state.on, on);
+    assert.equal(state.sticky, 'as it was');
+    assert.equal(state.covered, 0);
+    assert.equal(state.shown, false, 'no caption text may flash over the video');
+    assert.equal(calls.length, 0);
+  });
+}
+
+test("during an ad CC is the ad's, so the captions wait for it to end", async () => {
+  const { state, read } = player({ ad: true });
+  setTimeout(() => { state.ad = false; }, 150);
+  const result = read();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(state.toggles, 0);
+  assert.equal((await result).success, true);
+  assert.equal(state.on, false);
+});
+
+test('CC is put back even when the page moves to another video meanwhile', async () => {
+  const { state, read } = player({ onLoad: (env) => env.listeners.get('yt-navigate-start')() });
+  assert.equal((await read()).code, 'video_changed');
+  assert.equal(state.on, false);
+  assert.equal(state.sticky, 'as it was');
+  assert.equal(state.covered, 0);
+});
+
+test('a video that has not been played yet says so instead of a dead end', async () => {
+  const { state, read } = player();
+  state.playing = 5;
+  assert.equal((await read()).code, 'captions_unplayed');
+  assert.equal(state.toggles, 0);
+});

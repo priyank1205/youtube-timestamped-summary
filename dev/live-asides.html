@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" dark><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Live asides</title>
+<!-- Live asides as they ship (scripts/live-asides.js) beside a real YouTube video,
+     with the choices from settings on top. Serve the repo root and open
+     /dev/live-asides.html (?s=lex for the long one, ?place=, ?style=). Not shipped. -->
+<link rel="stylesheet" href="../styles/content.css"><link rel="stylesheet" href="../styles/live-asides.css"><link rel="stylesheet" href="../styles/skin-quiet.css"><link rel="stylesheet" href="../styles/themes.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f0f0f; color: #f1f1f1; font: 14px/20px Roboto, system-ui, sans-serif; }
+  html:not([dark]) body { background: #fff; color: #0f0f0f; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 24px; }
+  .bar :is(button, select) { height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: rgba(128,128,128,.2); color: inherit; font: 500 14px system-ui, sans-serif; cursor: pointer; }
+  .bar #next { background: #f1f1f1; color: #0f0f0f; }
+  html:not([dark]) .bar #next { background: #0f0f0f; color: #fff; }
+  .ways { display: flex; gap: 4px; padding: 0 24px; overflow-x: auto; scrollbar-width: none; }
+  .ways button { flex: none; height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: none; color: inherit; opacity: .75; font: 500 14px system-ui, sans-serif; cursor: pointer; }
+  .ways button[aria-pressed=true] { opacity: 1; background: rgba(128,128,128,.28); }
+  
+  main { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr) 402px; gap: 24px; padding: 0 24px 24px; max-width: 1700px; }
+  .screen { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; }
+  .screen:fullscreen, .filled .screen { border-radius: 0; }
+  .filled .screen { position: fixed; inset: 0; z-index: 100; aspect-ratio: auto; }
+  .filled body { overflow: hidden; }
+  #leave { display: none; position: absolute; top: 32px; left: 32px; height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: rgba(18,18,20,.8); color: #fff; font: 500 14px system-ui, sans-serif; cursor: pointer; }
+  .filled #leave { display: block; }
+  .screen iframe { width: 100%; height: 100%; border: 0; display: block; }
+  h1 { margin: 14px 0 0; font: 600 20px/28px Roboto, system-ui, sans-serif; }
+  @media (max-width: 1000px) { main { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 12px 24px; } .bar { padding: 12px; } .ways { padding: 0 12px; }  h1 { display: none; } }
+</style></head><body>
+<div class="bar">
+  <button id="next">Skip to the next aside</button>
+  <select id="which" aria-label="Video"><option value="french">French Revolution, 6 min</option><option value="lex">Lex Fridman #507, 2.5 hours</option></select>
+  <select id="look" aria-label="Theme"><option value="glow">Glow</option><option value="quiet">Refined</option><option value="ink">Ink</option><option value="studio">Studio</option><option value="cards">Cards</option><option value="marker">Marker</option></select>
+  <button id="mode">Light or dark</button>
+  <button id="full">Full screen</button>
+</div>
+<div class="ways" id="ways" role="group" aria-label="Live asides"></div>
+<main><div><div class="screen" id="movie_player"><div id="yt"></div><button id="leave">Leave full screen</button></div><h1 id="title"></h1></div><div id="secondary"></div></main>
+<script src="live-asides-data.js"></script>
+<script>
+  const query = new URLSearchParams(location.search);
+  const pick = ASIDE_DEMOS[query.get('s')] ? query.get('s') : 'french';
+  const demo = ASIDE_DEMOS[pick];
+  // The panel reads the video's id from the address, as on YouTube.
+  if (query.get('v') !== demo.id) { query.set('v', demo.id); history.replaceState(null, '', `?${query}`); }
+  const prefs = { skin: query.get('skin') || 'glow', theme: 'system', summaryLength: demo.length, providerReady: true,
+    asidePlace: query.get('place') || 'adaptive', asideStyle: query.get('style') || 'word', asideMet: query.has('met') };
+  window.chrome = { runtime: { lastError: null, onMessage: { addListener() {} }, sendMessage: (msg, cb) => setTimeout(() => {
+    if (msg.action === 'SET_PANEL_PREF') { prefs[msg.name] = msg.value; drawChoices(); }
+    if (msg.action === 'OPEN_OPTIONS') open('../options/options.html#asides');
+    cb?.(msg.action === 'GET_PANEL_PREFS' ? { ...prefs } : null);
+  }) } };
+
+  // Stands in for YouTube's own <video>, which a page around the embedded player can't reach.
+  let player = null;
+  const video = document.createElement('video');
+  const read = (name, fallback) => { try { return player?.[name]?.() ?? fallback; } catch { return fallback; } };
+  Object.defineProperties(video, {
+    currentTime: { get: () => read('getCurrentTime', 0), set: (t) => { player?.seekTo?.(t, true); } },
+    duration: { get: () => demo.seconds }, readyState: { get: () => 4 },
+    paused: { get: () => ![1, 3].includes(read('getPlayerState', -1)) }, playbackRate: { get: () => read('getPlaybackRate', 1) }
+  });
+  video.play = async () => { player?.playVideo?.(); };
+  video.pause = () => { player?.pauseVideo?.(); };
+  video.hidden = true;
+  document.getElementById('movie_player').append(video);
+  let wasPaused = true;
+  setInterval(() => {
+    if (!player?.getCurrentTime) return;
+    if (video.paused !== wasPaused) { wasPaused = video.paused; video.dispatchEvent(new Event(wasPaused ? 'pause' : 'play')); }
+    if (!wasPaused) video.dispatchEvent(new Event('timeupdate'));
+  }, 150);
+  window.onYouTubeIframeAPIReady = () => {
+    const p = new YT.Player('yt', { videoId: demo.id, playerVars: { rel: 0, playsinline: 1, fs: 0 }, events: { onReady: () => { player = p; }, onError: (e) => { document.getElementById('title').textContent = `YouTube could not play this here (error ${e.data}).`; } } });
+  };
+</script>
+<script src="https://www.youtube.com/iframe_api" async></script>
+<script src="../scripts/short-version.js"></script><script src="../scripts/live-view.js"></script><script src="../scripts/video-color.js"></script><script src="../scripts/live-asides.js"></script><script src="../scripts/ui-builder.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  $('title').textContent = demo.title; $('which').value = pick; $('look').value = prefs.skin;
+  setPanelSkinPref(prefs.skin);
+  injectSidebar($('secondary'));
+  const PLACES = { adaptive: 'Adaptive', video: 'On the video', panel: 'In the panel', off: 'Off' };
+  const STYLES = { word: 'Just the word', full: 'Full aside' };
+  function drawChoices() {
+    const row = (map, key) => Object.entries(map).map(([value, name]) => {
+      const button = document.createElement('button');
+      button.textContent = name;
+      button.setAttribute('aria-pressed', prefs[key] === value);
+      button.onclick = () => { prefs[key] = value; query.set(key === 'asidePlace' ? 'place' : 'style', value); history.replaceState(null, '', `?${query}`); applyPanelPrefs({ ...prefs }); drawChoices(); };
+      return button;
+    });
+    const gap = document.createElement('span'); gap.style.width = '20px';
+    $('ways').replaceChildren(...row(PLACES, 'asidePlace'), gap, ...(['adaptive', 'video'].includes(prefs.asidePlace) ? row(STYLES, 'asideStyle') : []));
+  }
+  drawChoices();
+  const terms = readSummary(demo.text).terms.filter((t) => t.sec).sort((a, b) => a.sec - b.sec);
+  setTimeout(() => renderTimestampsUI(demo.text, { videoId: demo.id, requestId: 'demo', length: demo.length, durationMinutes: demo.seconds / 60, writer: 'demo' }), 300);
+  $('next').onclick = () => { const to = terms.find((t) => t.sec > video.currentTime + 5) || terms[0]; video.currentTime = Math.max(0, to.sec - 4); video.play(); };
+  $('which').onchange = (e) => { location.search = `?s=${e.target.value}&skin=${prefs.skin}&place=${prefs.asidePlace}&style=${prefs.asideStyle}`; };
+  $('look').onchange = (e) => { prefs.skin = e.target.value; applyPanelPrefs({ ...prefs }); };
+  // The embedded player can only put itself in full screen; on YouTube the page goes along.
+  // Where full screen isn't allowed (the app's Browser pane), it fills the window.
+  const fill = (on) => { document.documentElement.classList.toggle('filled', on); document.dispatchEvent(new Event('fullscreenchange')); };
+  $('full').onclick = () => {
+    document.getElementById('movie_player').requestFullscreen().catch(() => {});
+    setTimeout(() => { if (!document.fullscreenElement) fill(true); }, 500);
+  };
+  $('leave').onclick = () => fill(false);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fill(false); });
+  $('mode').onclick = () => { const dark = document.documentElement.toggleAttribute('dark'); setPanelThemePref(dark ? 'dark' : 'light'); };
+  if (query.get('theme') === 'light') $('mode').click();
+</script></body></html>

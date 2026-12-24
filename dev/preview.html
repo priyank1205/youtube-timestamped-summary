@@ -5,7 +5,7 @@
 <title>Panel dev preview</title>
 <!--
   Dev harness for the in-page panel: stubs the chrome.* APIs and loads the real
-  ui-builder.js + both skins' CSS, so panel design work can be previewed and
+  ui-builder.js + every theme's CSS, so panel design work can be previewed and
   interacted with in a plain browser tab (no extension reload loop).
   Serve the repo root (e.g. the "options-page" launch config) and open
   /dev/preview.html. Not shipped: dev/ is not referenced by the manifest.
@@ -28,8 +28,7 @@
 <div id="toolbar">
   <button id="t-dark">Dark</button>
   <button id="t-light">Light</button>
-  <button id="t-classic">Classic</button>
-  <button id="t-quiet">Quiet</button>
+  <select id="t-look" aria-label="Theme"><option value="quiet">Refined</option><option value="glow">Glow</option><option value="ink">Ink</option><option value="studio">Studio</option><option value="cards">Cards</option><option value="marker">Marker</option></select>
   <button id="t-reset">Reset panel</button>
 </div>
 <div id="transport">
@@ -77,6 +76,10 @@
     '@term Cold War: The long standoff between the US and the Soviet Union, from about 1947 to 1991.',
     '@term soft power: Getting other countries on your side through culture, ideas and values instead of force or money.',
     '@term exchange rates: What one currency is worth in another, such as how many rupees you get for a dollar.',
+    '@term manufacturing output: How much a country makes in its factories, measured by value.',
+    '@term defence: Industries that make weapons, aircraft and equipment for armed forces.',
+    '@term consumer technology: Devices and apps sold to ordinary people, such as phones and laptops.',
+    '@term culture: The films, music, food, faith and ideas a country is known for abroad.',
     '@term supply chains: All the steps and companies a product passes through, from raw material to the shop.'
   ].join('\n');
 
@@ -164,11 +167,15 @@
   };
 </script>
 <link rel="stylesheet" href="../styles/content.css">
+<link rel="stylesheet" href="../styles/live-asides.css">
 <link rel="stylesheet" href="../styles/skin-quiet.css">
+<link rel="stylesheet" href="../styles/themes.css">
 <!-- YouTube serves Roboto on its own pages; the harness has to fetch it. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
 <script src="../scripts/short-version.js"></script>
 <script src="../scripts/live-view.js"></script>
+<script src="../scripts/video-color.js"></script>
+<script src="../scripts/live-asides.js"></script>
 <script src="../scripts/ui-builder.js"></script>
 <script src="generating.js"></script>
 <script>
@@ -178,7 +185,7 @@
     document.getElementById('secondary').style.width = previewWidth + 'px';
   }
   // ?bare=1 drops the harness controls and draws a summary straight away;
-  // ?bare=start stops at the start panel. With theme=light, skin=classic or
+  // ?bare=start stops at the start panel. With theme=light, skin=glow (or ink, studio, cards, marker) or
   // error=1 (the run fails), any state can be opened from one address.
   const query = new URLSearchParams(location.search);
   if (query.get('skin')) window.__prefs.skin = query.get('skin');
@@ -198,13 +205,10 @@
     document.documentElement.removeAttribute('dark');
     setPanelThemePref('light');
   };
-  document.getElementById('t-classic').onclick = () => {
-    window.__prefs.skin = 'classic';
-    setPanelSkinPref('classic');
-  };
-  document.getElementById('t-quiet').onclick = () => {
-    window.__prefs.skin = 'quiet';
-    setPanelSkinPref('quiet');
+  document.getElementById('t-look').value = window.__prefs.skin;
+  document.getElementById('t-look').onchange = (e) => {
+    window.__prefs.skin = e.target.value;
+    setPanelSkinPref(e.target.value);
   };
   // --- stub player ----------------------------------------------------------
   // Keep the regular media events so row jumps, scrubs and the short version all move the same clock, including while paused.
