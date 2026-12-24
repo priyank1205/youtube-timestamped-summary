@@ -9,6 +9,8 @@ section under the new version number when you release.
 
 ## Unreleased
 
+## 1.14.0 — 2026-12-24
+
 ### Added
 
 - **Switch to another AI when one can't write the summary.** Whether it hit its
