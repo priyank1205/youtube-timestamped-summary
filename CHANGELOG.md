@@ -9,6 +9,8 @@ section under the new version number when you release.
 
 ## Unreleased
 
+## 1.12.1 — 2026-12-24
+
 ### Fixed
 
 - **Section names sit properly at the top of the list.** While you scrolled, the
