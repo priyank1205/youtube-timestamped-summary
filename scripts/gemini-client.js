@@ -4,21 +4,18 @@ import { LLMClient } from './llm-client.js';
 
 // Import constants + the prompt composer
 import CONSTANTS, { composeSummaryPrompt, outputBudgetFor } from './constants.js';
-import { apiError, codeForStatus, ERROR_CODES } from './errors.js';
+import { apiError, codeForStatus, ERROR_CODES, replyError } from './errors.js';
 
-// The panel's copy is the category's; Google's own words ("The model is
-// overloaded", "Deadline expired", ...) go into Copy details, since they are
-// what tell a busy model from a request that is too slow for it.
+// Google's own words ("The model is overloaded", "Deadline expired", ...) travel
+// with the error, since they are what tell a busy model from a request that is
+// too slow for it. A 429 names the quota that ran out: one counted per day is
+// gone until midnight Pacific time, and asking again in a minute won't help.
 function geminiError(status, error) {
-  let message;
-  if (status === 400) message = 'Invalid API key. Please check your settings.';
-  else if (status === 403) message = 'API key expired or unauthorized. Please check your settings.';
-  else if (status === 429) message = 'Rate limit exceeded. Please try again later.';
-  else if (status >= 500) message = 'Gemini service unavailable. Please try again later.';
-  else message = error?.message || `Gemini API error: ${status}`;
-  const said = [error?.status, error?.message].filter(Boolean).join(': ');
-  if (said && !message.includes(said)) message = `${message} (${said})`;
-  return apiError(codeForStatus(status), message, status);
+  const quotas = (Array.isArray(error?.details) ? error.details : [])
+    .flatMap((detail) => detail?.violations || []).map((violation) => String(violation?.quotaId || ''));
+  const daily = status === 429 && quotas.some((id) => /PerDay/i.test(id));
+  return replyError('Gemini', status, [error?.status, error?.message].filter(Boolean).join(': '),
+    daily ? { limit: { allowance: 'daily', resets: 'at midnight Pacific time' } } : {});
 }
 
 // Server-sent events from streamGenerateContent?alt=sse: one JSON object per

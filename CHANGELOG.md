@@ -9,6 +9,38 @@ section under the new version number when you release.
 
 ## Unreleased
 
+### Added
+
+- **Switch to another AI when one can't write the summary.** Whether it hit its
+  limit, is busy, was signed out or didn't answer, the panel lists the other AIs
+  you have set up, under **Summaries written by**. Pick one and it starts
+  writing straight away. It is the same choice as in settings, so it stays until
+  you change it. If a limit was reached and no other AI is set up, **Add another
+  AI** opens settings.
+- **Every error comes with the button that fixes it.** **Play and try again** when
+  the video has to start first, **Refresh page** when that is what helps, **Try
+  Standard** or **Try Brief** when a summary was cut off, and **Check the key** or
+  **Pick a model**, which open that AI's own card in settings.
+
+### Changed
+
+- **Google Gemini is now called Gemini API**, so it can't be mistaken for the
+  Gemini subscription.
+
+### Fixed
+
+- **A used-up plan now says so.** When your Claude, ChatGPT or Gemini plan ran out,
+  the panel could say only "Something went wrong". It now names the plan and says
+  when the allowance comes back, if the AI said. It also stops at once instead of
+  trying a used-up plan again.
+- **Errors give the real reason, and name the AI.** A signed-out subscription was
+  told its API key was wrong. An empty API account and Gemini's daily free
+  allowance both read as a short rate limit. A video too long for the model, or a
+  model that was retired, could read as a bad key or a wrong address. Each now
+  says what it is, and a reason the panel doesn't know is quoted as it came.
+- **ChatGPT's own error messages reach the panel.** The helper was reading them
+  from the wrong place. Rerun `bash native-host/install.sh` to get this one.
+
 ## 1.13.0 — 2026-12-24
 
 ### Added

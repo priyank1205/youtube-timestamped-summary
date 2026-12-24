@@ -59,7 +59,7 @@ Two boundaries worth keeping:
 
 - **API keys never enter a content script.** The page side asks the background
   for display preferences and one boolean saying whether a provider is
-  configured. Keep it that way.
+  configured, and is told the names of your AIs when one fails. Keep it that way.
 - **Model output is untrusted text.** It reaches the DOM through `textContent`
   or created text nodes, never `innerHTML`. The same goes for provider error
   strings and custom provider names.

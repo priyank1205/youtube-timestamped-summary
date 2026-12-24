@@ -1465,13 +1465,14 @@ function isCurrentGeneration(message) {
 // Tell the background to stop the generation this panel started. Used by the UI
 // timeout and by navigating away — without it, the panel's own timeout left the
 // provider call running, free to overlap the next attempt.
-function cancelActiveRequest(reason) {
+function cancelActiveRequest(reason, onAnswer) {
     if (!_activeRequest) return;
     const { id, videoId } = _activeRequest;
     _activeRequest = null;
     try {
-        chrome.runtime.sendMessage({ action: 'CANCEL_ANALYSIS', requestId: id, videoId, reason }, () => {
+        chrome.runtime.sendMessage({ action: 'CANCEL_ANALYSIS', requestId: id, videoId, reason }, (res) => {
             void chrome.runtime.lastError;   // the worker may already be gone
+            onAnswer?.(res);
         });
     } catch { /* extension context invalidated */ }
 }
@@ -1485,8 +1486,10 @@ function noteAnalysisProgress() {
     if (typeof _noteAnalysisProgress === 'function') _noteAnalysisProgress();
 }
 
-// Run the transcript -> summary analysis flow (used when at least one API key is set)
-function runAnalysis() {
+// Run the transcript -> summary analysis flow (used when at least one API key is set).
+// `writer` is an AI picked on the error card; otherwise settings decide.
+// `level` is a shorter detail level tried once, which doesn't become the default.
+function runAnalysis({ writer, level } = {}) {
     // One generation at a time: a second click, or a Try again racing a slow
     // response, must not start work whose result would arrive out of order.
     if (_activeRequest) return;
@@ -1515,9 +1518,12 @@ function runAnalysis() {
                     if (resolved) return;
                     resolved = true;
                     _noteAnalysisProgress = null;
-                    // Stop the provider call too, not just the waiting.
-                    cancelActiveRequest('timeout');
-                    resolve({ success: false, error: LOCAL_ERRORS.timeout });
+                    // Stop the provider call too, not just the waiting. The
+                    // answer says which AI went quiet and who could take over;
+                    // a background that is gone too gets a second to give it.
+                    const fail = (error) => resolve({ success: false, error: error || LOCAL_ERRORS.timeout });
+                    cancelActiveRequest('timeout', (res) => fail(res?.error));
+                    setTimeout(fail, 1000);
                 }, idleTimeout);
             };
             arm();
@@ -1527,7 +1533,8 @@ function runAnalysis() {
                 action: "START_ANALYSIS",
                 length: length,
                 videoId: request.videoId,
-                requestId: request.id
+                requestId: request.id,
+                ...(writer ? { writer } : {})
             }, (res) => {
                 if (resolved) return;
                 resolved = true;
@@ -1547,10 +1554,10 @@ function runAnalysis() {
         try {
             // Use the level selected in the chip; fall back to the last known
             // stored default.
-            const length = _pendingDetail || _panelPrefs.summaryLength || 'standard';
+            const length = level || _pendingDetail || _panelPrefs.summaryLength || 'standard';
             // Generating commits this level as the new sticky default, so the next
             // video opens on it. The summary's own badge reads the request, not this.
-            writePanelPref('summaryLength', length);
+            if (!level) writePanelPref('summaryLength', length);
 
             const result = await sendAnalysis(length);
 
@@ -1635,19 +1642,21 @@ function refreshGenerateButtonMode() {
 const LOCAL_ERRORS = {
     timeout: {
         code: 'timeout',
-        title: 'The request timed out',
-        detail: 'No response after two minutes. Try again, or switch to a faster model.',
-        settings: true
+        title: 'This took too long',
+        detail: 'Nothing arrived for two minutes. If trying again does not help, refresh the page.',
+        action: { do: 'refresh', label: 'Refresh page' }
     },
     disconnected: {
         code: 'disconnected',
         title: 'The extension reloaded',
-        detail: 'Refresh this YouTube page, then try again.',
-        settings: false
+        detail: 'Refresh this YouTube page to pick it up, then try again.',
+        action: { do: 'refresh', label: 'Refresh page', main: true }
     }
 };
 
 const ALERT_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+
+const CUSTOM_WRITER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>';
 
 // Accept either a classified payload from the background or a bare string, so
 // an older message (or the dev harness) still renders something sensible.
@@ -1657,7 +1666,12 @@ function normalizeError(input) {
             code: input.code || 'unknown',
             title: input.title || 'Something went wrong',
             detail: input.detail || '',
-            settings: !!input.settings,
+            action: input.action || null,
+            addAi: !!input.addAi,
+            lateRetry: !!input.lateRetry,
+            said: input.said || '',
+            switchAi: input.switchAi || 'Failed',
+            writers: Array.isArray(input.writers) ? input.writers : [],
             raw: input.raw || '',
             stage: input.stage || null,
             provider: input.provider || null,
@@ -1670,7 +1684,8 @@ function normalizeError(input) {
         code: 'unknown',
         title: 'Something went wrong',
         detail: typeof input === 'string' && input ? input : "The summary couldn't be generated.",
-        settings: false,
+        action: null,
+        writers: [],
         raw: typeof input === 'string' ? input : ''
     };
 }
@@ -1755,6 +1770,71 @@ function clearErrorBlock() {
     if (genBtn) genBtn.hidden = false;
 }
 
+// Start again after a failure, with another AI when one was picked.
+function retryAnalysis(options) {
+    clearErrorBlock();
+    // The failed generation no longer owns the panel, so a retry is free to
+    // claim it. Without this the one-at-a-time guard would swallow the click.
+    _activeRequest = null;
+    runAnalysis(options);
+}
+
+// What the button on the error card does, by the `do` of its action (see
+// CATEGORIES in scripts/errors.js).
+const ERROR_ACTIONS = {
+    settings: (error) => chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'ai', provider: error.provider }),
+    key: (error) => chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'key', provider: error.provider }),
+    setup: () => chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'setup' }),
+    refresh: () => window.location.reload(),
+    shorter: (error) => retryAnalysis({ level: error.action.level }),
+    // The captions load as the video starts, so it gets a moment before the retry.
+    play: (error, btn) => {
+        btn.disabled = true;
+        summaryVideo()?.play()?.catch?.(() => {});
+        setTimeout(() => { if (_lastError === error) retryAnalysis(); }, 1500);
+    }
+};
+
+// "Summaries written by", where one of them failed: the AI that did, and the
+// others that are set up. Picking one saves the choice and starts writing.
+function buildWriterChoices(writers, state) {
+    const group = document.createElement('div');
+    group.className = 'yt-writers';
+    group.setAttribute('role', 'group');
+    const label = document.createElement('div');
+    label.className = 'yt-writers-label';
+    label.id = 'yt-writers-label';
+    label.textContent = 'Summaries written by';
+    group.setAttribute('aria-labelledby', label.id);
+    group.appendChild(label);
+
+    writers.forEach((writer) => {
+        const row = document.createElement(writer.current ? 'div' : 'button');
+        row.className = 'yt-writer';
+        const icon = document.createElement('span');
+        icon.className = 'yt-writer-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        // Only ever an icon hard-coded in providers.js; a custom one has none.
+        icon.innerHTML = writer.icon || CUSTOM_WRITER_SVG;
+        const name = document.createElement('span');
+        name.className = 'yt-writer-name';
+        name.textContent = writer.name;
+        const note = document.createElement('span');
+        note.className = 'yt-writer-state';
+        note.textContent = writer.current ? state : 'Switch';
+        row.append(icon, name, note);
+        if (!writer.current) {
+            row.type = 'button';
+            row.addEventListener('click', (e) => {
+                e.stopPropagation();
+                retryAnalysis({ writer: writer.id });
+            });
+        }
+        group.appendChild(row);
+    });
+    return group;
+}
+
 function renderErrorBlock(error) {
     // Normally the action area under the empty state. The fallbacks exist so a
     // failure is never swallowed if generation is somehow reported while the
@@ -1790,18 +1870,19 @@ function renderErrorBlock(error) {
 
     const actions = document.createElement('div');
     actions.className = 'yt-error-actions';
-    actions.appendChild(makeErrorAction('Try again', 'yt-error-primary', () => {
-        clearErrorBlock();
-        // The failed generation no longer owns the panel, so a retry is free to
-        // claim it. Without this the one-at-a-time guard would swallow the click.
-        _activeRequest = null;
-        runAnalysis();
-    }));
-    if (error.settings) {
-        actions.appendChild(makeErrorAction('Open settings', '', () => {
-            chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS' });
+    // What fixes it comes first and stands out. Try again leads when trying again
+    // is the fix, and is always there.
+    const fix = error.action && ERROR_ACTIONS[error.action.do] ? error.action : null;
+    const fixButton = (extraClass) => makeErrorAction(fix.label, extraClass, (btn) => ERROR_ACTIONS[fix.do](error, btn));
+    const addAi = error.addAi && !error.writers.length;
+    if (addAi) {
+        actions.appendChild(makeErrorAction('Add another AI', 'yt-error-primary', () => {
+            chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'ai' });
         }));
     }
+    if (fix?.main) actions.appendChild(fixButton('yt-error-primary'));
+    actions.appendChild(makeErrorAction('Try again', fix?.main || addAi || error.lateRetry ? '' : 'yt-error-primary', () => retryAnalysis()));
+    if (fix && !fix.main) actions.appendChild(fixButton(''));
     // A rewrite that failed has not cost the summary it was going to replace.
     const kept = getCachedSummary(getCurrentVideoId());
     if (kept) {
@@ -1811,6 +1892,13 @@ function renderErrorBlock(error) {
 
     block.appendChild(head);
     if (error.detail) block.appendChild(detail);
+    if (error.said) {
+        const said = document.createElement('p');
+        said.className = 'yt-error-detail yt-error-said';
+        said.textContent = `It said: ${error.said}`;
+        block.appendChild(said);
+    }
+    if (error.writers.length) block.appendChild(buildWriterChoices(error.writers, error.switchAi));
     block.appendChild(actions);
     if (host.id === 'action-area') host.insertBefore(block, host.firstChild);
     else host.appendChild(block);

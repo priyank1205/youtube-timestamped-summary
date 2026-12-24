@@ -87,6 +87,9 @@ video when clicked.
    gets the result as `UPDATE_ASIDES`; a failed check changes nothing.
 8. **Errors.** Every failure carries a code from `scripts/errors.js`;
    `classifyError` turns it into the title, detail and actions the panel shows.
+   Each one names the AI, gives the real reason, and offers the button that fixes
+   it. API clients raise theirs through `replyError`, which reads the API's own
+   words: a 400 can be a bad key, a video that is too long or an empty account.
    **Copy details** builds a report that strips keys and signed URLs.
 
 ## Providers
@@ -97,7 +100,7 @@ and implements `callAPI` (returns `{ text, finishReason }`), `validateKey`,
 
 | Provider | Client | Notes |
 |---|---|---|
-| Google Gemini | `gemini-client.js` | Streams (`streamGenerateContent?alt=sse`). Thinking models get extra output budget, from the model's own `thinking` / `outputTokenLimit`. Default `gemini-flash-lite-latest`. |
+| Gemini API | `gemini-client.js` | Streams (`streamGenerateContent?alt=sse`). Thinking models get extra output budget, from the model's own `thinking` / `outputTokenLimit`. Default `gemini-flash-lite-latest`. |
 | OpenAI | `openai-compatible-client.js` | Also used for user-added custom endpoints (`CUSTOM_PROVIDERS`). |
 | Anthropic | `anthropic-client.js` | |
 | Claude / ChatGPT / Gemini subscription | `subscription-client.js` | No key. Talks over native messaging to the helper in `native-host/`, which runs the signed-in `claude`, `codex` or `agy` CLI. See below. |
@@ -132,7 +135,10 @@ failed.
 
 - **API keys never reach a content script.** `chrome.storage.local` is set to
   `TRUSTED_CONTEXTS`; the panel only ever learns display preferences and one
-  boolean saying whether a provider is configured.
+  boolean saying whether a provider is configured. The one exception: when an AI
+  fails, the failure carries the names and ids of the AIs that are set
+  up (`writerChoices`), so the panel can offer them. The panel sends back an id,
+  and the worker accepts it only if that AI is set up.
 - **Model output, provider errors and custom provider names are untrusted.**
   They reach the DOM through `textContent` or created text nodes, never
   `innerHTML`. Only strings hard-coded in `providers.js` (icons, help steps)
@@ -157,7 +163,9 @@ failed.
 | Correcting misheard names | `scripts/name-corrections.js`, `buildVideoDetails` in `constants.js` |
 | What an aside says, and where it is underlined | `buildTermsDirective` in `constants.js`, `scripts/aside-checker.js`, `linkAsides` in `ui-builder.js` |
 | Live asides: when one is up, on the video, in the panel | `scripts/live-asides.js`, `styles/live-asides.css`. Choices are `ASIDE_PLACE`, `ASIDE_STYLE` and `ASIDE_OFF`, listed in the service worker and `options/options.html`; `tests/themes.test.cjs` checks they agree |
-| What a failure says | `scripts/errors.js` |
+| What a failure says | `scripts/errors.js`. How each CLI words a used-up plan is `readUsageLimit` there |
+| Buttons on the error card | `action` in `errors.js`, `ERROR_ACTIONS` in `ui-builder.js`. `tests/errors.test.cjs` checks they agree |
+| Switching AI after a failure | `switchAi` in `errors.js`, `writerChoices` in the service worker, `buildWriterChoices` in `ui-builder.js` |
 | The overview of a long video | `scripts/overview-writer.js`, `overviewInstruction` in `constants.js` |
 | The wait while a summary is made | `scripts/live-view.js` (panel), `scripts/draft-reader.js` (worker), "The wait" in `styles/content.css` |
 | The short version | `scripts/highlight-planner.js` (which moments), `scripts/short-version.js` (playing them) |
@@ -177,7 +185,8 @@ failed.
 - The panel without a reload loop: serve the repo root and open
   `dev/preview.html`, which loads the real `ui-builder.js` with stubbed
   `chrome.*` APIs. `?bare=1` opens straight on a summary; add `theme=light`,
-  `skin=glow` (or `ink`, `studio`, `cards`, `marker`), `width=300`, `error=1` or `v=keynote` for other states.
+  `skin=glow` (or `ink`, `studio`, `cards`, `marker`), `width=300`, `error=limit`, `error=<any code>` or `v=keynote` for other states.
+- Every error card side by side: `dev/errors.html`.
 - All six themes side by side, in every state and on several videos:
   `dev/themes.html`.
 - Live asides: `dev/live-asides.html` plays a real YouTube video beside the real

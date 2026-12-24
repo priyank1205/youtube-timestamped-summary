@@ -2,7 +2,7 @@
 
 import { LLMClient } from './llm-client.js';
 import CONSTANTS, { composeSummaryPrompt, outputBudgetFor } from './constants.js';
-import { apiError, codeForStatus, ERROR_CODES } from './errors.js';
+import { apiError, codeForStatus, ERROR_CODES, replyError } from './errors.js';
 
 class AnthropicClient extends LLMClient {
   constructor(providerConfig) {
@@ -62,19 +62,13 @@ Here is the transcript: ${transcript}`;
       body: JSON.stringify(this.buildBody(selectedModel, prompt, outputBudgetFor(options)))
     });
 
-    const result = await response.json();
-    
+    // A gateway error can arrive as an HTML page; its status still says enough.
+    const result = await response.json().catch(() => ({}));
+
     if (!response.ok || result.error) {
-      const status = response.status;
-      let errorMsg;
-      if (status === 401) errorMsg = 'Invalid API key. Please check your settings.';
-      else if (status === 403) errorMsg = 'API key expired or unauthorized. Please check your settings.';
-      else if (status === 429) errorMsg = 'Rate limit exceeded. Please try again later.';
-      else if (status >= 500) errorMsg = `${this.getModelName()} service unavailable. Please try again later.`;
-      else errorMsg = result.error?.message || `${this.getModelName()} API error: ${status}`;
-      throw apiError(codeForStatus(status), errorMsg, status);
+      throw replyError(this.getModelName(), response.status, result.error?.message || '');
     }
-    
+
     const text = result.content?.find?.(part => part?.type === 'text')?.text ||
       (result.content?.length > 0 ? result.content[0].text : '');
     if (text) {

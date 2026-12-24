@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Every error card</title>
+<!--
+  Every failure in scripts/errors.js on the real panel, side by side. Add
+  ?skin=glow (or ink, studio, cards, marker) and ?theme=light for other looks.
+  Each card is preview.html?bare=1&error=<code>, which can be opened on its own.
+-->
+<style>
+  body { margin: 0; padding: 24px; background: #0f0f0f; color: #aaa; font: 13px Roboto, Arial, sans-serif; }
+  body.light { background: #fff; color: #606060; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, 402px); gap: 24px; }
+  figure { margin: 0; }
+  figcaption { margin-bottom: 8px; }
+  iframe { width: 402px; height: 440px; border: 0; }
+</style>
+</head>
+<body>
+<main></main>
+<script type="module">
+  import { ERROR_CODES } from '../scripts/errors.js';
+  const query = new URLSearchParams(location.search);
+  document.body.classList.toggle('light', query.get('theme') === 'light');
+  const cards = Object.values(ERROR_CODES).filter((code) => code !== 'usage_limit').map((code) => `error=${code}`);
+  cards.unshift('error=limit', 'error=limit-only');
+  cards.splice(cards.indexOf('error=auth') + 1, 0, 'error=auth&as=gemini');
+  for (const card of cards) {
+    const figure = document.createElement('figure');
+    const caption = document.createElement('figcaption');
+    caption.textContent = card;
+    const frame = document.createElement('iframe');
+    frame.src = `preview.html?bare=1&${card}&skin=${encodeURIComponent(query.get('skin') || 'quiet')}&theme=${encodeURIComponent(query.get('theme') || 'dark')}`;
+    figure.append(caption, frame);
+    document.querySelector('main').append(figure);
+  }
+</script>
+</body>
+</html>

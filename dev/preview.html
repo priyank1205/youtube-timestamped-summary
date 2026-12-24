@@ -150,7 +150,7 @@
           };
           window.__lastRequest = meta;
           // Played at an AI's real speed, or quickly for a look at the result.
-          playWait(meta, cb, { sample, duration: DEMO_DURATION });
+          playWait(meta, cb, { sample, duration: DEMO_DURATION, writer: msg.writer });
         } else if (msg && msg.action === 'GET_DETAIL_ESTIMATE') {
           // The real function, not a copy of it: the Detail field's counts have
           // to be the same arithmetic here as in the background, or the harness
@@ -186,7 +186,7 @@
   }
   // ?bare=1 drops the harness controls and draws a summary straight away;
   // ?bare=start stops at the start panel. With theme=light, skin=glow (or ink, studio, cards, marker) or
-  // error=1 (the run fails), any state can be opened from one address.
+  // error=1 (the run fails), error=limit (a plan is used up) or any code in scripts/errors.js, any state can be opened from one address.
   const query = new URLSearchParams(location.search);
   if (query.get('skin')) window.__prefs.skin = query.get('skin');
   if (query.get('theme') === 'light') setTimeout(() => document.getElementById('t-light').click());

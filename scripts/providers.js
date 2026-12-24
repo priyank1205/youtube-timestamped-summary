@@ -22,7 +22,8 @@ const SUBSCRIPTION_WINDOWING = { targetMinutes: 20, thresholdMinutes: 25, concur
 export const PROVIDERS = {
   gemini: {
     id: 'gemini',
-    name: 'Google Gemini',
+    // Not just "Gemini", which the Gemini subscription could also be.
+    name: 'Gemini API',
     description: 'Advanced reasoning & analysis',
     clientClass: GeminiClient,
     storageKey: 'GEMINI_API_KEY',
@@ -99,6 +100,7 @@ export const PROVIDERS = {
     clientClass: SubscriptionClient,
     cli: 'claude',
     localAppName: 'Claude Code',
+    signIn: 'Open Terminal, run claude, then type /login.',
     windowing: SUBSCRIPTION_WINDOWING,
     isLocal: true,
     storageKey: 'CLAUDE_SUBSCRIPTION',
@@ -122,6 +124,7 @@ export const PROVIDERS = {
     clientClass: SubscriptionClient,
     cli: 'codex',
     localAppName: 'Codex',
+    signIn: 'Open the ChatGPT or Codex app and sign in.',
     windowing: SUBSCRIPTION_WINDOWING,
     isLocal: true,
     storageKey: 'CHATGPT_SUBSCRIPTION',
@@ -145,6 +148,7 @@ export const PROVIDERS = {
     clientClass: SubscriptionClient,
     cli: 'agy',
     localAppName: 'Gemini',
+    signIn: 'Open the Gemini app and sign in.',
     windowing: SUBSCRIPTION_WINDOWING,
     isLocal: true,
     storageKey: 'GEMINI_SUBSCRIPTION',
@@ -280,7 +284,7 @@ export function pickModel(ids, provider) {
 // misreport what is actually configured.
 //
 // It also drops a leading word the provider name already carries, because
-// "Google Gemini · Gemini Flash-Lite Latest" says Gemini twice.
+// "Gemini API · Gemini Flash-Lite Latest" says Gemini twice.
 export function modelLabel(provider, modelId) {
   if (!provider) return String(modelId || '');
   const id = modelId || provider.defaultModel || '';

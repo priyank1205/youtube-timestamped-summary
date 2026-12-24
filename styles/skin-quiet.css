@@ -366,6 +366,36 @@
   outline-offset: 2px;
 }
 
+/* The AIs to choose from after a limit: the ones you press are round chips, the
+   one that ran out is only text. */
+.yt-timestamps-container.yt-skin-quiet .yt-writers-label,
+.yt-timestamps-container.yt-skin-quiet .yt-writer-state,
+.yt-timestamps-container.yt-skin-quiet div.yt-writer {
+  color: var(--q-text-2);
+}
+
+.yt-timestamps-container.yt-skin-quiet button.yt-writer {
+  background: var(--q-chip);
+  color: var(--q-text-1);
+}
+
+.yt-timestamps-container.yt-skin-quiet button.yt-writer:hover {
+  background: var(--q-chip-hover);
+}
+
+.yt-timestamps-container.yt-skin-quiet button.yt-writer:hover .yt-writer-state {
+  color: var(--q-text-1);
+}
+
+.yt-timestamps-container.yt-skin-quiet button.yt-writer:active {
+  transform: scale(0.985);
+}
+
+.yt-timestamps-container.yt-skin-quiet button.yt-writer:focus-visible {
+  outline: 2px solid var(--q-focus);
+  outline-offset: 2px;
+}
+
 /* --- Summary list ------------------------------------------------------------ */
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-list {

@@ -530,6 +530,10 @@
   color: #b8b8b8;
 }
 
+.yt-error-said {
+  overflow-wrap: anywhere;
+}
+
 .yt-error-actions {
   display: flex;
   flex-wrap: wrap;
@@ -571,6 +575,70 @@
 .yt-error-btn:focus-visible {
   outline: 2px solid #ff6b6b;
   outline-offset: 2px;
+}
+
+/* "Summaries written by" on the error card, after a limit. */
+.yt-writers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.yt-writers-label {
+  margin-bottom: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #b8b8b8;
+}
+
+.yt-writer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 20px;
+  background: transparent;
+  color: #d8d8d8;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+}
+
+button.yt-writer {
+  background: #2c2626;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.yt-writer-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.yt-writer-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.yt-writer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yt-writer-state {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 @keyframes ytHintIn {

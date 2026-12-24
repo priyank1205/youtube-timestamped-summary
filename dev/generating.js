@@ -12,12 +12,35 @@ const PACE = {
     long: { name: 'Claude', ready: 1.2, first: 3.2, last: 14, parts: 4 },
     fail: { name: 'Claude', ready: 0.9, first: 2.9, last: 11, failAt: 6 }
 };
-const FAILURE = { code: 'provider_down', title: 'The model is busy', detail: 'The provider is overloaded right now. Try again in a minute, or pick another model in settings.', settings: true };
+// ?error=<code>: the error card for any code in scripts/errors.js, as the
+// background would send it. ?as=<provider id> says which AI failed, ?level= the
+// detail asked for, and ?alone=1 leaves no other AI to switch to.
+// error=limit is a plan that ran out, limit-only the same with ?alone=1.
+async function previewFailure(query) {
+    const [{ classifyError, readUsageLimit }, { PROVIDERS }] = await Promise.all([
+        import('../scripts/errors.js'), import('../scripts/providers.js')]);
+    const asked = query.get('error');
+    const limit = asked.startsWith('limit');
+    const code = limit ? 'usage_limit' : asked === '1' ? 'provider_down' : asked;
+    const provider = PROVIDERS[query.get('as') || 'claude_subscription'];
+    const said = limit ? "You've hit your 5-hour limit · resets 12:20am (Asia/Calcutta)" : 'Something this panel has never seen';
+    const early = ['no_captions', 'captions_unreadable', 'captions_unplayed', 'video_changed', 'busy'].includes(code);
+    const error = classifyError({ code, message: said, said, limit: limit ? readUsageLimit(said) : null }, early ? {} : {
+        provider: provider.id, model: provider.defaultModel, detail: query.get('level') || 'standard',
+        ai: { name: provider.name.replace(/ subscription$/, ''), plan: !!provider.isLocal, signIn: provider.signIn }
+    });
+    const others = ['gemini', 'chatgpt_subscription'].filter((id) => id !== provider.id);
+    const alone = early || query.has('alone') || asked === 'limit-only' || !error.switchAi;
+    error.writers = alone ? [] : [provider.id, ...others].map((id, i) => ({
+        id, name: PROVIDERS[id].name, icon: PROVIDERS[id].svgIcon, current: !i }));
+    return error;
+}
 
 let waitRun = 0;
-async function playWait(meta, cb, { sample, duration }) {
+async function playWait(meta, cb, { sample, duration, writer }) {
     const query = new URLSearchParams(location.search);
-    const pace = PACE[query.get('error') ? 'fail' : query.get('who')] || PACE.quick;
+    const failure = !writer && query.get('error') && await previewFailure(query);
+    const pace = failure && query.get('error') !== '1' ? { ...PACE.quick, failAt: 0.6 } : PACE[failure ? 'fail' : query.get('who')] || PACE.quick;
     const run = ++waitRun;
     const { summary, highlights } = await sample;
     const [{ createDraft }, { formatTimestamp }] = await Promise.all([
@@ -30,7 +53,7 @@ async function playWait(meta, cb, { sample, duration }) {
     at(pace.ready, () => updateGenerateButton('transcript', {
         shape: WAIT_SHAPE, words: 11284, duration, writer: pace.name || 'Claude', usual: pace.usual || null
     }));
-    if (pace.failAt) at(pace.failAt, () => cb({ success: false, error: FAILURE }));
+    if (pace.failAt) at(pace.failAt, async () => cb({ success: false, error: failure || await previewFailure(new URLSearchParams('error=1')) }));
 
     const draft = createDraft({ cues, parts: pace.parts || 0 });
     const show = () => updateGenerateButton('draft', draft.read());

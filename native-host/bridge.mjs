@@ -257,9 +257,9 @@ export async function status(cli) {
 // What a failing CLI said, turned into a code the extension already knows.
 export function classifyFailure(text) {
   const said = String(text || '');
-  if (/usage limit|rate limit|limit reached|too many requests|quota|exhausted|resource_exhausted/i.test(said)) return 'rate_limit';
+  if (/usage limit|rate limit|limit reached|hit your\b.{0,40}\blimit|too many requests|quota|exhausted|resource_exhausted/i.test(said)) return 'rate_limit';
   if (/not logged in|log ?in|please sign in|sign ?in|signed out|unauthori[sz]ed|unauthenticat|authenticat|401/i.test(said)) return 'auth';
-  if (/invalid model|not recognized as a known model|model.*not found/i.test(said)) return 'model_unavailable';
+  if (/invalid model|not recognized as a known model|model.*(?:not found|is not supported)/i.test(said)) return 'model_unavailable';
   if (/overloaded|529|503|unavailable/i.test(said)) return 'provider_down';
   return 'cli_failed';
 }
@@ -341,6 +341,7 @@ export function generate({ cli, model, prompt, effort, search = false }, emit) {
   let stderr = '';
   let text = '';
   let finalResult = null;
+  let codexFailure = '';
   let lastOutput = Date.now();
   const startedAt = Date.now();
 
@@ -394,16 +395,20 @@ export function generate({ cli, model, prompt, effort, search = false }, emit) {
     }
   };
 
-  const onJsonEvent = cli === 'claude' ? onClaudeEvent : cli === 'agy' ? onAgyEvent : null;
+  // Codex reports its steps as events; the answer itself arrives in the output
+  // file at the end. The events are proof of life, and the only place it says
+  // why a run failed: stderr has nothing but its own warnings.
+  const onCodexEvent = (event) => {
+    emit({ type: 'activity' });
+    if (event?.type === 'turn.failed' || event?.type === 'error') {
+      codexFailure = event.error?.message || event.message || codexFailure;
+    }
+  };
+
+  const onJsonEvent = cli === 'claude' ? onClaudeEvent : cli === 'agy' ? onAgyEvent : onCodexEvent;
 
   child.stdout.on('data', (chunk) => {
     lastOutput = Date.now();
-    if (!onJsonEvent) {
-      // Codex reports its steps as JSON events; the answer itself arrives in
-      // the output file at the end. The events are proof of life.
-      emit({ type: 'activity' });
-      return;
-    }
     stdoutRest += chunk;
     const lines = stdoutRest.split('\n');
     stdoutRest = lines.pop();
@@ -420,7 +425,7 @@ export function generate({ cli, model, prompt, effort, search = false }, emit) {
     finish({ type: 'error', code: 'not_installed', message: `Could not start ${bin}: ${err?.message || err}` });
   });
   child.on('close', (code) => {
-    if (onJsonEvent && stdoutRest.trim()) {
+    if (stdoutRest.trim()) {
       try { onJsonEvent(JSON.parse(stdoutRest)); } catch { /* partial */ }
     }
     if (cli === 'claude') {
@@ -451,7 +456,7 @@ export function generate({ cli, model, prompt, effort, search = false }, emit) {
     }
     const reply = outFile && fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8') : '';
     if (!reply.trim()) {
-      const said = (stderr || `exit ${code}`).slice(-500);
+      const said = String(codexFailure || stderr || `exit ${code}`).slice(-500);
       finish({ type: 'error', code: classifyFailure(said), message: `Codex: ${said}` });
       return;
     }

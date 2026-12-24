@@ -367,6 +367,123 @@ test('a restart that did not bring the helper back is not repeated', async t => 
   const result = await new Promise((resolve) => messageListeners[before](
     { action: 'START_ANALYSIS', videoId: 'abc', requestId: 'sub-2' }, panelSender, resolve));
   assert.equal(result.error.code, 'helper_permission');
-  assert.equal(result.error.settings, true);
+  assert.equal(result.error.action.do, 'key', 'leads to its card in settings');
   assert.doesNotMatch(classifyError({ code: 'helper_permission' }).detail, /custom endpoint/);
+});
+
+// A Claude plan with nothing left, and an OpenAI key that works.
+function limitedClaude(t) {
+  t.mock.method(chrome.tabs, 'get', async () => ({ url: panelSender.url }));
+  t.mock.method(chrome.tabs, 'sendMessage', async (_, msg) => {
+    if (msg.action === 'GET_TRANSCRIPT') {
+      return { success: true, duration: 68, data: '[0:00] Hello.\n[0:05] Again.\n[1:00] Goodbye.' };
+    }
+  });
+  let hear;
+  chrome.runtime.connectNative = () => ({
+    onMessage: { addListener: (fn) => { hear = fn; } }, onDisconnect: { addListener() {} }, disconnect() {},
+    postMessage: () => hear({ type: 'error', code: 'cli_failed', message: "Claude: You've hit your 5-hour limit · resets 12:20am (Asia/Calcutta)" })
+  });
+  t.after(() => { delete chrome.runtime.connectNative; });
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({
+    choices: [{ message: { content: '>A greeting.\n#Start\n[00:00] - Hello: Said once.\n[00:05] - Again: Said twice.\n[01:00] - Goodbye: The end.' }, finish_reason: 'stop' }]
+  }), { status: 200, headers: { 'content-type': 'application/json' } }));
+}
+
+test('a used-up allowance offers the other AIs by name, and no key', async t => {
+  reset();
+  limitedClaude(t);
+  Object.assign(state, {
+    CLAUDE_SUBSCRIPTION: 'connected', OPENAI_API_KEY: 'secret-openai', SELECTED_MODEL: 'claude_subscription',
+    CUSTOM_PROVIDERS: [{ id: 'custom_1', name: '<b>Mine</b>', isCustom: true, storageKey: 'CUSTOM_1_API_KEY',
+      endpoint: 'https://private.example/v1', svgIcon: '<img src=x onerror=alert(1)>' }],
+    CUSTOM_1_API_KEY: 'secret-custom'
+  });
+  const { error } = await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: 'limit-1' });
+  assert.equal(error.code, 'usage_limit');
+  assert.deepEqual(error.writers.map(({ id, name, current }) => [id, name, current]), [
+    ['claude_subscription', 'Claude subscription', true], ['openai', error.writers[1].name, false], ['custom_1', '<b>Mine</b>', false]
+  ]);
+  assert.equal(error.writers[2].icon, null, 'a stored icon never reaches the page');
+  assert.doesNotMatch(JSON.stringify([error, sentToTabs]), /secret-|private\.example|onerror/);
+});
+
+test('nothing is offered when there is no other AI, or Auto has tried them all', async t => {
+  limitedClaude(t);
+  for (const selected of ['claude_subscription', 'auto']) {
+    reset();
+    Object.assign(state, { CLAUDE_SUBSCRIPTION: 'connected', SELECTED_MODEL: selected });
+    const { error } = await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: `limit-${selected}` });
+    assert.equal(error.code, 'usage_limit');
+    assert.deepEqual(error.writers, []);
+  }
+});
+
+test('an AI picked in the panel writes the summary and becomes the setting', async t => {
+  reset();
+  limitedClaude(t);
+  Object.assign(state, { CLAUDE_SUBSCRIPTION: 'connected', OPENAI_API_KEY: 'secret-openai', SELECTED_MODEL: 'claude_subscription' });
+  const result = await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: 'pick-1', writer: 'openai' });
+  assert.equal(result.success, true, JSON.stringify(result.error));
+  assert.equal(result.meta.provider, 'openai');
+  assert.equal(state.SELECTED_MODEL, 'openai');
+});
+
+test('an AI that is not set up cannot be picked', async t => {
+  limitedClaude(t);
+  for (const writer of ['gemini', 'toString', { id: 'openai' }]) {
+    reset();
+    Object.assign(state, { CLAUDE_SUBSCRIPTION: 'connected', SELECTED_MODEL: 'claude_subscription' });
+    await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: `bad-${String(writer)}`, writer });
+    assert.equal(state.SELECTED_MODEL, 'claude_subscription');
+  }
+});
+
+test('a used-up allowance is not asked again', async () => {
+  const { callWithRetries } = await load('../background/service-worker.js');
+  let calls = 0;
+  await assert.rejects(callWithRetries(async () => {
+    calls++;
+    throw Object.assign(new Error('limit'), { code: 'usage_limit' });
+  }, { wait: async () => {} }));
+  assert.equal(calls, 1);
+});
+
+test('an AI that goes quiet is named when the panel gives up, with the others offered', async t => {
+  reset();
+  limitedClaude(t);
+  // The CLI never answers.
+  chrome.runtime.connectNative = () => ({
+    onMessage: { addListener() {} }, onDisconnect: { addListener() {} }, disconnect() {}, postMessage() {}
+  });
+  Object.assign(state, { CLAUDE_SUBSCRIPTION: 'connected', OPENAI_API_KEY: 'secret-openai', SELECTED_MODEL: 'claude_subscription' });
+  const run = send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: 'quiet-1' });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const { error } = await send({ action: 'CANCEL_ANALYSIS', videoId: 'abc', requestId: 'quiet-1', reason: 'timeout' });
+  assert.equal(error.title, 'Claude took too long');
+  assert.deepEqual(error.writers.map((w) => w.id), ['claude_subscription', 'openai']);
+  assert.doesNotMatch(JSON.stringify(error), /secret-/);
+  assert.equal((await run).cancelled, true);
+  assert.equal(await send({ action: 'CANCEL_ANALYSIS', videoId: 'abc', reason: 'navigation' }), undefined);
+});
+
+test('a chosen AI that was disconnected offers the ones that are set up', async t => {
+  reset();
+  t.mock.method(chrome.tabs, 'get', async () => ({ url: panelSender.url }));
+  Object.assign(state, { OPENAI_API_KEY: 'secret-openai', SELECTED_MODEL: 'claude_subscription' });
+  const { error } = await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: 'gone-1' });
+  assert.equal(error.title, "Claude isn't set up");
+  assert.equal(error.action.label, 'Connect it');
+  assert.deepEqual(error.writers.map((w) => w.id), ['claude_subscription', 'openai']);
+});
+
+test('the error card opens settings at the AI it is about', async t => {
+  await load('../background/service-worker.js');
+  const opened = [];
+  t.mock.method(chrome.tabs, 'create', ({ url }) => { opened.push(url); });
+  await send({ action: 'OPEN_OPTIONS', view: 'key', provider: 'gemini' });
+  await send({ action: 'OPEN_OPTIONS', view: 'ai' });
+  await send({ action: 'OPEN_OPTIONS', view: 'nonsense', provider: 'gemini' });
+  await send({ action: 'OPEN_OPTIONS', view: 'key', provider: 'a&b#c' });
+  assert.deepEqual(opened, ['#key=gemini', '#ai', '', '#key=a%26b%23c'].map((hash) => `options/options.html${hash}`));
 });

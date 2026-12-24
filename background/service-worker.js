@@ -329,6 +329,7 @@ async function failAnalysis(request, sendResponse, input, context = {}) {
       'The subscription helper is allowed but still unreachable after restarting the extension.');
   }
   const error = classifyError(input, context);
+  error.writers = error.switchAi ? (context.writers || []) : [];
   console.warn(`Analysis failed [${error.code}] at ${error.stage || 'unknown'} stage:`, error.raw);
   if (request.tabId) await sendProgress(request, "error", { error });
   sendResponse({ success: false, error });
@@ -610,6 +611,32 @@ function configuredProviderIds(allProviders, storage) {
   return Object.keys(allProviders).filter((id) => hasCredential(allProviders[id], storage));
 }
 
+// How a failure names the AI that was asked.
+function describeAi(provider) {
+  return provider && {
+    name: provider.name?.replace(/ subscription$/, ''),
+    plan: !!provider.isLocal,
+    custom: !!provider.isCustom,
+    signIn: provider.signIn
+  };
+}
+
+// The AIs the panel offers when the one that was asked can't write the summary:
+// that one, then every other that is set up. Names, ids and the registry's own
+// icons only. Empty when there is nothing left to switch to, which includes
+// Auto, since it has already tried them all.
+function writerChoices(allProviders, storage, tried, failed) {
+  const others = configuredProviderIds(allProviders, storage).filter((id) => !tried.includes(id));
+  if (!others.length) return [];
+  return [failed, ...others].map((id) => ({
+    id,
+    name: allProviders[id].name || id,
+    // From PROVIDERS and never from a saved endpoint: the panel draws it as HTML.
+    icon: (Object.hasOwn(PROVIDERS, id) && PROVIDERS[id].svgIcon) || null,
+    current: id === failed
+  }));
+}
+
 // The built-in registry plus whatever custom endpoints the user has saved.
 async function loadProviders() {
   const { CUSTOM_PROVIDERS } = await chrome.storage.local.get(['CUSTOM_PROVIDERS']);
@@ -779,8 +806,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     // The panel asks for the setup flow by name while its button reads "Set up",
     // so someone who has never configured anything lands on the three-screen
     // flow rather than the full settings page.
-    // An aside on the video leads to the settings for live asides.
-    const view = ['setup', 'asides'].includes(request.view) ? `#${request.view}` : '';
+    // An aside on the video leads to the settings for live asides, and a used-up
+    // allowance with nothing to switch to leads to the list of AIs.
+    // A problem with one AI leads to that AI's card, open at its key for 'key'.
+    let view = ['setup', 'asides', 'ai', 'key'].includes(request.view) ? `#${request.view}` : '';
+    if (/^#(ai|key)$/.test(view) && typeof request.provider === 'string') view += `=${encodeURIComponent(request.provider)}`;
     chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html') + view });
     return;
   }
@@ -820,8 +850,15 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     // call rather than letting it finish into a page that has moved on.
     const tabId = sender.tab?.id;
     if (tabId) {
+      const entry = activeRequests.get(tabId);
       const stopped = abortRequest(tabId, { requestId: request.requestId, videoId: request.videoId });
       if (stopped) console.log(`Cancelled analysis in tab ${tabId} (${request.reason || 'no reason given'})`);
+      // The panel only knows that nothing arrived. Which AI went quiet, and
+      // which others could take over, is known here.
+      if (stopped && request.reason === 'timeout' && isYouTubeTopFrame(sender)) {
+        timeoutFailure(entry).then(sendResponse, () => sendResponse(null));
+        return true;
+      }
     }
     return;
   }
@@ -832,6 +869,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true;
   }
 });
+
+async function timeoutFailure({ asked }) {
+  const error = classifyError({ code: ERROR_CODES.TIMEOUT, message: 'No response for two minutes.' }, asked || { stage: 'transcript' });
+  error.writers = asked?.writers || [];
+  return { error };
+}
 
 // Bind a generation to the tab that asked for it — not to whichever tab happens
 // to be active, which stops being the same one as soon as the user switches
@@ -866,17 +909,17 @@ async function startAnalysis(request, sender, sendResponse) {
 
   // handleAnalysis claims the tab synchronously (beginRequest runs before its
   // first await), so the duplicate check above cannot be raced from here.
-  // No provider is passed: the panel cannot read settings any more, so the
-  // choice is resolved from storage inside handleAnalysis.
+  // The panel cannot read settings, so which AI writes is resolved from storage
+  // inside handleAnalysis. It names one only when the user picked it there.
   const binding = { tabId, videoId, requestId };
-  handleAnalysis(binding, sendResponse, request.length).catch(err => {
+  handleAnalysis(binding, sendResponse, request.length, request.writer).catch(err => {
     console.warn('Unhandled error in handleAnalysis:', err);
     endRequest(tabId, requestId);
     sendResponse({ success: false, error: classifyError(err, { stage: 'generation' }) });
   });
 }
 
-async function handleAnalysis(binding, sendResponse, length) {
+async function handleAnalysis(binding, sendResponse, length, switchTo) {
   const { tabId, videoId, requestId } = binding;
 
   const entry = beginRequest(binding);
@@ -913,7 +956,15 @@ async function handleAnalysis(binding, sendResponse, length) {
     // Which provider to use is a stored setting, read here rather than in the
     // panel: the page side has no access to settings and no business knowing
     // which providers are configured. `auto` is the default and the fallback.
-    const originalModel = storage.SELECTED_MODEL || 'auto';
+    //
+    // `switchTo` is another AI picked in the panel after a limit. It is the same
+    // choice as "Summaries written by" in settings, so it is saved there, and
+    // only one that is set up is accepted.
+    const picked = typeof switchTo === 'string' && Object.hasOwn(allProviders, switchTo)
+      && hasCredential(allProviders[switchTo], storage) ? switchTo : null;
+    if (picked) await chrome.storage.local.set({ SELECTED_MODEL: picked });
+    if (stale()) return cancelled();
+    const originalModel = picked || storage.SELECTED_MODEL || 'auto';
     resolvedModel = originalModel;
     console.log(`handleAnalysis using provider: ${originalModel} for video ${videoId}`);
 
@@ -938,12 +989,14 @@ async function handleAnalysis(binding, sendResponse, length) {
     } else if (!allProviders[originalModel]) {
       await failAnalysis(binding, sendResponse,
         { message: `Unknown provider "${originalModel}".`, code: ERROR_CODES.MODEL_UNAVAILABLE },
-        { stage: 'setup', provider: originalModel, detail: summaryOptions.length });
+        { stage: 'setup', detail: summaryOptions.length });
       return;
     } else if (!hasCredential(allProviders[originalModel], storage)) {
       await failAnalysis(binding, sendResponse,
         { message: `API key not found for provider ${originalModel}.`, code: ERROR_CODES.NO_KEY },
-        { stage: 'setup', provider: originalModel, detail: summaryOptions.length });
+        { stage: 'setup', provider: originalModel, detail: summaryOptions.length,
+          ai: describeAi(allProviders[originalModel]),
+          writers: writerChoices(allProviders, storage, [originalModel], originalModel) });
       return;
     } else {
       candidates = [originalModel];
@@ -1017,6 +1070,12 @@ async function handleAnalysis(binding, sendResponse, length) {
       const provider = allProviders[providerId];
       resolvedModel = providerId;
       summaryOptions.modelId = storage[`${providerId}_MODEL`] || provider.defaultModel;
+      // What a failure from here on is about, kept for the panel's own timeout.
+      entry.asked = {
+        stage: 'generation', provider: providerId, model: summaryOptions.modelId, detail: summaryOptions.length,
+        ai: describeAi(provider),
+        writers: writerChoices(allProviders, storage, candidates.slice(0, i + 1), providerId)
+      };
 
       if (i > 0) {
         console.log(`Falling back to ${providerId}...`);
@@ -1093,7 +1152,7 @@ async function handleAnalysis(binding, sendResponse, length) {
         if (stale()) return cancelled();
         console.warn(`${providerId} failed:`, apiErr.message);
         if (!firstFailure) {
-          firstFailure = { error: apiErr, provider: providerId, model: summaryOptions.modelId };
+          firstFailure = { error: apiErr, asked: entry.asked };
         }
       }
     }
@@ -1102,11 +1161,10 @@ async function handleAnalysis(binding, sendResponse, length) {
       // Report the first provider's failure: with a named provider it is the
       // only one, and under Auto it is the one the user's setup nominates
       // first, so it is the actionable problem.
+      // Everything asked has failed, so only the others are worth offering.
       await failAnalysis(binding, sendResponse, firstFailure.error, {
-        stage: 'generation',
-        provider: firstFailure.provider,
-        model: firstFailure.model,
-        detail: summaryOptions.length
+        ...firstFailure.asked,
+        writers: writerChoices(allProviders, storage, candidates, firstFailure.asked.provider)
       });
       return;
     }

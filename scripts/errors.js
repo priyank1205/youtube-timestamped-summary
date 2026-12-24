@@ -21,6 +21,7 @@ export const ERROR_CODES = {
   ENDPOINT: 'endpoint',
   PERMISSION: 'permission',
   RATE_LIMIT: 'rate_limit',
+  USAGE_LIMIT: 'usage_limit',
   INPUT_TOO_LARGE: 'input_too_large',
   NETWORK: 'network',
   TIMEOUT: 'timeout',
@@ -35,107 +36,172 @@ export const ERROR_CODES = {
   UNKNOWN: 'unknown'
 };
 
-// `settings: true` adds an "Open settings" action next to Retry. Retry is
-// always offered: no category may leave the panel with no way forward.
+// What the panel says and offers for each failure. Text may depend on `ai`: the
+// AI that was asked, as { name, plan, custom, signIn, model, level }. `name` is
+// null when no AI was involved yet, `plan` is true for a subscription.
+//
+//   action     the button that fixes it. `do` is what the panel does (settings,
+//              key, setup, refresh, play, shorter); `main` puts it before Try again
+//   switchAi   lists the other AIs that are set up, to carry on with one. The
+//              text is what stands beside the one that failed
+//   addAi      offers to add another AI when there is none to switch to
+//   lateRetry  asking again now gives the same answer, so Try again steps back
+//   quote      shows what the AI or helper itself said
+//
+// Try again is always offered: no category may leave the panel with no way
+// forward.
+const who = (ai) => ai.name || 'The AI';
+const REFRESH = { do: 'refresh', label: 'Refresh page', main: true };
+const PICK_MODEL = { do: 'settings', label: 'Pick a model', main: true };
+const SHORTER = {
+  detailed: { do: 'shorter', level: 'standard', label: 'Try Standard', main: true },
+  standard: { do: 'shorter', level: 'brief', label: 'Try Brief', main: true }
+};
+
 const CATEGORIES = {
   [ERROR_CODES.NO_CAPTIONS]: {
     title: 'No captions for this video',
-    detail: 'This video has no transcript or captions, so there is nothing to summarize.'
+    detail: 'There is nothing to summarize without them. If the video is new, YouTube may still be adding its captions, so try again later.',
+    lateRetry: true
   },
   [ERROR_CODES.CAPTIONS_UNREADABLE]: {
     title: "Couldn't read the captions",
-    detail: "YouTube's transcript didn't load. Refresh the page and try again."
+    detail: "YouTube's transcript didn't load. Refreshing the page usually fixes it.",
+    action: REFRESH
   },
   [ERROR_CODES.CAPTIONS_UNPLAYED]: {
-    title: 'Play the video first',
-    detail: 'YouTube loads the captions for this video once it starts. Press play, then try again.'
+    title: 'The video has to play first',
+    detail: 'YouTube only loads the captions for this video once it starts.',
+    action: { do: 'play', label: 'Play and try again', main: true }
   },
   [ERROR_CODES.VIDEO_CHANGED]: {
     title: 'The video changed',
-    detail: 'Generation stopped because the page moved to another video. Try again here.'
+    detail: 'The summary stopped because the page moved to another video. Try again to summarize this one.'
   },
   [ERROR_CODES.NO_KEY]: {
-    title: 'No API key set',
-    detail: 'Add a provider key in settings to generate summaries.',
-    settings: true
+    title: (ai) => ai.name ? `${ai.name} isn't set up` : 'No AI is set up yet',
+    detail: (ai) => !ai.name ? 'Summaries are written by an AI you choose. Set one up to start.'
+      : ai.plan ? 'It is chosen to write your summaries, but it is no longer connected.'
+        : 'It is chosen to write your summaries, but it has no API key.',
+    action: (ai) => !ai.name ? { do: 'setup', label: 'Set up an AI', main: true }
+      : { do: 'key', label: ai.plan ? 'Connect it' : 'Add its key', main: true },
+    switchAi: 'Not set up'
   },
   [ERROR_CODES.AUTH]: {
-    title: 'The provider rejected the API key',
-    detail: 'The key is missing, invalid, or not permitted for this model. Check it in settings.',
-    settings: true
+    title: (ai) => ai.plan ? `${who(ai)} is signed out` : `${who(ai)} rejected the API key`,
+    detail: (ai) => ai.plan ? `${ai.signIn || 'Sign in to its app on this computer.'} Then try again.`
+      : 'The key may be wrong, expired or not allowed to use this model.',
+    action: (ai) => ai.plan ? null : { do: 'key', label: 'Check the key', main: true },
+    switchAi: (ai) => ai.plan ? 'Signed out' : 'Key rejected'
   },
   [ERROR_CODES.MODEL_UNAVAILABLE]: {
-    title: 'That model is unavailable',
-    detail: "The configured model doesn't exist or isn't available to this key. Pick another one in settings.",
-    settings: true
+    title: (ai) => `${who(ai)} can't use this model`,
+    detail: (ai) => `${ai.model && ai.model !== 'default' ? `"${ai.model}"` : 'The chosen model'} may have been retired, or your account can't use it.`,
+    action: PICK_MODEL,
+    switchAi: 'Model unavailable'
   },
   [ERROR_CODES.ENDPOINT]: {
-    title: 'The provider URL returned 404',
-    detail: 'Check the base URL in settings. It usually ends in /v1/chat/completions.',
-    settings: true
+    title: (ai) => `The address for ${ai.name || 'this AI'} doesn't work`,
+    detail: 'It usually ends in /v1/chat/completions. A saved address can\'t be edited, so delete this AI in settings and add it again with the right one.',
+    action: { do: 'key', label: 'Open its settings', main: true },
+    switchAi: 'Wrong address'
   },
   [ERROR_CODES.PERMISSION]: {
-    title: 'This provider needs browser permission',
-    detail: 'Chrome has not granted access to that custom endpoint. Open settings, save the provider again, and allow the site when Chrome asks.',
-    settings: true
+    title: (ai) => `The browser is blocking ${ai.name || 'this AI'}`,
+    detail: 'It has no permission to reach that address. Save this AI again in settings, and allow the site when the browser asks.',
+    action: { do: 'key', label: 'Open its settings', main: true },
+    switchAi: 'Blocked'
   },
   [ERROR_CODES.RATE_LIMIT]: {
-    title: 'Rate limit reached',
-    detail: 'The provider is throttling requests. Wait a moment, then try again.'
+    title: (ai) => `${who(ai)} rate limit reached`,
+    detail: 'Too many requests in a short time. Wait a minute, then try again.',
+    switchAi: 'Limit reached'
+  },
+  // An allowance that comes back in hours or days, or credit that has to be
+  // topped up. `limit` on the error says which one and when, as far as is known.
+  [ERROR_CODES.USAGE_LIMIT]: {
+    title: (ai, limit) => limit.credit ? `${who(ai)} is out of credit` : `${who(ai)} usage limit reached`,
+    detail: (ai, limit) => {
+      if (limit.credit) return 'The account behind your API key has no credit left. Add some on its billing page, then try again.';
+      const whose = ai.plan ? "Your plan's" : "Your API key's";
+      return `${whose} ${limit.allowance ? `${limit.allowance} ` : ''}allowance is used up.`
+        + (limit.resets ? ` It resets ${limit.resets}.` : '');
+    },
+    switchAi: (ai, limit) => limit.credit ? 'No credit' : 'Limit reached',
+    addAi: true,
+    lateRetry: true
   },
   [ERROR_CODES.INPUT_TOO_LARGE]: {
-    title: 'The transcript is too long for this model',
-    detail: 'This video exceeds the model’s input limit. Try a shorter video, or a model with a larger context.',
-    settings: true
+    title: (ai) => `This video is too long for ${ai.name || 'this model'}`,
+    detail: "Its transcript is more than the model can read at once. Pick a model that can read more.",
+    action: PICK_MODEL,
+    switchAi: 'Too long for it'
   },
   [ERROR_CODES.NETWORK]: {
-    title: "Couldn't reach the provider",
-    detail: 'The request failed before a response arrived. Check your connection and try again.'
+    title: (ai) => `Couldn't reach ${ai.name || 'the AI'}`,
+    detail: (ai) => ai.custom ? 'Check that it is running and that you are online, then try again.'
+      : 'Check your internet connection, then try again.',
+    switchAi: 'No answer'
   },
   [ERROR_CODES.TIMEOUT]: {
-    title: 'The request timed out',
-    detail: "The provider didn't respond in time. Try again, or switch to a faster model."
+    title: (ai) => ai.name ? `${ai.name} took too long` : 'This took too long',
+    detail: (ai) => ai.name ? 'It stopped answering. Try again, or pick a faster model.'
+      : 'Nothing arrived for two minutes. If trying again does not help, refresh the page.',
+    action: (ai) => ({ ...(ai.name ? PICK_MODEL : REFRESH), main: false }),
+    switchAi: 'No answer'
   },
   [ERROR_CODES.BAD_OUTPUT]: {
-    title: "The summary couldn't be read",
-    detail: 'The model returned something this panel could not parse. Try again, or switch models.',
-    settings: true
+    title: (ai) => `The summary from ${ai.name || 'the AI'} couldn't be used`,
+    detail: "It came back empty, or its times didn't match the video. Trying again often works.",
+    switchAi: 'Unusable reply'
   },
   [ERROR_CODES.TRUNCATED]: {
-    title: 'The summary was cut off',
-    detail: 'The model reached its output limit before finishing. Try the Brief detail level, or a model with a larger output budget.',
-    settings: true
+    title: (ai) => `The summary from ${ai.name || 'the AI'} was cut off`,
+    detail: (ai) => SHORTER[ai.level] ? 'It ran out of room before the end. A shorter summary should fit.'
+      : 'It ran out of room before the end. Pick a model that can write more.',
+    action: (ai) => SHORTER[ai.level] || PICK_MODEL,
+    switchAi: 'Cut off'
   },
   [ERROR_CODES.BLOCKED]: {
-    title: 'The provider blocked this response',
-    detail: 'The model declined to summarize this transcript. Try another provider or model.',
-    settings: true
+    title: (ai) => `${who(ai)} declined this video`,
+    detail: 'Its own rules stopped it from summarizing this one. Another AI may accept it.',
+    switchAi: 'Declined',
+    addAi: true,
+    lateRetry: true
   },
   [ERROR_CODES.PROVIDER_DOWN]: {
-    title: 'The provider is unavailable',
-    detail: 'The service reported an error on its side. Try again shortly.'
+    title: (ai) => `${who(ai)} is busy or down`,
+    detail: 'The problem is on its side, and a few tries did not get through. Wait a minute, then try again.',
+    switchAi: 'Busy or down'
   },
   [ERROR_CODES.BUSY]: {
-    title: 'A summary is already being generated',
-    detail: 'Wait for the current one to finish, or reload the page to start over.'
+    title: 'A summary is already being written',
+    detail: 'Wait for it to finish. If nothing is happening, refresh the page.',
+    action: REFRESH
   },
   [ERROR_CODES.LOCAL_HELPER]: {
-    title: "The subscription helper isn't set up",
-    detail: 'Summaries through your Claude, ChatGPT or Gemini subscription need the helper installed on this computer. Settings explains how.',
-    settings: true
+    title: "The subscription helper isn't working",
+    detail: (ai) => `${ai.name || 'Your subscription'} is reached through a small helper on this computer. Settings has the steps to set it up.`,
+    action: { do: 'key', label: 'See the steps', main: true },
+    switchAi: 'Not connected',
+    quote: true
   },
   [ERROR_CODES.HELPER_PERMISSION]: {
     title: "The browser hasn't connected your subscription",
-    detail: 'Open settings, click Connect on the subscription and allow access. If you already did, quit and reopen the browser.',
-    settings: true
+    detail: 'Click Connect in settings and allow access. If you already did, quit and reopen the browser.',
+    action: { do: 'key', label: 'Connect it', main: true },
+    switchAi: 'Not connected'
   },
   [ERROR_CODES.HELPER_RESTART]: {
     title: 'One refresh to finish connecting',
-    detail: 'The extension is restarting to pick up your subscription. Refresh this YouTube page, then generate again.'
+    detail: 'The extension is restarting to pick up your subscription. Refresh the page, then generate again.',
+    action: REFRESH
   },
   [ERROR_CODES.UNKNOWN]: {
-    title: 'Something went wrong',
-    detail: "The summary couldn't be generated. Copy the details if this keeps happening."
+    title: (ai) => ai.name ? `${ai.name} couldn't write the summary` : 'Something went wrong',
+    detail: 'Try again. If it keeps happening, copy the details and report it.',
+    switchAi: 'Failed',
+    quote: true
   }
 };
 
@@ -151,14 +217,72 @@ export function apiError(code, message, status) {
 }
 
 // Map an HTTP status to a category. Gemini answers a bad key with 400, so 400
-// is treated as auth unless the caller already resolved something better.
+// is treated as auth unless the reply's own words say otherwise (codeForReply).
 export function codeForStatus(status) {
   if (status === 400 || status === 401 || status === 403) return ERROR_CODES.AUTH;
+  if (status === 402) return ERROR_CODES.USAGE_LIMIT;
   if (status === 404) return ERROR_CODES.MODEL_UNAVAILABLE;
   if (status === 413) return ERROR_CODES.INPUT_TOO_LARGE;
   if (status === 429) return ERROR_CODES.RATE_LIMIT;
   if (status >= 500) return ERROR_CODES.PROVIDER_DOWN;
   return ERROR_CODES.UNKNOWN;
+}
+
+// A 400 covers everything from a bad key to a video that is too long, and a 429
+// both a busy minute and an empty account. What the API said tells them apart.
+// A 400 that says something else is left unknown, so the panel quotes it rather
+// than blaming the key.
+function codeForReply(status, said) {
+  if ([400, 404, 429].includes(status)) {
+    if (/credit balance is too low|insufficient_quota|billing_hard_limit/i.test(said)) return ERROR_CODES.USAGE_LIMIT;
+    if (/invalid model|unknown model|model\b.{0,80}(?:not found|not exist|no longer|not available|deprecated|retired)/i.test(said)) {
+      return ERROR_CODES.MODEL_UNAVAILABLE;
+    }
+  }
+  if (status !== 400 || !said) return codeForStatus(status);
+  if (/context.?length|(?:prompt|input|context|transcript)\b.{0,80}(?:too long|too large|exceed)/i.test(said)) return ERROR_CODES.INPUT_TOO_LARGE;
+  if (/api.?key|credential|unauthori[sz]ed|authenticat/i.test(said)) return ERROR_CODES.AUTH;
+  return ERROR_CODES.UNKNOWN;
+}
+
+// An API's failed reply as an error. `said` is the API's own explanation, kept
+// for the panel to quote and for Copy details. `limit` is a used-up allowance
+// the caller recognised (see readUsageLimit for its shape).
+export function replyError(name, status, said = '', { limit = null, custom = false } = {}) {
+  let code = limit ? ERROR_CODES.USAGE_LIMIT : codeForReply(status, said);
+  // On an address the user typed, a 404 that doesn't name the model is far more
+  // often a wrong address than a retired model.
+  if (status === 404 && custom && !/model/i.test(said)) code = ERROR_CODES.ENDPOINT;
+  // A rejected key can be echoed back, so what a 401 says is left out.
+  const words = status === 401 ? '' : said;
+  const err = apiError(code, `${name} answered ${status}${words ? `: ${words}` : ''}`, status);
+  err.said = words;
+  if (code === ERROR_CODES.USAGE_LIMIT) err.limit = limit || { credit: true };
+  return err;
+}
+
+// Is this a CLI saying the plan's allowance is used up? Returns which allowance
+// and when it comes back, each null when it didn't say, or null when this is
+// something else. Read here and not in the helper, so an older installed helper
+// is understood too. Only for subscriptions: an API's "quota" is often a
+// per-minute limit. The CLIs word it as:
+//   You've hit your 5-hour limit · resets 12:20am (Asia/Calcutta)
+//   You've hit your usage limit. [...] or try again in 2 hours 5 minutes.
+export function readUsageLimit(message) {
+  const said = String(message || '');
+  if (/not your usage limit/i.test(said)) return null;
+  if (!/usage limit|(?<!rate )limit reached|hit your\b.{0,40}\blimit|out of (?:extra )?usage|quota/i.test(said)) return null;
+
+  const allowance = /\b(\d+-hour|daily|weekly|monthly)\b/i.exec(said)?.[1].toLowerCase() || null;
+  const when = /\b(?:resets?|try again)\s+(?:(at|on|in)\s+)?([a-z0-9][a-z0-9:, ]{0,30}?)\s*(?=[(.|·\n]|$)/i.exec(said);
+  let resets = null;
+  if (when && /\d/.test(when[2])) {
+    const time = when[2].replace(/(\d)\s*([ap]m)\b/gi, (_, digit, half) => `${digit} ${half.toUpperCase()}`);
+    const before = when[1]?.toLowerCase()
+      || (/^\d{1,2}(:\d\d)? [AP]M/.test(time) ? 'at' : /^\d/.test(time) ? 'in' : 'on');
+    resets = `${before} ${time}`;
+  }
+  return { allowance, resets };
 }
 
 // Last-resort categorisation for throw sites that predate the codes (and for
@@ -202,7 +326,7 @@ export function sanitizeDiagnosticText(text, limit = 300) {
  * Resolve any failure into the payload the panel renders.
  *
  * @param {Error|string|{code?:string,error?:string,message?:string,status?:number}} input
- * @param {{stage?:string, provider?:string, model?:string, detail?:string, status?:number}} context
+ * @param {{stage?:string, provider?:string, model?:string, detail?:string, status?:number, ai?:{name:string, plan?:boolean, custom?:boolean, signIn?:string}}} context
  */
 export function classifyError(input, context = {}) {
   const message = typeof input === 'string'
@@ -219,12 +343,26 @@ export function classifyError(input, context = {}) {
   if (!code) code = codeFromMessage(message);
 
   const category = CATEGORIES[code] || CATEGORIES[ERROR_CODES.UNKNOWN];
+  const limit = input?.limit || {};
+  const ai = {
+    ...context.ai,
+    name: context.ai?.name || limit.name || null,
+    plan: context.ai?.plan || !!limit.plan,
+    model: context.model,
+    level: context.detail
+  };
+  const read = (value) => (typeof value === 'function' ? value(ai, limit) : value) || null;
+  const action = read(category.action);
   return {
     code,
-    title: category.title,
-    detail: category.detail,
-    settings: !!category.settings,
-    // Kept out of the panel copy and shown only in the copied report.
+    title: read(category.title),
+    detail: read(category.detail),
+    action,
+    switchAi: read(category.switchAi),
+    addAi: !!category.addAi,
+    lateRetry: !!category.lateRetry,
+    said: category.quote ? sanitizeDiagnosticText(input?.said || message, 200) : '',
+    // For the copied report. The panel shows `said`, and only where it helps.
     raw: sanitizeDiagnosticText(message),
     stage: context.stage || null,
     provider: context.provider || null,

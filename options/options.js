@@ -187,7 +187,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       ${keyField ?? `<div class="input-group">
         <label for="${id}-api-key">API Key</label>
         <div class="input-wrapper">
-          <input type="password" id="${id}-api-key" placeholder="Paste your ${name} API key" autocomplete="off" spellcheck="false">
+          <input type="password" id="${id}-api-key" placeholder="Paste your ${name.replace(/ API$/, '')} API key" autocomplete="off" spellcheck="false">
           <button class="toggle-visibility" data-target="${id}-api-key" title="Toggle visibility">
             <svg class="eye-open" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
             <svg class="eye-closed" viewBox="0 0 24 24" style="display:none"><path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/></svg>
@@ -416,7 +416,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   sessionStorage.removeItem(RESUME_CONNECT);
 
   // Render default providers instantly for snappy UI
-  loadAndRenderProviders().then(() => { if (resumeId) resumeConnect(resumeId); });
+  loadAndRenderProviders().then(() => {
+    if (resumeId) resumeConnect(resumeId);
+    else showLinkedCard();
+  });
 
   async function fetchAndPopulateModels(p, apiKey, savedModel) {
     p.modelSelect.disabled = true;
@@ -586,6 +589,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       item.classList.toggle('active', item.dataset.model === activeModelId);
     });
   }
+
+  // The panel can change this too, after a limit, while this page is open.
+  chrome.storage.onChanged?.addListener((changes, area) => {
+    if (area !== 'local' || !changes.SELECTED_MODEL) return;
+    setActiveModel(changes.SELECTED_MODEL.newValue || 'auto');
+    updateNavAi();
+  });
 
   function updateModelSelector() {
     const configuredCount = Object.values(configured).filter(v => v).length;
@@ -1312,6 +1322,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     location.reload();
   }
 
+  // The panel's error card leads to the AI it is about: #ai=<id> to its card,
+  // #key=<id> with the card open at its key. One that isn't set up yet opens
+  // where it is added.
+  function showLinkedCard() {
+    const [, view, raw] = /^#(ai|key)(?:=(.+))?$/.exec(location.hash) || [];
+    if (!view) return;
+    showPane('ai');
+    let id = '';
+    try { id = decodeURIComponent(raw || ''); } catch { return; }
+    if (!Object.hasOwn(ALL_PROVIDERS, id)) return;
+    if (!configured[id]) {
+      providerSetupModal.hidden = false;
+      openProviderConfig(ALL_PROVIDERS[id]);
+      return;
+    }
+    if (view === 'key') setCardOpen(providerElements[id], true);
+    document.getElementById(`card-${id}`)?.scrollIntoView({ block: 'center' });
+  }
+
   function resumeConnect(id) {
     const p = Object.hasOwn(PROVIDERS, id) ? PROVIDERS[id] : null;
     if (!p?.isLocal) return;
@@ -1904,7 +1933,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let chosen = 'gemini';
     let busy = false;
 
-    // "a Google Gemini key" but "an OpenAI key".
+    // "a Gemini API key" but "an OpenAI key".
     const article = (name) => (/^[AEIOU]/i.test(name) ? 'an' : 'a');
 
     let settleTimer = 0;
@@ -2336,13 +2365,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Where the flow comes from, in order of precedence:
     //   #setup     — asked for by name (install, the panel's button, the popup)
     //   #asides    — from an aside on the video, which only exists once set up
+    //   #ai, #key  — from the panel's error card, about one AI (showLinkedCard)
     //   #settings  — explicitly declined; show the settings page
     //   no hash    — show it when there is no key, which is the only state in
     //                which this extension cannot do anything at all. That covers
     //                the gear in the panel and Chrome's own Options menu without
     //                either of them having to know about the flow.
     (async () => {
-      if (['#settings', '#asides'].includes(location.hash) || resumeId) return;
+      if (['#settings', '#asides'].includes(location.hash) || /^#(ai|key)\b/.test(location.hash) || resumeId) return;
       if (location.hash === '#setup') { openSetup(); return; }
       const stored = await new Promise((r) => chrome.storage.local.get(null, r));
       if (!configuredProviders(stored).length) openSetup();

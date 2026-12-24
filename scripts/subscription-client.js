@@ -9,7 +9,7 @@
 
 import { LLMClient } from './llm-client.js';
 import { composeSummaryPrompt } from './constants.js';
-import { apiError, ERROR_CODES } from './errors.js';
+import { apiError, ERROR_CODES, readUsageLimit } from './errors.js';
 
 export const BRIDGE_HOST = 'com.timestamped_summary.bridge';
 
@@ -39,6 +39,18 @@ async function helperUnavailable() {
       'The subscription helper is allowed, but this part of the extension started before that and has to restart.')
     : apiError(ERROR_CODES.HELPER_PERMISSION,
       'The browser has not granted the extension access to the subscription helper. Connect the provider again in settings.');
+}
+
+// A failure the helper reported. A used-up allowance is told apart from a short
+// rate limit: waiting a few seconds and asking again can't fix it.
+function helperError(msg, provider) {
+  const message = msg.message || 'The subscription helper failed.';
+  const limit = ['rate_limit', 'cli_failed'].includes(msg.code) ? readUsageLimit(message) : null;
+  // The helper puts the CLI's name first; the panel has already said it.
+  const said = message.replace(/^(?:Claude|Codex|Gemini): /, '');
+  if (!limit) return Object.assign(apiError(CODE_MAP[msg.code] || ERROR_CODES.UNKNOWN, message), { said });
+  const name = String(provider.name || '').replace(/ subscription$/, '');
+  return Object.assign(apiError(ERROR_CODES.USAGE_LIMIT, message), { limit: { ...limit, name, plan: true } });
 }
 
 class SubscriptionClient extends LLMClient {
@@ -82,7 +94,7 @@ class SubscriptionClient extends LLMClient {
       port.onMessage.addListener((msg) => {
         onEvent?.(msg);
         if (msg?.type === 'error') {
-          done(reject, apiError(CODE_MAP[msg.code] || ERROR_CODES.UNKNOWN, msg.message || 'The subscription helper failed.'));
+          done(reject, helperError(msg, this.providerConfig));
         } else if (msg?.type === 'done' || msg?.type === 'status') {
           done(resolve, msg);
         }

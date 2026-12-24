@@ -352,3 +352,64 @@ test('the subscription client maps model_unavailable errors from the helper', as
     restore();
   }
 });
+
+test('a used-up allowance is told apart from a short rate limit', async () => {
+  const { readUsageLimit } = await load('../scripts/errors.js');
+  const cases = [
+    ["Claude: You've hit your 5-hour limit · resets 12:20am (Asia/Calcutta)", '5-hour', 'at 12:20 AM'],
+    ["Claude: You've hit your weekly limit · resets Dec 28, 9am (Asia/Calcutta)", 'weekly', 'on Dec 28, 9 AM'],
+    ["Claude: You've hit your limit · resets 3pm", null, 'at 3 PM'],
+    ['Claude: Claude usage limit reached. Your limit resets at 5pm.', null, 'at 5 PM'],
+    ["Codex: You've hit your usage limit. Upgrade to Plus, or try again in 2 hours 5 minutes.", null, 'in 2 hours 5 minutes'],
+    ["Codex: You've hit your usage limit. Try again later.", null, null],
+    ['Gemini: Individual quota reached. Resets in 2h30m.', null, 'in 2h30m']
+  ];
+  for (const [said, allowance, resets] of cases) assert.deepEqual(readUsageLimit(said), { allowance, resets }, said);
+  for (const said of ['Rate limit reached', 'Too many requests', 'API Error: 529 overloaded', '',
+    'Server is temporarily limiting requests (not your usage limit) · Rate limited']) {
+    assert.equal(readUsageLimit(said), null, said);
+  }
+});
+
+test('the panel says whose allowance ran out and when it is back, even with an older helper', async (t) => {
+  const { SubscriptionClient } = await load('../scripts/subscription-client.js');
+  const { classifyError } = await load('../scripts/errors.js');
+  const previous = globalThis.chrome;
+  t.after(() => { globalThis.chrome = previous; });
+  let hear;
+  let reply;
+  globalThis.chrome = { runtime: { connectNative: () => ({
+    onMessage: { addListener: (fn) => { hear = fn; } }, onDisconnect: { addListener() {} },
+    postMessage: () => hear(reply), disconnect() {}
+  }) } };
+  const client = new SubscriptionClient({ name: 'Claude subscription', cli: 'claude' });
+  const failure = async (msg) => { reply = { type: 'error', ...msg }; return client.callAPI('', 't', {}).catch((err) => err); };
+
+  // An installed helper that doesn't know the wording calls it cli_failed.
+  const shown = classifyError(await failure({ code: 'cli_failed', message: "Claude: You've hit your 5-hour limit · resets 12:20am (Asia/Calcutta)" }));
+  assert.equal(shown.code, 'usage_limit');
+  assert.equal(shown.title, 'Claude usage limit reached');
+  assert.equal(shown.detail, "Your plan's 5-hour allowance is used up. It resets at 12:20 AM.");
+  assert.equal(shown.switchAi, 'Limit reached');
+
+  assert.equal((await failure({ code: 'rate_limit', message: 'Claude: Too many requests' })).code, 'rate_limit');
+  assert.equal((await failure({ code: 'auth', message: 'Claude: Not logged in' })).code, 'auth');
+});
+
+test('what Codex says about a failed run is read from its events', async () => {
+  const bridge = await load('../native-host/bridge.mjs');
+  const said = "You've hit your usage limit. Try again in 2 hours 5 minutes.";
+  process.env.BRIDGE_CODEX_BIN = fakeCli([
+    JSON.stringify({ type: 'thread.started' }),
+    JSON.stringify({ type: 'error', message: 'Reconnecting... 1/5' }),
+    JSON.stringify({ type: 'turn.failed', error: { message: said } })
+  ], 1, 'WARNING: This thread is configured to ask a human for approval.');
+  try {
+    const seen = await runGenerate(bridge, { cli: 'codex', prompt: 'p' });
+    assert.deepEqual(seen.at(-1), { type: 'error', code: 'rate_limit', message: `Codex: ${said}` });
+  } finally {
+    delete process.env.BRIDGE_CODEX_BIN;
+  }
+  assert.equal(bridge.classifyFailure("You've hit your 5-hour limit · resets 12:20am"), 'rate_limit');
+  assert.equal(bridge.classifyFailure("The 'x' model is not supported when using Codex with a ChatGPT account."), 'model_unavailable');
+});

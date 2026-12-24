@@ -30,7 +30,7 @@ YouTube is one of the best libraries on the internet — tutorials, lectures, co
 This extension builds the index. It reads the video's own transcript, sends it to an LLM you choose, and renders the result as a **sectioned outline where every line is a link into the video**. No new tab, no copy-paste, no chatbot to prompt.
 
 > [!NOTE]
-> **You bring the API key.** There is no server, no account and no subscription in between — the extension talks to your provider directly, and you pay them for what you generate. Google Gemini has a free tier that covers casual use.
+> **You bring the API key.** There is no server, no account and no subscription in between — the extension talks to your provider directly, and you pay them for what you generate. The Gemini API has a free tier that covers casual use.
 
 <div align="center">
 <img src="docs/screenshots/settings-your-usage.webp" width="820" alt="The Your usage settings screen: a bloom of one seed per summary beside 118 summaries generated and 2d 19h of watching saved, then 83h of video against 15h of reading — 5.4 times shorter — and cells for the longest video, timestamps written and films-equivalent">
@@ -163,7 +163,7 @@ To get a different level of detail, open the detail pill, pick one and press **R
 | | |
 |---|---|
 | 🌐 **A Chromium browser** | Chrome, Edge, Brave, Arc, Opera, Vivaldi — anything built on Chromium |
-| 🔑 **An API key** | Free to obtain from [Google Gemini](https://aistudio.google.com/apikey) |
+| 🔑 **An API key** | Free to obtain from [Google, for the Gemini API](https://aistudio.google.com/apikey) |
 | ⏱️ **About three minutes** | Once, ever |
 
 <br>
@@ -248,7 +248,7 @@ The extension does not include an AI model. You point it at a provider you have 
 
 | Provider | Free tier? | Where to get a key | Default model |
 |---|:---:|---|---|
-| **Google Gemini** ⭐ | ✅ Yes — no billing setup needed | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | `gemini-flash-lite-latest` |
+| **Gemini API** ⭐ | ✅ Yes — no billing setup needed | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | `gemini-flash-lite-latest` |
 | **OpenAI** | ❌ Paid | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) | `gpt-4o-mini` |
 | **Anthropic** | ❌ Paid | [console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys) | `claude-haiku-4-5-20251001` |
 | **Any OpenAI-compatible endpoint** | — | Your own URL — Mistral, Groq, DeepSeek, OpenRouter, Together, a local model, anything that speaks the OpenAI chat API | Yours to list |
@@ -280,7 +280,7 @@ If you pay for Claude, ChatGPT or Google AI (Gemini), summaries can come out of 
    It registers the helper with Arc, Chrome, Brave, Edge and the other Chromium browsers it finds. Running the store build too? Add its id: `bash native-host/install.sh <your-unpacked-id> <store-id>`. To remove it: `bash native-host/install.sh --uninstall`.
 3. In settings, add **Claude subscription**, **ChatGPT subscription** or **Gemini subscription**, click **Connect**, and allow the browser to talk to the helper.
 
-Summaries count against your plan's usage limits, and are a little slower than an API key, since each one starts the tool.
+Summaries count against your plan's usage limits, and are a little slower than an API key, since each one starts the tool. When a plan runs out, the panel says when it resets.
 
 <br>
 
@@ -378,7 +378,7 @@ Some videos genuinely have no transcript — the creator disabled captions and Y
 
 The panel gives up after two minutes without progress. Long videos are summarised in parts and each part re-arms that clock, so a genuine timeout usually means the provider is slow or overloaded.
 
-- Click **Try again** — it's offered on every error.
+- Click **Try again**, which is offered on every error, or **Switch** to another AI you have set up.
 - Switch to a faster model (a *flash* or *mini* class model) on the settings page.
 - On very long videos, try **Brief** first to confirm everything works end to end.
 
@@ -490,7 +490,7 @@ Videos over 25 minutes also get an explicit **coverage contract**: the runtime i
 
 Content scripts can read `chrome.storage.local` by default, and that store holds every key. The panel *is* a content script — it runs inside YouTube's own page, so anything it can read is one page-level compromise away from being read by the page.
 
-So the store is closed to page contexts entirely (`TRUSTED_CONTEXTS`), reasserted on every service-worker start rather than only on install. Nothing the panel renders needs a key: it asks the background for a handful of display preferences plus **one boolean** saying whether any provider is configured, and that's all that crosses the boundary.
+So the store is closed to page contexts entirely (`TRUSTED_CONTEXTS`), reasserted on every service-worker start rather than only on install. Nothing the panel renders needs a key: it asks the background for a handful of display preferences plus **one boolean** saying whether any provider is configured. The one thing more it can learn is the names of the AIs you have set up, and only when one of them fails, so it can offer the others.
 
 ```mermaid
 flowchart LR
@@ -669,7 +669,7 @@ All checks use fixture captions and make **no YouTube or LLM requests**.
 
 **Two boundaries worth keeping**
 
-1. **API keys never enter a content script.** The page side asks the background for display preferences and one boolean. Keep it that way.
+1. **API keys never enter a content script.** The page side asks the background for display preferences and one boolean, and is told the names of your AIs when one fails. Keep it that way.
 2. **Model output is untrusted text.** It reaches the DOM through `textContent` or created text nodes, never `innerHTML` — same for provider error strings and custom provider names.
 
 **Adding a provider** is three steps: a client class extending `LLMClient`, an entry in the `PROVIDERS` registry in [`scripts/providers.js`](scripts/providers.js), and the API domain added to `host_permissions`.

@@ -167,7 +167,7 @@
 .yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-term-note { background:var(--well-bg); box-shadow:var(--well); }
 .yt-timestamps-container.yt-skin-quiet[data-look=studio] :is(.yt-comb-stops, .yt-comb-field, .yt-ghost-chip, .yt-short-lengths) { background:var(--well-bg); box-shadow:var(--well); }
 .yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-comb-field:focus-visible { box-shadow:var(--well), 0 0 0 2px var(--q-focus); }
-.yt-timestamps-container.yt-skin-quiet[data-look=studio] :is(.yt-comb-stop.active, .yt-rewrite-btn, .yt-error-btn) { box-shadow:var(--key); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] :is(.yt-comb-stop.active, .yt-rewrite-btn, .yt-error-btn, button.yt-writer) { box-shadow:var(--key); }
 
 /* ============================ Cards ============================
    Each section is one outlined card. A single hairline does all the work, so
