@@ -9,6 +9,8 @@ section under the new version number when you release.
 
 ## Unreleased
 
+## 1.17.0 — 2026-12-26
+
 ### Added
 
 - **Takeaways: what the whole video adds up to.** A second tab beside the summary.
