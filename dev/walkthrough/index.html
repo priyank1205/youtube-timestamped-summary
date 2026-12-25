@@ -3,7 +3,7 @@
 <!-- The first run as it would happen on YouTube: a stand-in for the page, the real video and
      the real panel and the shipped walkthrough (scripts/walkthrough/). Nothing connects. ?at=land|look|connect|ticket jumps ahead, &helper has
      the Mac's helper already there, &theme=light. Serve the repo root. Not shipped. -->
-<link rel="stylesheet" href="../../styles/content.css"><link rel="stylesheet" href="../../styles/live-asides.css"><link rel="stylesheet" href="../../styles/skin-quiet.css"><link rel="stylesheet" href="../../styles/themes.css"><link rel="stylesheet" href="../../styles/ticket.css"><link rel="stylesheet" href="../../styles/walkthrough.css">
+<link rel="stylesheet" href="../../styles/content.css"><link rel="stylesheet" href="../../styles/live-asides.css"><link rel="stylesheet" href="../../styles/skin-quiet.css"><link rel="stylesheet" href="../../styles/themes.css"><link rel="stylesheet" href="../../styles/takeaways.css"><link rel="stylesheet" href="../../styles/ticket.css"><link rel="stylesheet" href="../../styles/walkthrough.css">
 <style>
   * { box-sizing: border-box; } body { margin: 0; background: #0f0f0f; color: #f1f1f1; font: 14px/20px Roboto, system-ui, sans-serif; overflow-x: hidden; } html:not([dark]) body { background: #fff; color: #0f0f0f; }
   header { display: flex; align-items: center; height: 56px; padding: 0 24px; } header i { width: 20px; height: 14px; border-block: 2px solid; position: relative; } header i::after { content: ''; position: absolute; left: 0; right: 0; top: 4px; height: 2px; background: currentColor; } header span { width: min(560px, 44vw); margin: auto; height: 40px; border: 1px solid rgba(128,128,128,.4); border-radius: 20px; padding: 9px 18px; opacity: .7; } header em { width: 32px; height: 32px; border-radius: 50%; background: #5b5f70; }
@@ -22,7 +22,7 @@
   (async () => {
     const load = (src, left = 5) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); left ? setTimeout(() => load(src, left - 1).then(ok, no), 200) : no(Error(src)); }; document.body.append(s); });
     for (const l of document.querySelectorAll('link[rel=stylesheet]')) if (!l.sheet) await new Promise((r) => { const again = l.cloneNode(); again.onload = again.onerror = r; l.replaceWith(again); });
-    for (const f of ['../live-asides-data.js', ...['moon', 'ticket', 'sound', 'sky', 'light', 'turn', 'looks', 'walk', 'connect'].map((f) => `../../scripts/walkthrough/${f}.js`), 'link.js', 'page.js', '../../scripts/short-version.js', '../../scripts/live-view.js', '../../scripts/video-color.js', '../../scripts/live-asides.js', '../../scripts/ui-builder.js', '../generating.js']) await load(f);
+    for (const f of ['../live-asides-data.js', ...['moon', 'ticket', 'sound', 'sky', 'light', 'turn', 'looks', 'walk', 'connect'].map((f) => `../../scripts/walkthrough/${f}.js`), 'link.js', 'page.js', '../../scripts/short-version.js', '../../scripts/live-view.js', '../../scripts/video-color.js', '../../scripts/live-asides.js', '../../scripts/takeaways.js', '../../scripts/ui-builder.js', '../generating.js']) await load(f);
     await boot(); load('https://www.youtube.com/iframe_api');
   })();
 </script></body></html>

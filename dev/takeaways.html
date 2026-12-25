@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" dark><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Takeaways</title>
+<!--
+  The Takeaways tab in the real panel, beside the real video. No AI runs: the answers
+  are kept in takeaways-data.js and arrive through the same messages as real ones.
+  ?s=lex (or chamath, french), &skin=, &theme=light, &open=1 opens the tab with
+  everything written, &wait=1 opens it and plays the wait, &fail=limit (or any code in
+  scripts/errors.js) fails, &width=300, &level=0 to 3,
+  &at=400 scrolls, &bare=1 shows the panel alone, &all=1 all six themes. Not shipped.
+-->
+<link rel="stylesheet" href="../styles/content.css"><link rel="stylesheet" href="../styles/live-asides.css"><link rel="stylesheet" href="../styles/skin-quiet.css"><link rel="stylesheet" href="../styles/themes.css"><link rel="stylesheet" href="../styles/takeaways.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0f0f0f; color: #f1f1f1; font: 14px/20px Roboto, system-ui, sans-serif; }
+  html:not([dark]) body { background: #fff; color: #0f0f0f; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 24px; }
+  .bar :is(button, select) { height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: rgba(128,128,128,.2); color: inherit; font: 500 14px system-ui, sans-serif; cursor: pointer; }
+  .bar #next { background: #f1f1f1; color: #0f0f0f; }
+  html:not([dark]) .bar #next { background: #0f0f0f; color: #fff; }
+  .ways { display: flex; gap: 4px; padding: 0 24px; overflow-x: auto; scrollbar-width: none; }
+  .ways button { flex: none; height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: none; color: inherit; opacity: .75; font: 500 14px system-ui, sans-serif; cursor: pointer; }
+  .ways button[aria-pressed=true] { opacity: 1; background: rgba(128,128,128,.28); }
+  
+  main { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr) 402px; gap: 24px; padding: 0 24px 24px; max-width: 1700px; }
+  .screen { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; }
+  .screen:fullscreen, .filled .screen { border-radius: 0; }
+  .filled .screen { position: fixed; inset: 0; z-index: 100; aspect-ratio: auto; }
+  .filled body { overflow: hidden; }
+  #leave { display: none; position: absolute; top: 32px; left: 32px; height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: rgba(18,18,20,.8); color: #fff; font: 500 14px system-ui, sans-serif; cursor: pointer; }
+  .filled #leave { display: block; }
+  .screen iframe { width: 100%; height: 100%; border: 0; display: block; }
+  h1 { margin: 14px 0 0; font: 600 20px/28px Roboto, system-ui, sans-serif; }
+  @media (max-width: 1000px) { main { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 12px 24px; } .bar { padding: 12px; } .ways { padding: 0 12px; }  h1 { display: none; } }
+</style>
+<style>
+  .bare :is(.bar, h1) { display: none; }
+  .bare body { overflow: hidden; }
+  .bare main { display: block; margin: 0; padding: 0; }
+  .bare .screen { position: absolute; left: -3000px; width: 1000px; }
+  .all body > :not(.wall, script, style) { display: none; }
+  .wall { display: grid; grid-template-columns: repeat(auto-fill, 402px); gap: 20px; padding: 20px; }
+  .wall iframe { width: 402px; height: 670px; border: 0; }
+  .no-player .screen { background-size: cover; background-position: center; }
+  .no-player .screen iframe { visibility: hidden; }
+</style></head><body>
+<div class="bar">
+  <select id="which" aria-label="Video"><option value="chamath">Advice: Chamath, 15 min</option><option value="lex">Conversation: Lex Fridman, 2.5 hours</option><option value="french">History: French Revolution, 6 min</option></select>
+  <select id="look" aria-label="Theme"><option value="glow">Glow</option><option value="quiet">Refined</option><option value="ink">Ink</option><option value="studio">Studio</option><option value="cards">Cards</option><option value="marker">Marker</option></select>
+  <button id="mode">Light or dark</button>
+  <button id="wait">Play the wait</button>
+</div>
+<main><div><div class="screen" id="movie_player"><div id="yt"></div><button id="leave">Leave full screen</button></div><h1 id="title"></h1></div><div id="secondary"></div></main>
+<script src="takeaways-data.js"></script>
+<script>
+  const query = new URLSearchParams(location.search);
+  document.documentElement.classList.toggle('bare', query.has('bare'));
+  if (query.has('all')) {
+    document.documentElement.classList.add('all');
+    query.delete('all');
+    const wall = document.createElement('div');
+    wall.className = 'wall';
+    for (const skin of ['quiet', 'glow', 'ink', 'studio', 'cards', 'marker']) {
+      const frame = document.createElement('iframe');
+      frame.src = `?${new URLSearchParams({ ...Object.fromEntries(query), skin, bare: 1 })}`;
+      wall.append(frame);
+    }
+    document.body.append(wall);
+    if (query.get('theme') === 'light') document.documentElement.removeAttribute('dark');
+    throw new Error('Six frames are shown, and nothing else runs here.');
+  }
+  const pick = TAKEAWAYS_DEMOS[query.get('s')] ? query.get('s') : 'chamath', demo = TAKEAWAYS_DEMOS[pick];
+  // The panel reads the video's id from the address, as on YouTube.
+  if (query.get('v') !== demo.id) { query.set('v', demo.id); history.replaceState(null, '', `?${query}`); }
+  const prefs = { skin: query.get('skin') || 'glow', theme: 'system', summaryLength: demo.length, providerReady: true,
+    asidePlace: query.get('place') || 'adaptive', asideStyle: query.get('style') || 'word', asideMet: query.has('met'), asidePictures: query.get('pics') !== 'off' };
+  window.chrome = { runtime: { lastError: null, onMessage: { addListener() {} }, sendMessage: (msg, cb) => setTimeout(() => {
+    if (msg.action === 'SET_PANEL_PREF') { prefs[msg.name] = msg.value; }
+    if (msg.action === 'OPEN_OPTIONS') open('../options/options.html#asides');
+    if (msg.action === 'START_TAKEAWAYS') return answer(msg, cb);
+    if (msg.action === 'CANCEL_TAKEAWAYS') { runs[msg.requestId] = false; }
+    cb?.(msg.action === 'GET_PANEL_PREFS' ? { ...prefs } : null);
+  }) } };
+
+  // The worker's part, from the kept answer: at once, or at about the pace of an AI.
+  const runs = {};
+  let play = query.has('wait');
+  async function answer({ requestId, videoId }, cb) {
+    const { ideas, seconds, takeaways } = demo;
+    const run = () => runs[requestId] !== false;
+    const nap = (ms) => new Promise((done) => setTimeout(done, ms));
+    const say = (phase, data) => run() && hearTakeaways({ requestId, videoId, phase, data: { seconds, ...data } });
+    const list = ideas.map(([at, weight]) => ({ seconds: at, weight }));
+    if (query.get('fail')) {
+      const { classifyError } = await import('../scripts/errors.js');
+      const code = query.get('fail') === 'limit' ? 'usage_limit' : query.get('fail');
+      await nap(600);
+      return cb({ success: false, error: classifyError({ code, message: 'A failure made for this page.' }, { stage: 'generation', what: 'takeaways', provider: 'claude', ai: { name: 'Claude', plan: true } }) });
+    }
+    if (play) {
+      // The parts are read side by side, so ideas turn up all over the video at once.
+      const parts = Math.max(1, Math.round(seconds / 1200));
+      const order = list.map((it, i) => ({ it, at: i % Math.ceil(list.length / parts) })).sort((a, b) => a.at - b.at).map(({ it }) => it);
+      say('finding', { ideas: [] });
+      await nap(1800);
+      for (let n = 1; n <= order.length && run(); n += parts) { say('finding', { ideas: order.slice(0, n + parts - 1) }); await nap(260); }
+      say('writing', { ideas: list });
+      await nap(2200);
+      const all = takeaways.groups.flatMap((group) => group.items.map((it) => it.id));
+      for (let n = 0; n <= all.length && run(); n++) {
+        const groups = takeaways.groups.map((group) => ({ ...group, items: group.items.filter((it) => it.id < n) })).filter((group) => group.items.length);
+        say('writing', { ideas: list, draft: { ...takeaways, groups, questions: [] } });
+        await nap(700);
+      }
+      // One idea is missed at first, and put in by the check.
+      const first = structuredClone(takeaways);
+      first.groups[0].items[0].points.pop();
+      if (run()) hearTakeaways({ requestId, videoId, phase: 'written', data: { ...first, checked: false, checking: true } });
+      await nap(5000);
+    }
+    cb(run() ? { success: true, data: takeaways } : { success: false, cancelled: true });
+  }
+
+  // Stands in for YouTube's own <video>, which a page around the embedded player can't reach.
+  let player = null;
+  const video = document.createElement('video');
+  const read = (name, fallback) => { try { return player?.[name]?.() ?? fallback; } catch { return fallback; } };
+  Object.defineProperties(video, {
+    currentTime: { get: () => read('getCurrentTime', 0), set: (t) => { player?.seekTo?.(t, true); } },
+    duration: { get: () => demo.seconds }, readyState: { get: () => 4 },
+    paused: { get: () => ![1, 3].includes(read('getPlayerState', -1)) }, playbackRate: { get: () => read('getPlaybackRate', 1) }
+  });
+  video.play = async () => { player?.playVideo?.(); };
+  video.pause = () => { player?.pauseVideo?.(); };
+  video.hidden = true;
+  document.getElementById('movie_player').append(video);
+  let wasPaused = true;
+  setInterval(() => {
+    if (!player?.getCurrentTime) return;
+    if (video.paused !== wasPaused) { wasPaused = video.paused; video.dispatchEvent(new Event(wasPaused ? 'pause' : 'play')); }
+    if (!wasPaused) video.dispatchEvent(new Event('timeupdate'));
+  }, 150);
+  window.onYouTubeIframeAPIReady = () => {
+    const p = new YT.Player('yt', { videoId: demo.id, playerVars: { rel: 0, playsinline: 1, fs: 0 }, events: { onReady: () => { player = p; }, onError: (e) => { document.getElementById('title').textContent = `YouTube could not play this here (error ${e.data}).`; } } });
+  };
+</script>
+<script src="https://www.youtube.com/iframe_api" async></script>
+<script src="../scripts/short-version.js"></script><script src="../scripts/live-view.js"></script><script src="../scripts/video-color.js"></script><script src="../scripts/live-asides.js"></script><script src="../scripts/takeaways.js"></script><script src="../scripts/ui-builder.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  // When YouTube won't play inside this page: its picture, and times that open on YouTube.
+  document.querySelector('.screen').style.backgroundImage = `url(https://i.ytimg.com/vi/${demo.id}/hqdefault.jpg)`;
+  setInterval(() => document.documentElement.classList.toggle('no-player', !player), 1000);
+  document.addEventListener('click', (e) => {
+    const time = !player && e.target.closest('.yt-claim-time, .yt-time');
+    if (time) open(`https://www.youtube.com/watch?v=${demo.id}&t=${clockSeconds(time.textContent.trim())}`);
+  }, true);
+  $('title').textContent = demo.title; $('look').value = prefs.skin;
+  setPanelSkinPref(prefs.skin);
+  injectSidebar($('secondary'));
+  setTimeout(() => {
+    renderTimestampsUI(demo.text, { videoId: demo.id, requestId: 'demo', length: demo.length, durationMinutes: demo.seconds / 60, writer: 'demo' });
+    if (query.has('open') || query.has('wait')) document.querySelectorAll('.yt-tk-tabs button')[1].click();
+    setTimeout(() => {
+      if (query.has('level')) document.querySelectorAll('.yt-tk-stops button')[query.get('level')].click();
+      if (query.has('at')) setTimeout(() => { document.querySelector('.yt-accordion-body').scrollTop = query.get('at'); }, 600);
+    }, 400);
+  }, 300);
+  const go = (change) => { const q = new URLSearchParams({ s: pick, open: 1, skin: $('look').value, ...change }); if (!document.documentElement.hasAttribute('dark')) q.set('theme', 'light'); location.search = q; };
+  $('wait').onclick = () => { play = true; const tabs = document.querySelectorAll('.yt-tk-tabs button'); stopTakeaways(demo.id); tabs[0].click(); tabs[1].click(); };
+  if (query.get('width')) $('secondary').style.width = `${query.get('width')}px`;
+  $('which').value = pick;
+  $('which').onchange = (e) => go({ s: e.target.value });
+  $('look').onchange = (e) => { prefs.skin = e.target.value; applyPanelPrefs({ ...prefs }); };
+  $('mode').onclick = () => { const dark = document.documentElement.toggleAttribute('dark'); setPanelThemePref(dark ? 'dark' : 'light'); };
+  if (query.get('theme') === 'light') $('mode').click();
+</script></body></html>

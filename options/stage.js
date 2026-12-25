@@ -349,6 +349,8 @@ export function drawPanel(show) {
     length: state.prefs.level,
     durationMinutes: TOUR.seconds / 60,
     writer: 'AI',
+    // Prewritten, and so without takeaways.
+    takeaways: false,
   });
   if (wkCalm) return;
   const rows = $$('.yt-timestamp-item'), fresh = show ? rows.filter((r) => !had.has(key(r))) : [];

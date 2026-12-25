@@ -9,6 +9,23 @@ section under the new version number when you release.
 
 ## Unreleased
 
+### Added
+
+- **Takeaways: what the whole video adds up to.** A second tab beside the summary.
+  The summary follows the clock; this follows the ideas, each gathered from
+  wherever in the video it comes up, with the moments it came from. You say how
+  long you have, from ten seconds to a few minutes, and the page unfolds to fit:
+  the main line, then every takeaway, then why, then the specifics. A map of the
+  video shows where each one comes from.
+  - Nothing is sent until you open the tab. You can read as it is written, and
+    go back to the summary while it works.
+  - A long video is read in parts, so ideas said once, late, are found too. The
+    takeaways are then checked against every idea that was found: what went missing
+    is put back, and what the AI added of its own is taken out. In a test on a two
+    and a half hour conversation, 114 of its 121 weightier ideas could be learned
+    from 16 takeaways.
+  - Copy gives you what is on screen, at the length you are reading.
+
 ## 1.16.0 — 2026-12-25
 
 ### Added

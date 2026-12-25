@@ -101,7 +101,18 @@ video when clicked.
    the reply says nothing about are asked about once more on their own, because small
    models skip them. They travel as
    `@picture 640x480 <address> <file>` under their `@term`.
-8. **Errors.** Every failure carries a code from `scripts/errors.js`;
+8. **Takeaways.** A second tab over a finished summary (`scripts/takeaways.js`). Opening
+   it sends `START_TAKEAWAYS`; nothing is asked of an AI before that. `startTakeaways` in
+   the service worker runs `scripts/takeaways-writer.js`: find every idea (~20-minute parts),
+   write them down to a few, check which got lost or were added, mend. The panel hears
+   `TAKEAWAYS` messages: `finding`, `writing` (with a draft), `written` (whole, being
+   checked), `alive`; the finished ones come as the reply. A failed check changes nothing.
+   Replies are lines, not JSON. Ideas are numbered and takeaways point to them, so a time
+   is always an idea's, matched to a caption. `CANCEL_TAKEAWAYS` stops it, as do leaving the
+   video and closing the tab. The transcript and the names put right wait in
+   `chrome.storage.session` (`keepSource`), because the tab is often opened after the worker
+   has slept.
+9. **Errors.** Every failure carries a code from `scripts/errors.js`;
    `classifyError` turns it into the title, detail and actions the panel shows.
    Each one names the AI, gives the real reason, and offers the button that fixes
    it. API clients raise theirs through `replyError`, which reads the API's own
@@ -196,6 +207,9 @@ loads them. The tab's id is in `chrome.storage.session` until it ends.
   to a tab, video id and request id; check `stale()` after every `await` in
   the service worker, and pass `signal` to anything that fetches.
 - **Never ship a timeline the validator rejected.**
+- **The panel's files share one global scope**, with each other and with the walkthrough's.
+  The same top-level name in two of them stops the second from loading.
+  `tests/takeaways.test.cjs` checks it.
 - **No new required permissions** without a strong reason: adding one disables
   the extension for existing users until they accept it. Prefer
   `optional_permissions`.
@@ -211,6 +225,8 @@ loads them. The tab's id is in `chrome.storage.session` until it ends.
 | What an aside says, and where it is underlined | `buildTermsDirective` in `constants.js`, `scripts/aside-checker.js`, `linkAsides` in `ui-builder.js` |
 | Pictures in asides | Finding them: `scripts/aside-pictures.js`. Choosing: `asideInstruction` in `aside-checker.js`. Drawing: `drawAsidePicture` in `live-asides.js`, used by both kinds of aside. The switch is `ASIDE_PICTURES` |
 | Live asides: when one is up, on the video, in the panel | `scripts/live-asides.js`, `styles/live-asides.css`. Choices are `ASIDE_PLACE`, `ASIDE_STYLE` and `ASIDE_OFF`, listed in the service worker and `options/choices.js`; `tests/themes.test.cjs` checks they agree |
+| Takeaways: what they say, how many, what is kept | `scripts/takeaways-prompts.js` (wording), `howMany` and `PARTS` in `takeaways-writer.js`. After changing either, run it on a long video and count what the check still finds missing |
+| Takeaways: the tab, the lengths, the map | `scripts/takeaways.js`, `styles/takeaways.css` (themes at its end). `meta.takeaways: false` leaves the tab out, as in settings and the walkthrough |
 | What a failure says | `scripts/errors.js`. How each CLI words a used-up plan is `readUsageLimit` there |
 | Buttons on the error card | `action` in `errors.js`, `ERROR_ACTIONS` in `ui-builder.js`. `tests/errors.test.cjs` checks they agree |
 | Who steps in, and what stands in an AI's way | `writersInOrder` and `noteTrouble` in the service worker, `scripts/ai-trouble.js` (kept as `AI_TROUBLE`; one used up until a time is asked last until then) |
@@ -267,6 +283,9 @@ so a change to those shows here too.
   panel, with the choices from settings on top. Real full screen on YouTube puts
   the whole page in full screen, so what is inside `#movie_player` goes along;
   an agent's browser can't enter it, so ask the owner.
+- The Takeaways tab: `dev/takeaways.html`, from kept answers. `?s=lex` (or `chamath`,
+  `french`), `&open=1`, `&wait=1` plays the wait, `&fail=limit` (or any code), `&level=0` to
+  `3`, `&width=300`, and `&all=1` for all six themes.
 - The wait while a summary is made: `dev/generating.html` plays it at each AI's
   measured speed, beside the old one. `dev/preview.html?bare=start&who=claude`
   (or `gemini`, `chatgpt`, `long`, `fail`, `quick`) plays it on its own.

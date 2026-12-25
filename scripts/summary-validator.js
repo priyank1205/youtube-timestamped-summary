@@ -124,6 +124,17 @@ function nearestCue(cues, seconds) {
   return Math.abs(after.seconds - seconds) < Math.abs(seconds - before.seconds) ? after : before;
 }
 
+const snapWithin = (cues) => Math.min(MAX_SNAP_SECONDS, Math.max(BASE_SNAP_SECONDS, medianGap(cues) * 2));
+
+/** The cue a time belongs to, or null when it is not a moment in this video. */
+export function cueFinder(cues) {
+  const tolerance = snapWithin(cues);
+  return (seconds) => {
+    const cue = seconds === null ? null : nearestCue(cues, seconds);
+    return cue && Math.abs(cue.seconds - seconds) <= tolerance ? cue : null;
+  };
+}
+
 // Strip the fenced block the prompt asks for, plus stray markdown. Kept
 // separate from parsing so an unfenced answer reads exactly the same. Exported
 // because a windowed run has to strip each window's fence before joining them:
@@ -137,7 +148,7 @@ export function unwrap(raw) {
 
 // Cut text to a length that belongs in the panel, preferring to end on a
 // sentence the model actually finished.
-function clip(text, limit) {
+export function clip(text, limit) {
   const clean = text.replace(/\s+/g, ' ').trim();
   if (clean.length <= limit) return clean;
   const head = clean.slice(0, limit);
@@ -453,7 +464,7 @@ export function assemble(parsed, cues, options = {}) {
   for (const claim of parsed.overview?.claims || []) claim.text = fix(claim.text);
   for (const entry of parsed.terms) entry.term = fix(entry.term);
 
-  const tolerance = Math.min(MAX_SNAP_SECONDS, Math.max(BASE_SNAP_SECONDS, medianGap(cues) * 2));
+  const tolerance = snapWithin(cues);
   const first = cues.length ? cues[0].seconds : null;
   const last = cues.length ? cues[cues.length - 1].seconds : null;
 
@@ -503,6 +514,18 @@ export function assemble(parsed, cues, options = {}) {
   return { sections, points, dropped, overview, terms, names: fix.count || 0 };
 }
 
+/** Refuse a reply that was cut off or stopped, by the provider's own reason. */
+export function assertFinished(finishReason, what = 'summary') {
+  const finish = String(finishReason || '').toLowerCase();
+  if (finish === 'length' || finish === 'max_tokens') {
+    throw apiError(ERROR_CODES.TRUNCATED, `The model stopped at its output limit before finishing the ${what}.`);
+  }
+  if (finish === 'safety' || finish === 'recitation' || finish === 'content_filter' ||
+      finish === 'prohibited_content' || finish === 'blocklist') {
+    throw apiError(ERROR_CODES.BLOCKED, `The provider stopped the response (${finish}).`);
+  }
+}
+
 /**
  * Validate a model response against the transcript it summarises.
  *
@@ -521,14 +544,7 @@ export function assemble(parsed, cues, options = {}) {
  *   corrected from
  */
 export function validateSummary(raw, cues = [], options = {}) {
-  const finish = String(options.finishReason || '').toLowerCase();
-  if (finish === 'length' || finish === 'max_tokens') {
-    throw apiError(ERROR_CODES.TRUNCATED, 'The model stopped at its output limit before finishing the summary.');
-  }
-  if (finish === 'safety' || finish === 'recitation' || finish === 'content_filter' ||
-      finish === 'prohibited_content' || finish === 'blocklist') {
-    throw apiError(ERROR_CODES.BLOCKED, `The provider stopped the response (${finish}).`);
-  }
+  assertFinished(options.finishReason);
 
   const text = unwrap(raw);
   if (!text) {
@@ -568,5 +584,5 @@ export function validateSummary(raw, cues = [], options = {}) {
   // Nothing is shown for a name nobody knew until it has been looked up.
   const known = terms.filter((term) => term.explanation !== '?');
   const unsure = terms.filter((term) => term.explanation === '?');
-  return { text: toText({ sections, overview, terms: known }), overview, terms: known, unsure, sections, points, dropped, warnings, largestGap };
+  return { text: toText({ sections, overview, terms: known }), nameLines: parsed.names, overview, terms: known, unsure, sections, points, dropped, warnings, largestGap };
 }

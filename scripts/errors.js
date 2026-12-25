@@ -39,7 +39,7 @@ export const ERROR_CODES = {
 
 // What the panel says and offers for each failure. Text may depend on `ai`: the
 // AI that was asked, as { name, plan, direct, custom, signIn, model, level }.
-// `name` is null when no AI was involved yet, `plan` is true for a subscription,
+// `what` is what was being written. `name` is null when no AI was involved yet, `plan` is true for a subscription,
 // `direct` for one that was signed in to from here rather than through its app.
 //
 //   action     the button that fixes it. `do` is what the panel does (settings,
@@ -167,12 +167,12 @@ const CATEGORIES = {
     switchAi: 'No answer'
   },
   [ERROR_CODES.BAD_OUTPUT]: {
-    title: (ai) => `The summary from ${ai.name || 'the AI'} couldn't be used`,
+    title: (ai) => `The ${ai.what} from ${ai.name || 'the AI'} couldn't be used`,
     detail: "It came back empty, or its times didn't match the video. Trying again often works.",
     switchAi: 'Unusable reply'
   },
   [ERROR_CODES.TRUNCATED]: {
-    title: (ai) => `The summary from ${ai.name || 'the AI'} was cut off`,
+    title: (ai) => `The ${ai.what} from ${ai.name || 'the AI'} ${ai.what === 'summary' ? 'was' : 'were'} cut off`,
     detail: (ai) => SHORTER[ai.level] ? 'It ran out of room before the end. A shorter summary should fit.'
       : 'It ran out of room before the end. Pick a model that can write more.',
     action: (ai) => SHORTER[ai.level] || PICK_MODEL,
@@ -214,7 +214,7 @@ const CATEGORIES = {
     action: REFRESH
   },
   [ERROR_CODES.UNKNOWN]: {
-    title: (ai) => ai.name ? `${ai.name} couldn't write the summary` : 'Something went wrong',
+    title: (ai) => ai.name ? `${ai.name} couldn't write the ${ai.what}` : 'Something went wrong',
     detail: 'Try again. If it keeps happening, copy the details and report it.',
     switchAi: 'Failed',
     quote: true
@@ -365,7 +365,9 @@ export function classifyError(input, context = {}) {
     name: context.ai?.name || limit.name || null,
     plan: context.ai?.plan || !!limit.plan,
     model: context.model,
-    level: context.detail
+    level: context.detail,
+    // What was being written: the summary, or the takeaways.
+    what: context.what || 'summary'
   };
   const read = (value) => (typeof value === 'function' ? value(ai, limit) : value) || null;
   const action = read(category.action);

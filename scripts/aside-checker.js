@@ -181,6 +181,8 @@ function respell(summary, cues, video) {
     heard: aside.term, name: spelled, opening: pageTitle(aside), plain: aside.plain || []
   }));
   summary.terms = summary.terms.map(({ spelled, ...aside }) => aside);
+  // Kept for the takeaways, which hear the same names from the same captions.
+  summary.fixes = fixes;
   const fix = respeller(fixes, { video, cues, written: summary.text });
   if (!fix) return;
   for (const section of summary.sections) if (section.heading) section.heading = fix(section.heading);

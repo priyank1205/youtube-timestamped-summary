@@ -56,8 +56,8 @@
     },
     {
       "matches": ["*://*.youtube.com/*"],
-      "js": ["scripts/transcript-engine.js", "scripts/short-version.js", "scripts/live-view.js", "scripts/video-color.js", "scripts/live-asides.js", "scripts/ui-builder.js", "scripts/dom-observer.js", "scripts/content-main.js"],
-      "css": ["styles/content.css", "styles/live-asides.css", "styles/skin-quiet.css", "styles/themes.css"]
+      "js": ["scripts/transcript-engine.js", "scripts/short-version.js", "scripts/live-view.js", "scripts/video-color.js", "scripts/live-asides.js", "scripts/takeaways.js", "scripts/ui-builder.js", "scripts/dom-observer.js", "scripts/content-main.js"],
+      "css": ["styles/content.css", "styles/live-asides.css", "styles/skin-quiet.css", "styles/themes.css", "styles/takeaways.css"]
     }
   ]
 }

@@ -91,6 +91,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         updateAsides(request);
         sendResponse({ success: true });
         return true;
+    } else if (request.action === "TAKEAWAYS") {
+        // Bound to its own request, which knows its video.
+        hearTakeaways(request);
+        sendResponse({ success: true });
+        return true;
     } else if (request.action === "PROGRESS_UPDATE") {
         if (typeof isCurrentGeneration === 'function' && !isCurrentGeneration(request)) {
             sendResponse({ success: false, stale: true });

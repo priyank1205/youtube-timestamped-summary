@@ -464,6 +464,17 @@ Token cost is roughly unchanged — the same transcript is read once either way 
 </details>
 
 <details>
+<summary><b>Takeaways are compressed, then checked for what got lost</b></summary>
+
+<br>
+
+Asked for "the key takeaways" in one request, a model forgets most of a long video: on a two and a half hour conversation it noticed 22 ideas. So the work is split. First every idea is listed, from about 20 minutes of transcript at a time, which found over 120 in the same video. Then those are written down to a short list, and you can start reading. Behind that, a second pass goes through the ideas one by one and asks whether you could learn each from the list. What is missing is put back, and anything nobody said is taken out.
+
+The model never writes a time. Each idea is matched to a real caption when it is found, and a takeaway only points to ideas by number.
+
+</details>
+
+<details>
 <summary><b>Every timestamp is verified before it renders</b></summary>
 
 <br>
@@ -579,13 +590,14 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 | **Click-to-seek** | Every point is a link into the video |
 | **Live writing** | Watch each point land and light up its place in the video, checked against the captions first |
 | **Short version** | Play only the moments that matter, from 30 seconds to 15 minutes depending on the video |
+| **Takeaways** | A tab beside the summary with what the whole video adds up to, gathered by idea instead of by time. Say how long you have and it unfolds to fit, from one line to every specific, each with its moment. Checked against every idea found in the video, so little is lost and nothing is added. Made only when you open the tab |
 | **Asides** | Tap an underlined name or term, in the overview or a point, for a line or two of background, labelled as the AI's own. Checked against what was being said; with a subscription, unknown names are looked up on the web. Words a point's text doesn't mention are listed under it as **More on** |
 | **Live asides** | The same asides come up by themselves as their words are said: inside the point that is playing, or on the video when the panel is out of sight, as in full screen. Just the word, or the whole aside. It folds away once there was time to read it, and pausing the video brings the last one back. Yours to choose, or turn off, in settings |
 | **Pictures** | A picture from Wikipedia in the asides about people, places and things, when the AI judges that seeing it explains more than the words do. Never a logo. Can be turned off in settings |
 | **Follows playback** | The row playing now highlights itself; one control scrolls the list back to it |
 | **Overview** | The main point in one sentence, and the claims behind it with the time each is said |
 | **Provenance** | Open the detail pill on a summary to see which model wrote it, or to rewrite it at another level |
-| **Copy** | Copy the whole summary with its times, or diagnostics with keys and signed URLs stripped |
+| **Copy** | Copy the whole summary with its times, the takeaways at the length you are reading, or diagnostics with keys and signed URLs stripped |
 | **Collapsible** | Collapse the panel, or expand individual points |
 | **Six themes** | Refined, Glow (takes its color from the video), Ink, Studio, Cards and Marker (its pen matches the video, or stays the one you choose), each in light and dark |
 | **Another AI steps in** | With two or more connected, the next in line writes when the first can't. You set the order |
@@ -610,13 +622,14 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 - When you do, **the video's transcript, title and description are sent to the provider that generates the summary** — for members-only videos too. That is the first AI in your list. If it fails and you have connected others, they are sent to the next one.
 - Once a summary is on screen, **its asides go back to that same provider once**, with the few words spoken around each, to check they mean what was meant. With a Claude, ChatGPT or Gemini subscription, that service may also search the web for a name it doesn't know. With an API key nothing is searched.
 - At the same time, **the names in the asides are looked up on Wikipedia** to find pictures. It gets the names ("Bastille", "Alan Turing"), and your browser loads the few pictures that are used from it. The request says nothing else about the video, but as with any site you visit, Wikipedia sees your IP address. Turn off **Pictures in asides** in settings and Wikipedia is never contacted.
+- **When you open the Takeaways tab**, the transcript, title and description are sent to your provider again, in a few requests. If you never open the tab, that never happens.
 - Keys being stored locally is *not* the same as local AI: the summarising happens on the provider's servers unless you point a custom provider at a local endpoint.
 
 **What stays on your machine**
 
 - API keys, preferences and stats live in this browser's `storage.local`, restricted to the extension's own pages. The in-page panel cannot read it. If you signed in with ChatGPT, the token OpenAI gave this browser is kept there too. **Disconnect** cancels it at OpenAI and removes it.
 - The ticket from the walkthrough, with the name you typed and the title of the first video you summarized, is kept there and goes nowhere. It is the only video that is remembered.
-- Completed summaries stay in memory in the tab and disappear on refresh. Finished parts of an interrupted generation can be reused for retries in the same browser session.
+- Completed summaries stay in memory in the tab and disappear on refresh. Finished parts of an interrupted generation can be reused for retries in the same browser session. So the Takeaways tab doesn't have to read the captions again, the transcript of the last video summarized in a tab is kept in that session's memory, which is never written to disk.
 - Captured caption responses stay in the YouTube page's memory — at most four tracks, cleared on navigation, never persisted.
 - Copied diagnostics are stripped of keys, signed URLs and query strings before reaching the clipboard.
 
@@ -670,7 +683,7 @@ All checks use fixture captions and make **no YouTube or LLM requests**.
 | `scripts/` | Content scripts: extraction, caption fallback, panel rendering, validation |
 | `scripts/walkthrough/` | The first run on YouTube, loaded into its own tab only. `dev/walkthrough/` plays it without the extension |
 | `options/` | Settings page. `dev/options.html` opens it without the extension |
-| `styles/` | `content.css` (structure), `skin-quiet.css` (the panel's look, Refined), `themes.css` (the other five themes) and `live-asides.css` |
+| `styles/` | `content.css` (structure), `skin-quiet.css` (the panel's look, Refined), `themes.css` (the other five themes), `live-asides.css` and `takeaways.css` |
 | `tests/` | `node:test` suites plus the browser harness |
 | `dev/preview.html` | Panel harness with stubbed `chrome.*` APIs |
 | `tools/` | Manifest check, version bump, changelog notes, release packaging |

@@ -224,6 +224,7 @@ function getCachedSummary(videoId) {
 function clearSummaryCache(videoId) {
     if (videoId) {
         delete _summaryCache[videoId];
+        stopTakeaways(videoId);
     }
 }
 
@@ -253,6 +254,8 @@ function applyPlayerHeight() {
 
     const header = panel.querySelector('.yt-timestamps-panel-header');
     const headerH = header ? header.offsetHeight : 45;
+    // The tabs are inside the panel's height, not on top of it.
+    const tabsH = panel.querySelector('.yt-tk-tabs')?.offsetHeight || 0;
 
     measureDockAnchor(panel);
 
@@ -262,7 +265,7 @@ function applyPlayerHeight() {
         _lastAppliedHeight = fallback;
         panel.style.maxHeight = `${fallback}px`;
         const body = _getPanelBody();
-        if (body) body.style.maxHeight = '500px';
+        if (body) body.style.maxHeight = `${500 - tabsH}px`;
         return;
     }
 
@@ -273,7 +276,7 @@ function applyPlayerHeight() {
         _lastAppliedHeight = fallback;
         panel.style.maxHeight = `${fallback}px`;
         const body = _getPanelBody();
-        if (body) body.style.maxHeight = '500px';
+        if (body) body.style.maxHeight = `${500 - tabsH}px`;
         return;
     }
 
@@ -285,7 +288,7 @@ function applyPlayerHeight() {
 
     panel.style.maxHeight = `${headerH + accordionMaxH}px`;
     const body = _getPanelBody();
-    if (body) body.style.maxHeight = `${accordionMaxH}px`;
+    if (body) body.style.maxHeight = `${accordionMaxH - tabsH}px`;
 }
 
 // Where the docked playback marker hangs from when the point playing now is
@@ -672,6 +675,8 @@ function stopPlaybackTracking() {
     _shortVersion = null;
     _liveAsides?.destroy();
     _liveAsides = null;
+    _takeawaysView?.destroy();
+    _takeawaysView = null;
     if (_pbAttachTimer) {
         clearTimeout(_pbAttachTimer);
         _pbAttachTimer = null;
@@ -1859,15 +1864,15 @@ const ERROR_ACTIONS = {
     key: (error) => chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'key', provider: error.provider }),
     setup: () => chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'setup' }),
     refresh: () => window.location.reload(),
-    shorter: (error) => retryAnalysis({ level: error.action.level }),
+    shorter: (error, btn, retry) => retry({ level: error.action.level }),
     // OpenAI's own window. The answer comes as CHATGPT_SIGN_IN, not as a reply.
-    signin: (error, btn) => {
+    signin: (error, btn, retry) => {
         btn.disabled = true;
         btn.textContent = 'Waiting for ChatGPT';
         _afterSignIn = (ok) => {
             _afterSignIn = null;
             if (_lastError !== error) return;
-            if (ok) return retryAnalysis();
+            if (ok) return retry();
             btn.disabled = false;
             btn.textContent = error.action.label;
         };
@@ -1875,16 +1880,16 @@ const ERROR_ACTIONS = {
     },
     usage: () => window.open('https://chatgpt.com/settings/usage', '_blank', 'noopener'),
     // The captions load as the video starts, so it gets a moment before the retry.
-    play: (error, btn) => {
+    play: (error, btn, retry) => {
         btn.disabled = true;
         summaryVideo()?.play()?.catch?.(() => {});
-        setTimeout(() => { if (_lastError === error) retryAnalysis(); }, 1500);
+        setTimeout(() => { if (_lastError === error) retry(); }, 1500);
     }
 };
 
 // "Summaries written by", where one of them failed: the AI that did, and the
 // others that are set up. Picking one saves the choice and starts writing.
-function buildWriterChoices(writers, state) {
+function buildWriterChoices(writers, state, retry) {
     const group = document.createElement('div');
     group.className = 'yt-writers';
     group.setAttribute('role', 'group');
@@ -1914,7 +1919,7 @@ function buildWriterChoices(writers, state) {
             row.type = 'button';
             row.addEventListener('click', (e) => {
                 e.stopPropagation();
-                retryAnalysis({ writer: writer.id });
+                retry({ writer: writer.id });
             });
         }
         group.appendChild(row);
@@ -1922,11 +1927,14 @@ function buildWriterChoices(writers, state) {
     return group;
 }
 
-function renderErrorBlock(error) {
+// `place` is where a failure other than the summary's goes, and what trying it
+// again means there.
+function renderErrorBlock(error, place = null) {
+    const retry = place?.retry || retryAnalysis;
     // Normally the action area under the empty state. The fallbacks exist so a
     // failure is never swallowed if generation is somehow reported while the
     // panel is showing something else.
-    const host = document.getElementById('action-area')
+    const host = place?.host || document.getElementById('action-area')
         || document.querySelector('.yt-timestamps-panel-body')
         || document.querySelector('.yt-timestamps-panel');
     if (!host) return;
@@ -1960,7 +1968,7 @@ function renderErrorBlock(error) {
     // What fixes it comes first and stands out. Try again leads when trying again
     // is the fix, and is always there.
     const fix = error.action && ERROR_ACTIONS[error.action.do] ? error.action : null;
-    const fixButton = (extraClass) => makeErrorAction(fix.label, extraClass, (btn) => ERROR_ACTIONS[fix.do](error, btn));
+    const fixButton = (extraClass) => makeErrorAction(fix.label, extraClass, (btn) => ERROR_ACTIONS[fix.do](error, btn, retry));
     const addAi = error.addAi && !error.writers.length;
     if (addAi) {
         actions.appendChild(makeErrorAction('Add another AI', 'yt-error-primary', () => {
@@ -1968,11 +1976,11 @@ function renderErrorBlock(error) {
         }));
     }
     if (fix?.main) actions.appendChild(fixButton('yt-error-primary'));
-    actions.appendChild(makeErrorAction('Try again', fix?.main || addAi || error.lateRetry ? '' : 'yt-error-primary', () => retryAnalysis()));
+    actions.appendChild(makeErrorAction('Try again', fix?.main || addAi || error.lateRetry ? '' : 'yt-error-primary', () => retry()));
     if (fix && !fix.main) actions.appendChild(fixButton(''));
     // A rewrite that failed has not cost the summary it was going to replace.
     const kept = getCachedSummary(getCurrentVideoId());
-    if (kept) {
+    if (kept && !place) {
         actions.appendChild(makeErrorAction('Back to summary', '', () => renderTimestampsUI(kept.text, kept.meta)));
     }
     actions.appendChild(makeErrorAction('Copy details', '', copyDiagnostics));
@@ -1985,10 +1993,12 @@ function renderErrorBlock(error) {
         said.textContent = `It said: ${error.said}`;
         block.appendChild(said);
     }
-    if (error.writers.length) block.appendChild(buildWriterChoices(error.writers, error.switchAi));
+    if (error.writers.length) block.appendChild(buildWriterChoices(error.writers, error.switchAi, retry));
     block.appendChild(actions);
     if (host.id === 'action-area') host.insertBefore(block, host.firstChild);
     else host.appendChild(block);
+
+    if (place) return;
 
     // The block owns recovery while it is up, so there is only one way forward.
     const genBtn = document.querySelector('.yt-timestamps-generate-button');
@@ -2507,7 +2517,7 @@ function closeTermOnEscape(e) {
     closeTerm(true);
 }
 
-// Copies the whole summary and says so on itself.
+// Copies what is being read, the summary or the takeaways, and says so on itself.
 // `read` gives the text as it is when pressed: names in it may have been put
 // right since it was drawn.
 function buildCopyButton(read) {
@@ -2521,7 +2531,7 @@ function buildCopyButton(read) {
         btn.setAttribute('aria-label', label);
         btn.classList.toggle('yt-copied', state === 'done');
     };
-    const idle = () => show(COPY_SVG, 'Copy the summary');
+    const idle = () => show(COPY_SVG, 'Copy');
     idle();
     btn.addEventListener('click', (e) => {
         // The header behind it collapses the panel.
@@ -2615,8 +2625,11 @@ function renderTimestampsUI(summaryText, meta) {
     pressable(toggleIcon, 'Summary');
 
     panelHeader.appendChild(headerLeft);
-    panelHeader.appendChild(buildCopyButton(() => summaryToCopy(readSummary(
-        _summaryCache[request?.videoId || getCurrentVideoId()]?.text || summaryText))));
+    panelHeader.appendChild(buildCopyButton(() => {
+        const takeaways = _takeawaysView?.reading();
+        return takeaways ? takeawaysToCopy(takeaways.data, takeaways.level)
+            : summaryToCopy(readSummary(_summaryCache[request?.videoId || getCurrentVideoId()]?.text || summaryText));
+    }));
     panelHeader.appendChild(toggleIcon);
     panel.appendChild(panelHeader);
     
@@ -2818,6 +2831,11 @@ function renderTimestampsUI(summaryText, meta) {
     panel.appendChild(panelContent);
     container.appendChild(panel);
 
+    // A summary nobody asked for, such as the walkthrough's, has no takeaways.
+    const videoId = request?.videoId || getCurrentVideoId();
+    const takeaways = request?.takeaways !== false && videoId
+        ? mountTakeaways({ panel, body: panelContent, list: timestampsList, videoId }) : null;
+
     _lastAppliedHeight = 0;
     applyPlayerHeight();
     observePlayerResize();
@@ -2828,14 +2846,13 @@ function renderTimestampsUI(summaryText, meta) {
     // dock hangs off the header's height, and deciding whether the current row
     // is on screen means reading real rectangles.
     startPlaybackTracking(playbackPoints, panel, panelContent);
-    startLiveAsides({
-        panel, body: panelContent, points: playbackPoints, terms: summary.terms,
-        videoId: request?.videoId || getCurrentVideoId()
-    });
+    // Only now: starting to follow the playhead ends whatever was there before.
+    _takeawaysView = takeaways;
+    startLiveAsides({ panel, body: panelContent, points: playbackPoints, terms: summary.terms, videoId });
     if (request?.highlights?.length) {
         _shortVersion = mountShortVersion({
             plans: request.highlights, points: playbackPoints,
-            videoId: request.videoId || getCurrentVideoId(), panel, body: panelContent
+            videoId, panel, body: panelContent
         });
         if (!overview) {
             overview = buildOverview({ lead: null, claims: [] });

@@ -1,0 +1,610 @@
+/* The Takeaways tab (scripts/takeaways.js). Color and type come from the panel's
+   own variables, so every theme dresses it. What a theme does differently here is
+   at the end. */
+
+.yt-tk-tabs {
+  position: relative;
+  z-index: 13;
+  display: flex;
+  gap: 20px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--c-divider);
+  background: var(--q-surface);
+}
+
+.yt-timestamps-panel:has(> .yt-accordion-body.collapsed) .yt-tk-tabs {
+  display: none;
+}
+
+.yt-tk-tabs button {
+  position: relative;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text-2);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.yt-tk-tabs button:hover,
+.yt-tk-tabs button[aria-selected="true"] {
+  color: var(--c-text-1);
+}
+
+.yt-tk-tabs button[aria-selected="true"]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--c-text-1);
+}
+
+/* At work, or ready and not read yet. */
+.yt-tk-tabs button[data-state="working"]::before,
+.yt-tk-tabs button[data-state="ready"]::before {
+  content: '';
+  position: absolute;
+  top: 17px;
+  right: -11px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--q-accent-text);
+}
+
+.yt-tk-tabs button[data-state="working"]::before {
+  animation: ytTkBeat 1.6s ease-in-out infinite;
+}
+
+@keyframes ytTkBeat {
+  50% { opacity: 0.25; }
+}
+
+.yt-timestamps-list[hidden],
+.yt-tk[hidden],
+.yt-tk [hidden] {
+  display: none !important;
+}
+
+/* The Detail pill and the bar for the point playing belong to the summary. */
+.yt-timestamps-panel[data-reading="takeaways"] :is(.yt-now-dock, .yt-detail-chip, .yt-detail-pill) {
+  display: none !important;
+}
+
+/* The line under the header is the tabs' now. */
+.yt-timestamps-container.yt-skin-quiet .yt-timestamps-panel:has(> .yt-tk-tabs):not(:has(> .yt-accordion-body.collapsed)) .yt-timestamps-panel-header {
+  border-bottom-color: transparent;
+}
+
+/* --- The page ---------------------------------------------------------------- */
+
+.yt-tk {
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  display: flex;
+  flex-direction: column;
+  min-height: var(--yt-tk-room);
+  box-sizing: border-box;
+  color: var(--c-body);
+  animation: ytTkFade 0.3s var(--ease);
+}
+
+@keyframes ytTkFade {
+  from { opacity: 0; }
+}
+
+@keyframes ytTkIn {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+.yt-tk :is(h4, h5, p, ul) {
+  margin: 0;
+  padding: 0;
+}
+
+.yt-tk button {
+  font-family: inherit;
+}
+
+.yt-tk button:focus-visible,
+.yt-tk-tabs button:focus-visible {
+  outline: 2px solid var(--q-focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.yt-tk .yt-tk-idea:focus-visible {
+  outline-offset: -2px;
+}
+
+.yt-tk-lead {
+  padding: 20px 16px 16px;
+}
+
+.yt-tk-lead h4 {
+  font-size: 20px;
+  line-height: 27px;
+  font-weight: 600;
+  letter-spacing: -0.014em;
+  color: var(--c-text-1);
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+  transition: font-size 0.42s var(--ease), line-height 0.42s var(--ease);
+}
+
+.yt-tk-lead p {
+  padding-top: 10px;
+  font-size: 14px;
+  line-height: 22px;
+  text-wrap: pretty;
+  font-variant-numeric: tabular-nums;
+}
+
+/* With only the main line on the page, it takes the room. */
+.yt-tk[data-state="ready"][data-level="0"] .yt-tk-lead h4 {
+  font-size: 26px;
+  line-height: 34px;
+}
+
+.yt-tk-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.42s var(--ease), opacity 0.25s;
+}
+
+.yt-tk-fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.yt-tk-on {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.yt-tk-group {
+  padding: 14px 0 6px;
+}
+
+.yt-tk-group h5 {
+  padding: 0 16px 4px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--q-accent-text);
+}
+
+.yt-tk-idea {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 8px 16px;
+  border: 0;
+  background: none;
+  color: var(--c-text-1);
+  font-size: 15.5px;
+  line-height: 22px;
+  font-weight: 500;
+  text-align: left;
+  text-wrap: pretty;
+  cursor: pointer;
+}
+
+.yt-tk-idea:hover {
+  background: var(--q-hover);
+}
+
+/* The takeaway the map is showing. */
+.yt-tk-idea::before {
+  content: '';
+  position: absolute;
+  top: 16.5px;
+  left: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--q-accent-text);
+  opacity: 0;
+  transform: scale(0);
+  transition: opacity 0.3s, transform 0.4s var(--ease);
+}
+
+.yt-tk-read > .yt-tk-idea::before {
+  opacity: 1;
+  transform: none;
+}
+
+.yt-tk[data-state="draft"] .yt-tk-item {
+  animation: ytTkIn 0.42s var(--ease);
+}
+
+.yt-tk-why {
+  font-size: 14px;
+  line-height: 22px;
+  text-wrap: pretty;
+}
+
+.yt-tk .yt-tk-why:not(:empty) {
+  padding: 0 16px 12px;
+}
+
+.yt-tk .yt-tk-points {
+  padding: 2px 16px 2px;
+  list-style: none;
+}
+
+.yt-tk-points li {
+  position: relative;
+  padding: 0 0 12px 16px;
+  font-size: 14px;
+  line-height: 21px;
+  text-wrap: pretty;
+}
+
+.yt-tk-points li::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--q-accent-text);
+}
+
+.yt-tk-points .yt-claim-time {
+  margin-left: 2px;
+}
+
+.yt-tk .yt-tk-use {
+  padding: 0 16px 14px;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.yt-tk-use b {
+  font-weight: 600;
+  color: var(--c-text-1);
+}
+
+.yt-tk .yt-tk-from {
+  padding: 0 16px 14px;
+  font-size: 12.5px;
+  line-height: 19px;
+  color: var(--c-text-2);
+}
+
+.yt-tk .yt-tk-note:not(:empty) {
+  padding: 14px 16px 6px;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.yt-tk-trouble .yt-error-block {
+  margin: 16px;
+}
+
+/* --- How long you have --------------------------------------------------------- */
+
+.yt-tk-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  margin-top: auto;
+  padding: 28px 12px 14px;
+  /* Nothing shows under it when the page is pulled past its end. */
+  box-shadow: 0 12px 0 var(--q-surface);
+  background: linear-gradient(transparent, var(--q-surface) 45%);
+  pointer-events: none;
+}
+
+.yt-tk-foot > * {
+  pointer-events: auto;
+}
+
+.yt-tk-dial {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--c-text-2);
+  white-space: nowrap;
+}
+
+.yt-tk-stops {
+  position: relative;
+  display: flex;
+  padding: 3px;
+  border-radius: 99px;
+  background: var(--q-raised);
+  box-shadow: inset 0 0 0 1px var(--c-divider), 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.yt-tk-stops i {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 99px;
+  background: var(--c-text-1);
+  transition: transform 0.42s var(--ease), width 0.42s var(--ease);
+}
+
+.yt-tk-stops button {
+  position: relative;
+  height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color 0.25s;
+}
+
+.yt-tk-stops button:hover {
+  color: var(--c-text-1);
+}
+
+.yt-tk-stops button[aria-checked="true"] {
+  color: var(--q-surface);
+}
+
+.yt-tk-stops button:focus-visible {
+  border-radius: 99px;
+}
+
+.yt-tk-act {
+  height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--q-raised);
+  box-shadow: inset 0 0 0 1px var(--c-divider);
+  color: var(--c-text-1);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.yt-tk-act:hover {
+  background: color-mix(in srgb, var(--c-text-1) 8%, var(--q-raised));
+}
+
+.yt-tk .yt-tk-act:focus-visible {
+  border-radius: 99px;
+}
+
+/* --- The map ------------------------------------------------------------------- */
+
+.yt-tk-map {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--c-divider);
+  background: var(--q-surface);
+  transition: border-color 0.3s;
+}
+
+.yt-tk-map > span {
+  margin-bottom: -4px;
+  font-size: 12px;
+  line-height: 12px;
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.yt-tk-line {
+  position: relative;
+  border-bottom: 1px solid color-mix(in srgb, var(--c-text-2) 55%, transparent);
+}
+
+.yt-tk-woven .yt-tk-line {
+  cursor: pointer;
+}
+
+.yt-tk-line svg {
+  display: block;
+  width: 100%;
+  height: 30px;
+  overflow: visible;
+  transition: height 0.5s var(--ease);
+}
+
+.yt-tk[data-state="working"] .yt-tk-line svg {
+  height: 84px;
+}
+
+/* The shortest length is one page: the map gives way before anything scrolls. */
+.yt-tk[data-state="ready"][data-level="0"] .yt-tk-line svg {
+  height: clamp(44px, calc(var(--yt-tk-room) - 404px), 84px);
+}
+
+.yt-tk[data-state="ready"][data-level="0"] .yt-tk-note {
+  display: none;
+}
+
+.yt-tk[data-state="ready"][data-level="0"] .yt-tk-foot {
+  padding-top: 18px;
+}
+
+.yt-tk:is([data-state="ready"][data-level="0"], [data-state="working"]) .yt-tk-map {
+  border-color: transparent;
+}
+
+.yt-tk[data-state="working"] .yt-tk-map {
+  margin-top: auto;
+}
+
+.yt-tk-line path {
+  fill: none;
+  stroke: var(--q-accent-text);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.38;
+  transition: opacity 0.3s;
+}
+
+/* Every idea as it is found: taller is weightier. */
+.yt-tk-line .yt-tk-mark {
+  stroke-width: 1.5;
+  opacity: 0.85;
+  transform-origin: 0 100px;
+  animation: ytTkRise 0.6s var(--ease);
+}
+
+.yt-tk-line .yt-tk-w1 { opacity: 0.45; }
+.yt-tk-line .yt-tk-w2 { opacity: 0.65; }
+.yt-tk-woven .yt-tk-line .yt-tk-mark { opacity: 0.16; }
+
+@keyframes ytTkRise {
+  from { transform: scaleY(0); }
+}
+
+.yt-tk-line .yt-tk-tick {
+  stroke-width: 1.5;
+  opacity: 0.75;
+}
+
+.yt-tk-some .yt-tk-threads path { opacity: 0.1; }
+.yt-tk-some .yt-tk-threads .yt-tk-tick { opacity: 0.28; }
+
+.yt-tk-line .yt-tk-threads .yt-tk-lit path {
+  stroke-width: 1.75;
+  opacity: 1;
+}
+
+.yt-tk-line .yt-tk-threads .yt-tk-lit .yt-tk-tick {
+  stroke-width: 3;
+}
+
+.yt-tk-lit {
+  animation: ytTkDraw 0.55s var(--ease);
+}
+
+.yt-tk[data-state="draft"] .yt-tk-threads g {
+  animation: ytTkDraw 0.9s var(--ease);
+}
+
+@keyframes ytTkDraw {
+  from { clip-path: inset(-10% 100% -10% 0); }
+  to { clip-path: inset(-10% -2% -10% 0); }
+}
+
+.yt-tk-line i {
+  position: absolute;
+  bottom: -4px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 50%;
+  background: var(--c-text-1);
+  box-shadow: 0 0 0 2px var(--q-surface);
+  pointer-events: none;
+}
+
+.yt-tk-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 12px;
+  max-width: 270px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--c-float);
+  box-shadow: var(--c-float-shadow);
+  color: var(--c-body);
+  font-size: 13px;
+  line-height: 18px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+
+.yt-tk-tip b {
+  font-weight: 600;
+  color: var(--c-text-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.yt-tk-tip.yt-tk-on {
+  opacity: 1;
+}
+
+/* A narrow sidebar. */
+@container (max-width: 385px) {
+  .yt-tk-dial > span { display: none; }
+  .yt-tk-stops button { padding: 0 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yt-tk, .yt-tk *, .yt-tk *::before, .yt-tk-tabs *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* --- The themes ------------------------------------------------------------------ */
+
+/* Glow: the light falls on the header, the tabs and the page as one. */
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-tk-tabs {
+  background-image: var(--pool);
+  background-position: 0 -52px;
+  background-size: 100% 300px;
+  background-repeat: no-repeat;
+}
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-timestamps-panel:has(> .yt-tk-tabs) .yt-accordion-body { background-position: 0 -93px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=glow] .yt-tk-lead h4 { font-weight: 650; letter-spacing: -.017em; }
+
+/* Ink: size and weight say what matters. */
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-tk-tabs button { font-weight: 600; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-tk-lead h4 { font-size: 23px; line-height: 28px; font-weight: 750; letter-spacing: -.028em; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-tk[data-state="ready"][data-level="0"] .yt-tk-lead h4 { font-size: 32px; line-height: 36px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-tk-group { padding-top: 20px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-tk-group h5 { font-size: 18px; line-height: 23px; font-weight: 720; letter-spacing: -.02em; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-tk-idea { font-weight: 560; }
+.yt-timestamps-container.yt-skin-quiet[data-look=ink] .yt-tk-stops { box-shadow: inset 0 0 0 1px var(--q-border); }
+
+/* Studio: the lengths sit in a well, and the one in use is a key standing up. */
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-tk-stops { background: var(--well-bg); box-shadow: var(--well); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-tk-stops i { background: var(--q-chip); box-shadow: var(--key); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-tk-stops button[aria-checked="true"] { color: var(--q-accent-text); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-tk-act { background: var(--q-chip); box-shadow: var(--key); }
+.yt-timestamps-container.yt-skin-quiet[data-look=studio] .yt-tk-tabs button[aria-selected="true"]::after { background: var(--q-accent); }
+
+/* Cards: each group is one outlined card. */
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-tk-group > div { margin: 6px 16px 0; border: 1px solid var(--card-line); border-radius: 12px; overflow: clip; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-tk-item + .yt-tk-item { border-top: 1px solid var(--c-divider); }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-tk-idea { padding: 11px 14px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-tk-idea::before { top: 19.5px; left: 5px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] :is(.yt-tk-why, .yt-tk-points, .yt-tk-use, .yt-tk-from) { padding-inline: 14px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=cards] .yt-tk-map { background: var(--q-surface); }
+
+/* Marker: the pen runs over the main line, and under the takeaway being read. */
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-tk-lead h4 { padding-left: 5px; margin-left: -5px; line-height: 31px; font-weight: 650; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-tk[data-state="ready"][data-level="0"] .yt-tk-lead h4 { line-height: 39px; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-tk:is([data-state="ready"], [data-state="draft"]) .yt-tk-lead h4 span { padding: 2px 5px; margin-left: -5px; border-radius: 3px; color: #141414; background: linear-gradient(var(--mark), var(--mark)) 0 0 / 100% 100% no-repeat; -webkit-box-decoration-break: clone; box-decoration-break: clone; animation: ytMarkerStroke .7s cubic-bezier(.3,.1,.2,1) both; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-tk-idea::before { display: none; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-tk-idea span { padding: 1px 4px; margin-left: -4px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; background: linear-gradient(var(--run), var(--run)) 0 0 / 0 100% no-repeat; transition: background-size .45s var(--ease); }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-tk-read .yt-tk-idea span { background-size: 100% 100%; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-tk-tabs button[aria-selected="true"]::after { height: 3px; background: var(--mark); }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-tk-stops i { background: var(--mark); }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker] .yt-tk-stops button[aria-checked="true"] { color: #141414; }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker].yt-theme-light .yt-tk-line path { stroke: var(--pen-deep); }
+.yt-timestamps-container.yt-skin-quiet[data-look=marker].yt-theme-light :is(.yt-tk-points li::before, .yt-tk-tabs button::before) { background: var(--pen-deep); }

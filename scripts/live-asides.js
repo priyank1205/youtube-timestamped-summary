@@ -554,12 +554,13 @@ function createPanelAsides({ panel, body, points, prefs, clock }) {
             const seen = Math.min(box.bottom, innerHeight) - Math.max(box.top, 0);
             if (!box.width || box.right <= 0 || seen < Math.min(220, box.height * 0.6)) return false;
             const row = rowFor(aside.sec);
-            return !!row && !busy(row);
+            // The list is away while the takeaways are being read.
+            return !!row && row.getClientRects().length > 0 && !busy(row);
         },
         show(aside) {
             fold();
             const row = rowFor(aside.sec);
-            if (!row || busy(row) || body.classList.contains('collapsed')) return 0;
+            if (!row || !row.getClientRects().length || busy(row) || body.classList.contains('collapsed')) return 0;
             // Already open where the word is underlined.
             if (row.nextElementSibling?.querySelector('.yt-term-note b')?.textContent === aside.term) return 0;
             unfold(aside, row);

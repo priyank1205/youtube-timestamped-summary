@@ -5,13 +5,14 @@ import { OpenAICompatibleClient } from '../scripts/openai-compatible-client.js';
 import { getPlayerCaptions } from '../scripts/caption-reader.js';
 import { getVideoDetails } from '../scripts/video-details.js';
 import { apiError, classifyError, ERROR_CODES } from '../scripts/errors.js';
-import { parseTranscriptCues, unwrap, validateSummary } from '../scripts/summary-validator.js';
+import { assertFinished, parseTranscriptCues, unwrap, validateSummary } from '../scripts/summary-validator.js';
 import { planWindows } from '../scripts/transcript-windows.js';
 import { createDraft, transcriptShape } from '../scripts/draft-reader.js';
 import { planHighlights } from '../scripts/highlight-planner.js';
 import { addOverview, OVERVIEW_TIMEOUT_MS } from '../scripts/overview-writer.js';
 import { coverOpening, OPENING_TIMEOUT_MS } from '../scripts/opening.js';
 import { checkAsides, ASIDE_CHECK_TIMEOUT_MS } from '../scripts/aside-checker.js';
+import { writeTakeaways } from '../scripts/takeaways-writer.js';
 import { findPictures } from '../scripts/aside-pictures.js';
 import { isUsedUp, TROUBLE_KEY, troubleFrom } from '../scripts/ai-trouble.js';
 import { detailEstimate } from '../scripts/constants.js';
@@ -206,6 +207,7 @@ async function sendCheckedAsides({ tabId, videoId, requestId }, summary, cues, c
       findPictures: ASIDE_PICTURES === false ? null : (asides) => findPictures(asides, { signal: controller.signal })
     });
     if (!changed || controller.signal.aborted) return;
+    await keepSource(tabId, videoId, { fixes: summary.fixes, written: summary.text });
     await sendTabMessage(tabId, { action: 'UPDATE_ASIDES', data: summary.text, requestId, videoId });
   } catch (err) {
     console.warn('Asides not checked:', err?.message);
@@ -240,6 +242,8 @@ function isCurrent(tabId, requestId) {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   abortRequest(tabId);
+  stopTakeaways(tabId);
+  chrome.storage.session?.remove?.(sourceKey(tabId))?.catch?.(() => {});
   onSignInTabRemoved(tabId).catch(() => {});
   endWalkthrough(tabId).catch(() => {});
 });
@@ -249,12 +253,14 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (!changeInfo.url) return;
   onSignInTabUpdated(tabId, changeInfo.url).catch((err) => console.warn('Sign-in answer not read:', err?.message));
   const entry = activeRequests.get(tabId);
-  if (!entry) return;
+  const run = takeawayRuns.get(tabId);
+  if (!entry && !run) return;
   let videoId = null;
   try { videoId = new URL(changeInfo.url).searchParams.get('v'); } catch { /* not a readable URL */ }
   // The tab moved to a different video (or off /watch entirely): the work in
   // flight was started for a page that is no longer on screen.
-  if (videoId !== entry.videoId) abortRequest(tabId);
+  if (entry && videoId !== entry.videoId) abortRequest(tabId);
+  if (run && videoId !== run.videoId) stopTakeaways(tabId);
 });
 
 // Every progress update names the generation it belongs to, so the panel can
@@ -325,7 +331,7 @@ async function scheduleHelperRestart() {
   helperRestartPending = true;
   await chrome.storage.local.set({ HELPER_RESTARTED_AT: Date.now() });
   const restart = () => {
-    if (activeRequests.size) setTimeout(restart, 1000);
+    if (activeRequests.size || takeawayRuns.size) setTimeout(restart, 1000);
     else chrome.runtime.reload();
   };
   // Late enough for the panel to receive the message that explains it.
@@ -342,6 +348,13 @@ async function failAnalysis(request, sendResponse, input, context = {}) {
   // Release the tab's claim before answering: a run that has reported a failure
   // is over, and the panel's retry must not be turned away as a duplicate.
   endRequest(request.tabId, request.requestId);
+  const error = await explainFailure(input, context);
+  if (request.tabId) await sendProgress(request, "error", { error });
+  sendResponse({ success: false, error });
+  return error;
+}
+
+async function explainFailure(input, context) {
   if (input?.code === ERROR_CODES.HELPER_RESTART && !(await scheduleHelperRestart())) {
     input = apiError(ERROR_CODES.HELPER_PERMISSION,
       'The subscription helper is allowed but still unreachable after restarting the extension.');
@@ -349,8 +362,6 @@ async function failAnalysis(request, sendResponse, input, context = {}) {
   const error = classifyError(input, context);
   error.writers = error.switchAi ? (context.writers || []) : [];
   console.warn(`Analysis failed [${error.code}] at ${error.stage || 'unknown'} stage:`, error.raw);
-  if (request.tabId) await sendProgress(request, "error", { error });
-  sendResponse({ success: false, error });
   return error;
 }
 
@@ -943,6 +954,17 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
     return;
   }
+  if (request.action === 'START_TAKEAWAYS') {
+    startTakeaways(request, sender, sendResponse).catch((err) => {
+      console.warn('Unhandled error in startTakeaways:', err);
+      sendResponse({ success: false, error: classifyError(err, { stage: 'generation', what: 'takeaways' }) });
+    });
+    return true;
+  }
+  if (request.action === 'CANCEL_TAKEAWAYS') {
+    if (sender.tab?.id) stopTakeaways(sender.tab.id, request.requestId);
+    return;
+  }
   if (request.action === "START_ANALYSIS") {
     // Resolving which video the tab is on is asynchronous, so the port has to
     // be held open for the response.
@@ -1015,13 +1037,41 @@ async function writeTour(binding, sendResponse) {
     if (!summary) { sendResponse({ success: false, cancelled: true }); return; }
     const meta = {
       videoId, requestId, provider: null, modelId: null, length: 'standard', language: 'en',
-      points: summary.points, writer: 'AI', highlights: null, generatedAt: Date.now()
+      points: summary.points, writer: 'AI', highlights: null, generatedAt: Date.now(),
+      // Written in advance like the summary, except that nobody wrote any.
+      takeaways: false
     };
     await sendTabMessage(tabId, { action: 'RENDER_TIMESTAMPS', data: summary.text, requestId, videoId, meta });
     sendResponse({ success: true, data: summary.text, meta });
   } finally {
     endRequest(tabId, requestId);
   }
+}
+
+// Every AI there is, and what is stored about them.
+//
+// Which one to use is a stored setting, read here rather than in the panel: the
+// page side has no access to settings and no business knowing which providers are
+// configured.
+//
+// `switchTo` is another AI picked in the panel. It is the same choice as "Let it
+// write" in settings, so it is saved there, and only one that is set up is
+// accepted. Asking for it by name also means trying it, used up or not.
+async function readSetup(switchTo) {
+  const allProviders = await loadProviders();
+  const storage = await chrome.storage.local.get([
+    'SUMMARY_LENGTH', 'SELECTED_MODEL', 'AI_ORDER', TROUBLE_KEY,
+    ...Object.values(allProviders).flatMap((p) => [p.storageKey, `${p.id}_MODEL`])
+  ]);
+  const picked = typeof switchTo === 'string' && Object.hasOwn(allProviders, switchTo)
+    && hasCredential(allProviders[switchTo], storage) ? switchTo : null;
+  if (picked) {
+    await chrome.storage.local.set({ SELECTED_MODEL: picked });
+    await noteTrouble(picked, null);
+    storage.SELECTED_MODEL = picked;
+    if (storage[TROUBLE_KEY]) delete storage[TROUBLE_KEY][picked];
+  }
+  return { allProviders, storage };
 }
 
 async function handleAnalysis(binding, sendResponse, length, switchTo) {
@@ -1047,32 +1097,7 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
   let summaryOptions = null;
 
   try {
-    const allProviders = await loadProviders();
-    if (stale()) return cancelled();
-
-    // Fetch all storage keys dynamically based on registry
-    const storageKeys = Object.values(allProviders).map(p => p.storageKey);
-    const modelKeys = Object.values(allProviders).map(p => `${p.id}_MODEL`);
-    storageKeys.push('SUMMARY_LENGTH', 'SELECTED_MODEL', 'AI_ORDER', TROUBLE_KEY);
-    storageKeys.push(...modelKeys);
-    const storage = await chrome.storage.local.get(storageKeys);
-    if (stale()) return cancelled();
-
-    // Which provider to use is a stored setting, read here rather than in the
-    // panel: the page side has no access to settings and no business knowing
-    // which providers are configured.
-    //
-    // `switchTo` is another AI picked in the panel. It is the same choice as "Let
-    // it write" in settings, so it is saved there, and only one that is set up is
-    // accepted. Asking for it by name also means trying it, used up or not.
-    const picked = typeof switchTo === 'string' && Object.hasOwn(allProviders, switchTo)
-      && hasCredential(allProviders[switchTo], storage) ? switchTo : null;
-    if (picked) {
-      await chrome.storage.local.set({ SELECTED_MODEL: picked });
-      await noteTrouble(picked, null);
-      storage.SELECTED_MODEL = picked;
-      if (storage[TROUBLE_KEY]) delete storage[TROUBLE_KEY][picked];
-    }
+    const { allProviders, storage } = await readSetup(switchTo);
     if (stale()) return cancelled();
 
     // Resolve the summary "Detail" preset: explicit request wins, then the
@@ -1266,6 +1291,11 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
       (summary.largestGap ? `, widest uncovered stretch ${Math.round(summary.largestGap.seconds / 60)} min` : ''));
     if (stale()) return cancelled();
 
+    // The takeaways start from what is in hand here, if they are asked for.
+    keepSource(tabId, videoId, {
+      transcript: transcriptResponse.data, video: summaryOptions.video, nameLines: summary.nameLines, fixes: null, written: summary.text
+    });
+
     // Count this successful generation + accumulate estimated time saved.
     recordSummaryStat(summary.text, summaryOptions.durationMinutes, summary.points.length);
 
@@ -1325,5 +1355,159 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
   } finally {
     // Safety net for any path that returned without releasing the claim.
     endRequest(tabId, requestId);
+  }
+}
+
+// --- Takeaways ---------------------------------------------------------------
+//
+// Asked for only when the Takeaways tab is opened, so a plan is never spent on
+// what nobody reads. A run belongs to its tab, video and request like a summary
+// does, and goes on beside one: neither stops the other.
+const takeawayRuns = new Map();   // tabId -> { requestId, videoId, controller }
+const TAKEAWAYS_TIMEOUT_MS = 240000;
+
+function stopTakeaways(tabId, requestId) {
+  const run = takeawayRuns.get(tabId);
+  if (!run || (requestId && run.requestId !== requestId)) return;
+  run.controller.abort();
+  takeawayRuns.delete(tabId);
+}
+
+// The transcript of the last summary in a tab and the names it put right. The tab
+// is often opened minutes later, when this worker has been asleep and forgotten
+// everything. Session storage is closed to pages and gone with the browser.
+const sourceKey = (tabId) => `TAKEAWAYS_SOURCE_${tabId}`;
+async function readSource(tabId, videoId) {
+  const kept = (await chrome.storage.session?.get?.(sourceKey(tabId)))?.[sourceKey(tabId)];
+  return kept?.videoId === videoId ? kept : null;
+}
+async function keepSource(tabId, videoId, change) {
+  try {
+    const kept = change.transcript ? {} : await readSource(tabId, videoId);
+    if (kept) await chrome.storage.session?.set?.({ [sourceKey(tabId)]: { ...kept, ...change, videoId } });
+  } catch (err) {
+    // Only costs reading the captions again.
+    console.warn('Transcript not kept for the takeaways:', err?.message);
+  }
+}
+
+async function startTakeaways(request, sender, sendResponse) {
+  const tabId = sender.tab?.id;
+  const videoId = isYouTubeTopFrame(sender) ? await tabVideoId(tabId) : null;
+  if (!videoId || request.videoId !== videoId || !request.requestId) {
+    sendResponse({ success: false, error: classifyError(apiError(ERROR_CODES.VIDEO_CHANGED, 'The page moved away from this video.'), { stage: 'setup' }) });
+    return;
+  }
+  stopTakeaways(tabId);
+  const run = { requestId: request.requestId, videoId, controller: new AbortController() };
+  takeawayRuns.set(tabId, run);
+  const { signal } = run.controller;
+  const stale = () => signal.aborted || takeawayRuns.get(tabId) !== run;
+  const tell = (phase, data) => (stale() ? null
+    : sendTabMessage(tabId, { action: 'TAKEAWAYS', phase, data, requestId: run.requestId, videoId }));
+  let asked = { stage: 'setup', what: 'takeaways' };
+
+  try {
+    const { allProviders, storage } = await readSetup(request.writer);
+    const candidates = writersInOrder(allProviders, storage);
+    if (!candidates.length) throw apiError(ERROR_CODES.NO_KEY, 'No API key found. Please set one in settings.');
+
+    let source = await readSource(tabId, videoId);
+    if (!source) {
+      asked = { stage: 'transcript', what: 'takeaways' };
+      const reply = await getClient(candidates[0], allProviders).fetchTranscriptWithRetry(tabId, videoId, 3, { signal });
+      if (!reply?.success) throw reply || apiError(ERROR_CODES.CAPTIONS_UNREADABLE, 'Could not connect to page.');
+      source = { transcript: reply.data, video: await getVideoDetails(tabId, videoId) };
+      await keepSource(tabId, videoId, source);
+    }
+    if (stale()) return sendResponse({ success: false, cancelled: true });
+    const cues = parseTranscriptCues(source.transcript);
+
+    // One request, to the first AI that can answer it. Requests run side by side,
+    // so an AI that fails one of them is passed over by all that follow.
+    let turn = 0;
+    const failures = [];
+    let lastBeat = 0;
+    const onActivity = () => {
+      if (Date.now() - lastBeat < 5000) return;
+      lastBeat = Date.now();
+      tell('alive');
+    };
+    const askWriter = async (id, { instruction, input, label, read, onText }) => {
+      const provider = allProviders[id];
+      if (!(await hasEndpointPermission(provider))) {
+        throw apiError(ERROR_CODES.PERMISSION, `Chrome has not granted access to the endpoint saved for ${provider.name}.`);
+      }
+      const client = getClient(id, allProviders);
+      const once = () => callWithRetries(async () => {
+        const reply = await client.callAPI(storage[provider.storageKey], input, {
+          modelId: storage[`${id}_MODEL`] || provider.defaultModel, instruction, onActivity,
+          durationMinutes: cues.length ? cues[cues.length - 1].seconds / 60 : null,
+          onText: (text) => { if (!stale()) onText?.(text); },
+          signal: AbortSignal.any([signal, AbortSignal.timeout(TAKEAWAYS_TIMEOUT_MS)])
+        });
+        assertFinished(reply?.finishReason, 'takeaways');
+        return read(unwrap(reply?.text ?? reply));
+      }, { shouldStop: stale, signal, label, onWait: () => tell('alive') });
+      // A reply in the wrong shape is usually right the second time.
+      return once().catch((err) => {
+        if (err?.code !== ERROR_CODES.BAD_OUTPUT || stale()) throw err;
+        console.warn(`${label}: ${err.message} Asking once more.`);
+        return once();
+      });
+    };
+    const ask = async (question) => {
+      for (;;) {
+        const mine = turn;
+        const id = candidates[mine];
+        if (!id) throw failures[0].error;
+        try {
+          return await askWriter(id, question);
+        } catch (thrown) {
+          if (stale()) throw Object.assign(new Error('Cancelled'), { name: 'AbortError' });
+          // Stopped, and not by anyone here: the time for one request ran out.
+          const err = ['AbortError', 'TimeoutError'].includes(thrown?.name)
+            ? apiError(ERROR_CODES.TIMEOUT, `No whole answer in ${TAKEAWAYS_TIMEOUT_MS / 60000} minutes.`) : thrown;
+          console.warn(`${question.label}: ${id} failed:`, err?.message);
+          if (turn !== mine) continue;
+          turn++;
+          failures.push({ error: err, asked: {
+            stage: 'generation', what: 'takeaways', provider: id,
+            model: storage[`${id}_MODEL`] || allProviders[id].defaultModel,
+            ai: describeAi(allProviders[id], storage[allProviders[id].storageKey])
+          } });
+          asked = failures[0].asked;
+          const trouble = troubleFrom(err, allProviders[id]);
+          if (trouble) await noteTrouble(id, trouble);
+        }
+      }
+    };
+
+    // Drafts come with every few words. The panel hears a few a second.
+    let waiting = null;
+    let timer = null;
+    const flush = () => { clearTimeout(timer); timer = null; if (waiting) tell(...waiting); waiting = null; };
+    const report = (phase, data) => {
+      waiting = [phase, data];
+      if (phase === 'written') flush();
+      else timer ??= setTimeout(flush, DRAFT_EVERY_MS);
+    };
+    try {
+      const provider = allProviders[candidates[0]];
+      const data = await writeTakeaways({ ...source, cues }, ask, report, {
+        concurrency: provider.windowing?.concurrency || WINDOW_CONCURRENCY,
+        kept: partCacheFor(JSON.stringify({ takeaways: videoId }))
+      });
+      if (stale()) return sendResponse({ success: false, cancelled: true });
+      waiting = null;
+      sendResponse({ success: true, data });
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (err) {
+    if (stale() || err?.name === 'AbortError') return sendResponse({ success: false, cancelled: true });
+    sendResponse({ success: false, error: await explainFailure(err, asked) });
+  } finally {
+    if (takeawayRuns.get(tabId) === run) takeawayRuns.delete(tabId);
   }
 }
