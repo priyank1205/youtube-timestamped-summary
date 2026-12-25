@@ -79,16 +79,24 @@ video when clicked.
    points to that check is refused as a whole. A cut-off reply
    (`finishReason` `length` / `max_tokens`) is refused too. Overview claims and
    terms that don't check out are dropped without failing the summary.
+   Then `scripts/opening.js` makes sure it starts with the first caption: a first
+   point up to 30 seconds in is moved there, and a longer gap is asked for on its
+   own (`openingInstruction` in `constants.js`). That failing changes nothing.
 7. **Asides.** With the summary already on screen, `scripts/aside-checker.js`
    sends the asides back once with the words spoken around each and the sentences
    it would be underlined in. The reply corrects or drops notes and says where a
    word is meant in its everyday sense (`@plain [16:20] Lean`). Clients with
    `canSearch` (subscriptions) may use web search for this request only. The panel
    gets the result as `UPDATE_ASIDES`; a failed check changes nothing.
+   It also corrects names the captions misheard (`11 spelled Qwen 3.8 Flash`), through
+   `respeller` in `name-corrections.js`, in the whole summary; `respellPanel` in
+   `ui-builder.js` draws only the words that changed.
    Pictures go through the same request. `scripts/aside-pictures.js` first looks the
    names up on Wikipedia, and the check answers `9 show` or `10 hide` for each one
    found, from the page's title, description and file name. The model never supplies
-   an address, and a picture without a `show` is never used. They travel as
+   an address, and a picture without a `show` is never used. Pictures
+   the reply says nothing about are asked about once more on their own, because small
+   models skip them. They travel as
    `@picture 640x480 <address> <file>` under their `@term`.
 8. **Errors.** Every failure carries a code from `scripts/errors.js`;
    `classifyError` turns it into the title, detail and actions the panel shows.
@@ -165,7 +173,7 @@ failed.
 | Prompt wording, point counts, output budget | `scripts/constants.js` |
 | Long-video splitting | `scripts/transcript-windows.js`, `windowing` in `providers.js` |
 | Retries, provider order, part cache, messaging | `background/service-worker.js` |
-| Correcting misheard names | `scripts/name-corrections.js`, `buildVideoDetails` in `constants.js` |
+| Correcting misheard names | `scripts/name-corrections.js`: `nameCorrector` for names in the title or description (`buildVideoDetails` in `constants.js`), `respeller` for the rest (`aside-checker.js`) |
 | What an aside says, and where it is underlined | `buildTermsDirective` in `constants.js`, `scripts/aside-checker.js`, `linkAsides` in `ui-builder.js` |
 | Pictures in asides | Finding them: `scripts/aside-pictures.js`. Choosing: `asideInstruction` in `aside-checker.js`. Drawing: `drawAsidePicture` in `live-asides.js`, used by both kinds of aside. The switch is `ASIDE_PICTURES` |
 | Live asides: when one is up, on the video, in the panel | `scripts/live-asides.js`, `styles/live-asides.css`. Choices are `ASIDE_PLACE`, `ASIDE_STYLE` and `ASIDE_OFF`, listed in the service worker and `options/options.html`; `tests/themes.test.cjs` checks they agree |
@@ -202,6 +210,7 @@ failed.
 - The wait while a summary is made: `dev/generating.html` plays it at each AI's
   measured speed, beside the old one. `dev/preview.html?bare=start&who=claude`
   (or `gemini`, `chatgpt`, `long`, `fail`, `quick`) plays it on its own.
+| Starting at the first spoken line | `buildOpening` and `openingInstruction` in `constants.js`, `scripts/opening.js` |
 - The settings page renders statically from `options/options.html` (its
   `chrome.*` calls fail, but the layout and CSS can be checked).
 - Behaviour that needs the real extension (provider calls, native messaging,

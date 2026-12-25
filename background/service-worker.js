@@ -10,6 +10,7 @@ import { planWindows } from '../scripts/transcript-windows.js';
 import { createDraft, transcriptShape } from '../scripts/draft-reader.js';
 import { planHighlights } from '../scripts/highlight-planner.js';
 import { addOverview, OVERVIEW_TIMEOUT_MS } from '../scripts/overview-writer.js';
+import { coverOpening, OPENING_TIMEOUT_MS } from '../scripts/opening.js';
 import { checkAsides, ASIDE_CHECK_TIMEOUT_MS } from '../scripts/aside-checker.js';
 import { findPictures } from '../scripts/aside-pictures.js';
 import { detailEstimate } from '../scripts/constants.js';
@@ -192,10 +193,10 @@ async function sendCheckedAsides({ tabId, videoId, requestId }, summary, cues, c
     const canSearch = client.canSearch === true;
     // Off means Wikipedia is never asked, not only that nothing is drawn.
     const { ASIDE_PICTURES } = await chrome.storage.local.get('ASIDE_PICTURES');
-    const changed = await checkAsides(summary, cues, (instruction, entries) => client.callAPI(apiKey, entries, {
+    const changed = await checkAsides(summary, cues, (instruction, entries) => callWithRetries(() => client.callAPI(apiKey, entries, {
       modelId, instruction, search: canSearch,
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(ASIDE_CHECK_TIMEOUT_MS)])
-    }), {
+    }), { signal: controller.signal, label: 'Aside check' }), {
       video, canSearch,
       findPictures: ASIDE_PICTURES === false ? null : (asides) => findPictures(asides, { signal: controller.signal })
     });
@@ -1218,6 +1219,14 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
 
     // 7. The asides get a second look, with the summary already on screen.
     sendCheckedAsides(binding, summary, cues, ...checker, summaryOptions);
+        await coverOpening(validated, cues, async (instruction, opening) => {
+          await sendProgress(binding, "calling_api", { message: 'Adding the opening' });
+          return client.callAPI(apiKey, opening, {
+            modelId: summaryOptions.modelId, instruction, onActivity,
+            signal: AbortSignal.any([signal, AbortSignal.timeout(OPENING_TIMEOUT_MS)])
+          });
+        }, { length: summaryOptions.length, video: summaryOptions.video });
+        if (stale()) return cancelled();
   } catch (err) {
     if (stale()) {
       // Superseded or cancelled: the abort is the expected outcome, not a

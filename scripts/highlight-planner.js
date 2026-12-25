@@ -19,7 +19,11 @@ function candidatesFor(sections, cues, minClip) {
   const indices = new Map(cues.map((cue, i) => [cue.seconds, i]));
   const rows = sections.flatMap((section, index) =>
     section.points.map(point => ({ ...point, section: index })));
-  rows.forEach(({ seconds: start, title, section, highlight }, i) => {
+  rows.forEach(({ seconds, from, opening, title, section, highlight }, i) => {
+    // An opening the model had skipped is in the list to be complete, not
+    // because it is worth watching (see opening.js).
+    if (opening) return;
+    const start = from ?? seconds;
     const first = indices.get(start);
     if (first === undefined) return;
     const limit = Math.min(start + MAX_CLIP, rows[i + 1]?.seconds ?? Infinity);
@@ -33,7 +37,7 @@ function candidatesFor(sections, cues, minClip) {
       ends.push({ end, sentence });
     }
     if (ends.length) {
-      candidates.push({ start, title, section, highlight, ends, capacity: ends.at(-1).end - start });
+      candidates.push({ start, ...(from === undefined ? {} : { row: seconds }), title, section, highlight, ends, capacity: ends.at(-1).end - start });
     }
   });
   return candidates;
@@ -73,7 +77,7 @@ function fitClips(selected, budget) {
   let reserved = selected.reduce((sum, p) => sum + p.ends[0].end - p.start, 0);
   const clips = [];
   for (const [i, point] of selected.entries()) {
-    const { start, title, ends } = point;
+    const { start, row, title, ends } = point;
     const minimum = ends[0].end - start;
     reserved -= minimum;
     const share = Math.max(minimum, Math.floor(remaining / (selected.length - i)));
@@ -82,7 +86,8 @@ function fitClips(selected, budget) {
     if (!last) continue;
     const boundary = ends.findLast(cue => cue.sentence && cue.end <= limit && cue.end >= last.end - 6);
     const end = (boundary || last).end;
-    clips.push({ start, end, title });
+    // `row` when the point is listed under an earlier time than it plays from.
+    clips.push({ start, end, title, ...(row === undefined ? {} : { row }) });
     remaining -= end - start;
   }
   return clips.sort((a, b) => a.start - b.start);

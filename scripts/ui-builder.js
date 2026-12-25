@@ -2343,12 +2343,68 @@ const asidePrefs = () => ({ place: _panelPrefs.asidePlace, style: _panelPrefs.as
 
 function startLiveAsides({ panel, body, points, terms, videoId }) {
     const keep = (name, value) => {
+// The check can also put right a name the captions misheard ("Quen" for Qwen).
+// The points and their order are the same, so only the words that changed are
+// drawn again, and an open point stays open.
+const pointLines = ({ lines }) => lines.map((line) => line.match(POINT_LINE)).filter(Boolean);
+const headingLines = ({ lines }) => lines.filter((line) => line.startsWith('#')).map((line) => line.substring(1).trim());
+
+// The short version names its clips after the points. Returns whether any of the
+// text around the asides changed.
+function respellClips(plans, before, after) {
+    const words = (text) => String(text).split('\n').filter((line) => !/^@(?:term|plain|picture)\b/.test(line)).join('\n');
+    if (words(before) === words(after)) return false;
+    const now = pointLines(readSummary(after));
+    const names = new Map(pointLines(readSummary(before)).map((point, i) => [point[2].trim(), now[i]?.[2].trim()]));
+    for (const { clips } of plans || []) {
+        for (const clip of clips) clip.title = names.get(clip.title) || clip.title;
+    }
+    return true;
+}
+
+function respellPanel(before, after) {
+    const list = document.querySelector('.yt-timestamps-list');
+    const [was, now] = [pointLines(before), pointLines(after)];
+    const rows = [...list?.querySelectorAll('.yt-timestamp-item') || []];
+    if (!list || was.length !== now.length || rows.length !== now.length) return;
+    const names = headingLines(after);
+    list.querySelectorAll('.yt-section-header').forEach((node, i) => {
+        if (names[i] && node.textContent !== names[i]) node.textContent = names[i];
+    });
+    rows.forEach((row, i) => {
+        const title = now[i][2].trim();
+        const text = (now[i][3] || '').trim();
+        if (title !== was[i][2].trim()) {
+            row.querySelector('.yt-title').textContent = title;
+            row.querySelector('.yt-time').setAttribute('aria-label', `Play from ${now[i][1]}, ${title}`);
+            row.querySelector('.yt-expand-btn').setAttribute('aria-label', `Details: ${title}`);
+        }
+        if (text === (was[i][3] || '').trim()) return;
+        const { box } = _asideBoxes.filter(({ where }) => where !== 'overview')[i];
+        if (_openTerm && box.contains(_openTerm.word)) closeTerm();
+        box.textContent = text;
+    });
+    const said = ({ lead, claims }) => JSON.stringify([lead, claims]);
+    const overview = list.querySelector('.yt-overview');
+    if (!overview || said(before) === said(after)) return;
+    if (_openTerm && overview.contains(_openTerm.word)) closeTerm();
+    _asideBoxes = _asideBoxes.filter(({ where }) => where !== 'overview');
+    const fresh = buildOverview(after);
+    for (const part of ['h4', 'p']) {
+        const next = fresh.querySelector(part);
+        if (next) overview.querySelector(part)?.replaceWith(next);
+    }
+}
+
         writePanelPref(name, value);
         _liveAsides?.setPrefs(asidePrefs());
     };
+    const before = kept.text;
     _liveAsides = mountLiveAsides({
+    const renamed = respellClips(kept.meta.highlights, before, data);
         panel, body, points, prefs: asidePrefs(),
         isCurrent: () => videoId === getCurrentVideoId(),
+    if (renamed) respellPanel(readSummary(before), readSummary(data));
         onStyle: (style) => keep('asideStyle', style),
         onMet: () => keep('asideMet', true),
         onSettings: () => {
@@ -2366,7 +2422,9 @@ function closeTermOnEscape(e) {
 }
 
 // Copies the whole summary and says so on itself.
-function buildCopyButton(text) {
+// `read` gives the text as it is when pressed: names in it may have been put
+// right since it was drawn.
+function buildCopyButton(read) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'yt-icon-btn yt-copy-btn';
@@ -2382,7 +2440,7 @@ function buildCopyButton(text) {
     btn.addEventListener('click', (e) => {
         // The header behind it collapses the panel.
         e.stopPropagation();
-        writeClipboardText(text)
+        writeClipboardText(read())
             .then(() => show(CHECK_SVG, 'Copied', 'done'))
             .catch(() => show(ALERT_SVG, 'Copy failed'))
             .then(() => { clearTimeout(timer); timer = setTimeout(idle, 1600); });
@@ -2471,7 +2529,8 @@ function renderTimestampsUI(summaryText, meta) {
     pressable(toggleIcon, 'Summary');
 
     panelHeader.appendChild(headerLeft);
-    panelHeader.appendChild(buildCopyButton(summaryToCopy(summary)));
+    panelHeader.appendChild(buildCopyButton(() => summaryToCopy(readSummary(
+        _summaryCache[request?.videoId || getCurrentVideoId()]?.text || summaryText))));
     panelHeader.appendChild(toggleIcon);
     panel.appendChild(panelHeader);
     

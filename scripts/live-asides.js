@@ -224,9 +224,11 @@ const asideHabits = { opened: 0, sentAway: 0, offers: 0 };
 
 // What YouTube itself can put in the top right corner. Its own controls count
 // even while they are faded out: they come back the moment the pointer moves,
-// and the word must not slide away from under it.
+// and the word must not slide away from under it. The videos and links of the
+// end screen are the exception: they lie over the player from the first second,
+// unseen, and only count once they show.
 const ASIDE_OBSTACLES = '.ytp-cards-button, .ytp-cards-teaser, .ytp-chrome-top-buttons > .ytp-button, ' +
-    '.caption-window, .ytp-ce-element, .ytp-paid-content-overlay';
+    '.caption-window, .ytp-ce-element-show, .ytp-paid-content-overlay';
 
 function createVideoAsides({ player, video, prefs, clock, onStyle, onMet, onSettings }) {
     const stage = asideNode('div', 'yt-la-stage', player);
@@ -247,6 +249,7 @@ function createVideoAsides({ player, video, prefs, clock, onStyle, onMet, onSett
     let pinned = false;      // opened with a click: waits for the reader
     let resume = false;      // the click paused the video, so closing plays it
     let inside = false;      // the pointer came here on purpose
+    let used = false;        // it has been, so the card stays where it was found
     let movedAt = 0;
     let hoverTimer = null;
     let morphing = null;
@@ -288,6 +291,7 @@ function createVideoAsides({ player, video, prefs, clock, onStyle, onMet, onSett
         clearTimeout(hoverTimer);
         hoverTimer = null;
         if (isOpen() || !isUp()) return;
+        used = true;
         if (!intro) asideHabits.opened++;
         drawOffer();
         if (!offer.hidden) asideHabits.offers++;
@@ -353,7 +357,7 @@ function createVideoAsides({ player, video, prefs, clock, onStyle, onMet, onSett
     card.addEventListener('pointermove', (e) => {
         // The word can come up under a pointer that is only resting there.
         if (e.pointerType === 'touch' || (!e.movementX && !e.movementY)) return;
-        inside = true;
+        inside = used = true;
         movedAt = performance.now();
         // On its way somewhere else, the pointer is gone before this.
         if (!isOpen() && !hoverTimer) hoverTimer = setTimeout(open, 110);
@@ -411,6 +415,7 @@ function createVideoAsides({ player, video, prefs, clock, onStyle, onMet, onSett
         show(next) {
             const full = prefs().style === 'full';
             const wasUp = isUp();
+            used = false;
             clearTimeout(hoverTimer);
             hoverTimer = null;
             // The first one ever opens itself, so that the word alone means
@@ -466,7 +471,7 @@ function createVideoAsides({ player, video, prefs, clock, onStyle, onMet, onSett
             pinned = resume = false;
             if (isUp()) clock().linger(isOpen() ? ASIDE_LINGER : 3);
         },
-        settle() { if (isUp() && !held()) findRoom(); },
+        settle() { if (isUp() && !used && !held()) findRoom(); },
         held,
         reading: isOpen,
         remove() {
@@ -691,5 +696,5 @@ function mountLiveAsides({ panel, body, points, prefs, isCurrent, onStyle, onMet
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { createAsideClock, asideReadSeconds };
+    module.exports = { createAsideClock, asideReadSeconds, ASIDE_OBSTACLES };
 }

@@ -3,7 +3,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createAsideClock, asideReadSeconds } = require('../scripts/live-asides.js');
+const { createAsideClock, asideReadSeconds, ASIDE_OBSTACLES } = require('../scripts/live-asides.js');
 
 const LIST = [
   { term: 'Jacobins', explanation: 'A radical political club.', sec: 100 },
@@ -171,4 +171,12 @@ test('longer asides stay longer, within reason', () => {
   assert.equal(asideReadSeconds(words(3)), 6);
   assert.ok(asideReadSeconds(words(25)) > 9);
   assert.equal(asideReadSeconds(words(200)), 14);
+});
+
+test('the end screen only counts as in the way once it shows', () => {
+  // Its thumbnails lie over the player unseen from the first second, and pushed
+  // an opened aside to the middle of the screen.
+  const parts = ASIDE_OBSTACLES.split(', ');
+  assert.ok(parts.includes('.ytp-ce-element-show'));
+  assert.ok(!parts.includes('.ytp-ce-element'));
 });

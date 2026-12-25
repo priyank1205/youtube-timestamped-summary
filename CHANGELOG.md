@@ -9,6 +9,30 @@ section under the new version number when you release.
 
 ## Unreleased
 
+### Fixed
+
+- **Summaries start where the video does.** One could begin at 2:47 because the AI
+  found the opening too thin to mention, and nothing said what was missing. The
+  first point now covers the opening, however it goes: "Fans greet him outside" is
+  a fine first line. If the AI still skips it, that part is asked for once more on
+  its own. When nobody speaks at first, the summary starts with the first words.
+- **An aside on the video stays where it is.** In full screen, one you had
+  pointed at could slide to the middle of the picture as the pointer left it.
+  YouTube keeps the thumbnails of its end screen over the video from the first
+  second, unseen, and the aside was making room for them. Now they only count
+  once they show, and an aside you have touched never moves.
+- **Misheard names are put right everywhere.** Captions write names the way they
+  sound, so a video about Qwen came out as "Quen", even above a note that had it
+  right. Until now only names in the title or description were corrected. The
+  second look at the asides now corrects the spelling too, in the aside, the
+  points, the overview and what you copy. It only ever changes a spelling, never a
+  number, and leaves ordinary words alone.
+- **Pictures in asides no longer depend on how careful the AI is.** A small model
+  could answer "ok" to the whole list and leave every picture out, without a word
+  about it. Every picture now needs an answer, and any that were skipped are asked
+  about once more on their own. The check is also tried again when the AI is busy
+  or over its limit, as the summary itself already was.
+
 ## 1.15.0 — 2026-12-24
 
 ### Added

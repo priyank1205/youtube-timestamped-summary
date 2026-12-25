@@ -229,7 +229,7 @@ function mountShortVersion({ plans, points, videoId, panel, body }) {
         panel.classList.toggle('yt-short-on', on);
         link.classList.toggle('on', on);
         for (const point of points) {
-            point.el.classList.toggle('yt-short-skip', on && !plan.clips.some(c => c.start === point.sec));
+            point.el.classList.toggle('yt-short-skip', on && !plan.clips.some(c => (c.row ?? c.start) === point.sec));
         }
         if (!on) showLengths(false);
         length.textContent = shortLength(plan);
@@ -285,7 +285,8 @@ function mountShortVersion({ plans, points, videoId, panel, body }) {
     }
 
     function showRow() {
-        const point = points.find(p => p.sec === plan.clips[resume]?.start);
+        const clip = plan.clips[resume];
+        const point = clip && points.find(p => p.sec === (clip.row ?? clip.start));
         if (!point) return;
         const box = body.getBoundingClientRect();
         body.scrollTo({

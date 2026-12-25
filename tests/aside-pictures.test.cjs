@@ -93,6 +93,47 @@ test('no picture is ever shown unchecked, and a failed lookup changes nothing', 
   assert.doesNotMatch(instruction, /picture/i);
 });
 
+test('pictures the first reply skipped are asked about once more, on their own', async () => {
+  const { summary, cues, checkAsides } = await setup();
+  const asked = [];
+  const replies = ['1 show: the fortress', '1. Rust: hide, rusty iron'];
+  await checkAsides(summary, cues, async (instruction, entries) => {
+    asked.push({ instruction, entries });
+    return { text: replies[asked.length - 1] };
+  }, { findPictures });
+  assert.equal(asked.length, 2);
+  assert.doesNotMatch(asked[0].instruction, /reply: ok/, 'pictures always need an answer');
+  assert.match(asked[1].entries, /^1\. Rust\n/, 'only the one that was skipped');
+  assert.doesNotMatch(asked[1].entries, /Bastille|spoken:/);
+  assert.deepEqual(summary.terms.filter((t) => t.picture).map((t) => t.term), ['Bastille']);
+
+  // A model that answers "ok" to everything, then does as asked.
+  const lazy = await setup();
+  let count = 0;
+  await lazy.checkAsides(lazy.summary, lazy.cues, async () => ({ text: count++ ? '1 show: a fortress\n2 hide: iron' : 'ok' }), { findPictures });
+  assert.equal(count, 2);
+  assert.deepEqual(lazy.summary.terms.filter((t) => t.picture).map((t) => t.term), ['Bastille']);
+
+  // Still nothing: no picture, no third request, and the notes stay.
+  const mute = await setup();
+  count = 0;
+  await mute.checkAsides(mute.summary, mute.cues, async () => { count++; return { text: 'ok' }; }, { findPictures });
+  assert.equal(count, 2);
+  assert.equal(mute.summary.terms.length, 3);
+  assert.doesNotMatch(mute.summary.text, /@picture/);
+});
+
+test('a verdict is read however it is written, and a note about a show is still a note', async () => {
+  const { readVerdicts } = await load('../scripts/aside-checker.js');
+  const entry = () => [{ term: 'Dalai Lama', explanation: 'A leader.', places: [], picture: picture('Dalai Lama', '') }];
+  for (const line of ['1 show: his face', '1. show', '1: show', '1) Show - his face', '- 1 show', '1. Dalai Lama: show', 'Entry 1 - picture: show', '**1** show']) {
+    assert.ok(readVerdicts(line, entry())[0].picture, line);
+  }
+  for (const line of ['1 hide: a logo', 'ok', '2 show: his face', '1 = A leader who can show compassion.', '1 maybe show']) {
+    assert.equal(readVerdicts(line, entry())[0].picture, undefined, line);
+  }
+});
+
 test('the panel loads pictures from Wikipedia and nowhere else', async () => {
   const { pictureLine } = await load('../scripts/aside-pictures.js');
   const source = require('node:fs').readFileSync(require('node:path').join(__dirname, '../scripts/ui-builder.js'), 'utf8');

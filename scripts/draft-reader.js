@@ -6,6 +6,7 @@
 // captions is never shown, and misheard names are already put right.
 //
 // Only whole lines are read. The last one is still being typed.
+import { startAtTheStart } from './opening.js';
 import { assemble, parseSummary } from './summary-validator.js';
 
 /** How many bars the panel's picture of the video has (LIVE_SLOTS there). */
@@ -66,6 +67,7 @@ export function createDraft({ cues, video, parts = 0 }) {
       // missing before it: the finished parts from the start, and the next.
       const reach = whole.indexOf(false);
       const ready = check(texts.slice(0, reach === -1 ? texts.length : reach + 1).join('\n'));
+      startAtTheStart(ready, cues);
       const draft = {
         sections: ready.sections.map((s) => ({ heading: s.heading, points: s.points.map(brief) })),
         names: ready.names

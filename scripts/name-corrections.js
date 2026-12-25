@@ -103,3 +103,85 @@ export function nameCorrector(names, video, cues) {
   correct.count = new Set(pairs.map((p) => p.name)).size;
   return correct;
 }
+
+// --- Names the check of the asides spelled out -------------------------------
+//
+// The uploader doesn't always write a name down. The second look at the asides
+// (aside-checker.js) knows many of them anyway, from the web or from memory. Its
+// word is only taken for a spelling: the name has to be close to what was heard,
+// with the same numbers, and never one the uploader spells that way.
+
+const words = (text) => text.split(/[\s\p{Pd}]+/u).filter(Boolean);
+const plainest = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+// How many letters differ (Levenshtein).
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+// Said outright: a name that sounds alike.
+const near = (heard, name) => distance(plainest(heard), plainest(name)) <= Math.max(heard.length, name.length) * 0.4;
+
+// Only read out of a note: the same name with a letter wrong, and not merely its
+// plural.
+function letterApart(heard, name) {
+  const [a, b] = [words(heard), words(name)];
+  return a.length === b.length && a.every((word, i) => {
+    const [x, y] = [plainest(word), plainest(b[i])];
+    return x === y || (Math.min(x.length, y.length) >= 4 && x.replace(/s$/, '') !== y.replace(/s$/, '') && distance(x, y) === 1);
+  });
+}
+
+/**
+ * @param {Array<{heard: string, name?: string, opening?: string, plain: string[]}>} fixes
+ *   `name` is the spelling the check gave, `opening` the name its note opens with,
+ *   and `plain` the places where the same word means something else
+ * @returns {null | ((text: string, where?: string) => string)}  with `term` for a
+ *   term on its own, or null when every name is right
+ */
+export function respeller(fixes, { video, cues, written }) {
+  const source = flat(`${video?.title || ''} \n ${video?.description || ''}`);
+  const captions = flat(cues.map((cue) => cue.text).join(' '));
+  const pairs = new Map();
+  const add = (heard, name, plain = []) => { if (!pairs.has(heard)) pairs.set(heard, { heard, name, plain }); };
+  const usable = (heard, name) => name && name.length <= MAX_NAME_CHARS && !/[[\]:<>@#]/.test(name) &&
+    !same(heard, name) && digits(heard) === digits(name) && !whole(heard, 'iu').test(source);
+
+  const parts = [];
+  for (const { heard, name, opening, plain } of fixes) {
+    const right = usable(heard, name) && near(heard, name) ? name
+      : usable(heard, opening) && letterApart(heard, opening) ? opening : null;
+    if (!right) continue;
+    add(heard, right, plain);
+    // "Quen 3.8 Flash" is also why "Quen" on its own is wrong.
+    const [a, b] = [words(heard), words(right)];
+    if (a.length > 1 && a.length === b.length) a.forEach((word, i) => { if (!same(word, b[i])) parts.push([word, b[i], heard]); });
+  }
+  for (const [word, right, heard] of parts) {
+    // Unless it is an ordinary word as well: "Cloud" for Claude.
+    const elsewhere = captions.replace(new RegExp(escaped(heard), 'giu'), ' ');
+    const lower = new RegExp(`(?<![\\p{L}\\p{N}])${escaped(word.toLowerCase())}(?![\\p{L}\\p{N}])`, 'u');
+    if (word.length < 4 || word === word.toLowerCase() || !usable(word, right) || lower.test(elsewhere) || lower.test(written)) continue;
+    add(word, right);
+  }
+  if (!pairs.size) return null;
+
+  const byHeard = new Map([...pairs.values()].map((pair) => [pair.heard.toLowerCase(), pair]));
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...pairs.keys()].sort((a, b) => b.length - a.length)
+    .map(escaped).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  const fix = (text, where) => String(text).replace(pattern, (match) => {
+    const { heard, name, plain } = byHeard.get(match.toLowerCase());
+    // "cloud" is not the name "Cloud", nor is the word where it means another thing.
+    return (heard !== heard.toLowerCase() && match === match.toLowerCase()) || plain.includes(where) ? match : name;
+  });
+  fix.term = (term) => pairs.get(term)?.name || fix(term);
+  return fix;
+}
