@@ -331,6 +331,6 @@ Work through this before calling the work done:
 - `video/` holds untracked promo-film work, not part of the extension. Don't
   touch it unless the task is about the films, and never overwrite an existing
   film's output.
-- `audit/`, `ROADMAP.md` and `dist/` are git-ignored local files.
+- `ROADMAP.md` and `dist/` are git-ignored local files.
 - `.claude/` holds this machine's editor settings (`launch.json` serves the
   repo on port 8123 for previews).

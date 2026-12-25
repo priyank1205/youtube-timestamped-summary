@@ -1,28 +1,5 @@
 /* styles/content.css */
 
-@keyframes gradientFlash {
-  0% {
-    background: linear-gradient(90deg, transparent 0%, transparent 40%, transparent 100%);
-    box-shadow: 0 4px 16px rgba(255, 0, 0, 0.1);
-  }
-  25% {
-    background: linear-gradient(90deg, transparent 0%, rgba(255, 0, 0, 0.4) 50%, transparent 100%);
-    box-shadow: 0 4px 20px rgba(255, 0, 0, 0.5);
-  }
-  50% {
-    background: linear-gradient(90deg, transparent 0%, rgba(255, 0, 0, 0.6) 50%, transparent 100%);
-    box-shadow: 0 4px 24px rgba(255, 0, 0, 0.7);
-  }
-  75% {
-    background: linear-gradient(90deg, transparent 0%, rgba(255, 0, 0, 0.3) 50%, transparent 100%);
-    box-shadow: 0 4px 20px rgba(255, 0, 0, 0.4);
-  }
-  100% {
-    background: #1a1a1a;
-    box-shadow: none;
-  }
-}
-
 .yt-section-header {
   font-size: 12px !important;
   font-weight: 700 !important;
@@ -57,10 +34,6 @@
   max-height: 500px !important;
   opacity: 1 !important;
   padding: 12px 14px !important;
-}
-
-.yt-gradient-flash {
-  animation: gradientFlash 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* Container Styles */

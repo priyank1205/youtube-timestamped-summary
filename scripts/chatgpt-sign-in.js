@@ -27,7 +27,6 @@ const APP_NAME = 'Timestamped Summary for YouTube';
 // The provider's stored value when it was connected by signing in. Connected
 // through the helper in native-host/ it is 'connected'.
 export const SIGNED_IN = 'signed_in';
-export const CALLBACK_ORIGIN = 'http://127.0.0.1/*';
 
 const ACCOUNT_KEY = 'CHATGPT_ACCOUNT';
 const REFRESH_EARLY_MS = 5 * 60 * 1000;
