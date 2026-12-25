@@ -112,6 +112,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         }
         sendResponse({ success: true });
         return true;
+    } else if (request.action === "CHATGPT_SIGN_IN") {
+        // How the sign-in window an error card opened has ended.
+        if (_afterSignIn) _afterSignIn(request.ok);
+        sendResponse({ success: true });
+        return true;
     } else if (request.action === "PREFS_CHANGED") {
         // A key saved on the settings page, an appearance override, or the
         // Detail default changing in another tab. Re-theme, re-skin, and flip

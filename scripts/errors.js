@@ -22,6 +22,7 @@ export const ERROR_CODES = {
   PERMISSION: 'permission',
   RATE_LIMIT: 'rate_limit',
   USAGE_LIMIT: 'usage_limit',
+  PLAN_NOT_ALLOWED: 'plan_not_allowed',
   INPUT_TOO_LARGE: 'input_too_large',
   NETWORK: 'network',
   TIMEOUT: 'timeout',
@@ -37,11 +38,13 @@ export const ERROR_CODES = {
 };
 
 // What the panel says and offers for each failure. Text may depend on `ai`: the
-// AI that was asked, as { name, plan, custom, signIn, model, level }. `name` is
-// null when no AI was involved yet, `plan` is true for a subscription.
+// AI that was asked, as { name, plan, direct, custom, signIn, model, level }.
+// `name` is null when no AI was involved yet, `plan` is true for a subscription,
+// `direct` for one that was signed in to from here rather than through its app.
 //
 //   action     the button that fixes it. `do` is what the panel does (settings,
-//              key, setup, refresh, play, shorter); `main` puts it before Try again
+//              key, setup, refresh, play, shorter, signin, usage); `main` puts it
+//              before Try again
 //   switchAi   lists the other AIs that are set up, to carry on with one. The
 //              text is what stands beside the one that failed
 //   addAi      offers to add another AI when there is none to switch to
@@ -89,9 +92,11 @@ const CATEGORIES = {
   },
   [ERROR_CODES.AUTH]: {
     title: (ai) => ai.plan ? `${who(ai)} is signed out` : `${who(ai)} rejected the API key`,
-    detail: (ai) => ai.plan ? `${ai.signIn || 'Sign in to its app on this computer.'} Then try again.`
+    detail: (ai) => ai.direct ? 'Its sign-in has ended, which happens after a month without use. Sign in again and your summary starts by itself.'
+      : ai.plan ? `${ai.signIn || 'Sign in to its app on this computer.'} Then try again.`
       : 'The key may be wrong, expired or not allowed to use this model.',
-    action: (ai) => ai.plan ? null : { do: 'key', label: 'Check the key', main: true },
+    action: (ai) => ai.direct ? { do: 'signin', label: 'Sign in again', main: true }
+      : ai.plan ? null : { do: 'key', label: 'Check the key', main: true },
     switchAi: (ai) => ai.plan ? 'Signed out' : 'Key rejected'
   },
   [ERROR_CODES.MODEL_UNAVAILABLE]: {
@@ -123,13 +128,24 @@ const CATEGORIES = {
     title: (ai, limit) => limit.credit ? `${who(ai)} is out of credit` : `${who(ai)} usage limit reached`,
     detail: (ai, limit) => {
       if (limit.credit) return 'The account behind your API key has no credit left. Add some on its billing page, then try again.';
+      if (ai.direct) return "Your plan's allowance is used up, or the share of it this extension may use. ChatGPT's settings show which, and when it comes back.";
       const whose = ai.plan ? "Your plan's" : "Your API key's";
       return `${whose} ${limit.allowance ? `${limit.allowance} ` : ''}allowance is used up.`
         + (limit.resets ? ` It resets ${limit.resets}.` : '');
     },
+    action: (ai) => ai.direct ? { do: 'usage', label: 'Manage usage', main: true } : null,
     switchAi: (ai, limit) => limit.credit ? 'No credit' : 'Limit reached',
     addAi: true,
     lateRetry: true
+  },
+  // OpenAI's own rules on using a plan from another app.
+  [ERROR_CODES.PLAN_NOT_ALLOWED]: {
+    title: (ai) => `${who(ai)} doesn't allow this`,
+    detail: 'This account may not use its plan in other apps. It can be the plan itself, a workspace rule or the country you are in.',
+    switchAi: 'Not allowed',
+    addAi: true,
+    lateRetry: true,
+    quote: true
   },
   [ERROR_CODES.INPUT_TOO_LARGE]: {
     title: (ai) => `This video is too long for ${ai.name || 'this model'}`,
@@ -326,7 +342,7 @@ export function sanitizeDiagnosticText(text, limit = 300) {
  * Resolve any failure into the payload the panel renders.
  *
  * @param {Error|string|{code?:string,error?:string,message?:string,status?:number}} input
- * @param {{stage?:string, provider?:string, model?:string, detail?:string, status?:number, ai?:{name:string, plan?:boolean, custom?:boolean, signIn?:string}}} context
+ * @param {{stage?:string, provider?:string, model?:string, detail?:string, status?:number, ai?:{name:string, plan?:boolean, direct?:boolean, custom?:boolean, signIn?:string}}} context
  */
 export function classifyError(input, context = {}) {
   const message = typeof input === 'string'

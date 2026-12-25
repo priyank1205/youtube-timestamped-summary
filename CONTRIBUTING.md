@@ -48,6 +48,7 @@ and attaches it to the run.
 |---|---|
 | `background/service-worker.js` | Provider calls, request lifecycle, anything touching API keys |
 | `scripts/` | Content scripts: extraction, caption fallback, panel rendering, validation |
+| `scripts/walkthrough/` | The first run on YouTube, loaded into its own tab only |
 | `options/` | Settings page |
 | `styles/` | `content.css` (structure), `skin-quiet.css` (the panel's look, Refined) and `themes.css` (the other five themes) |
 | `tests/` | `node:test` suites plus the browser harness |

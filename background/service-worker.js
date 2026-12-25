@@ -14,6 +14,12 @@ import { coverOpening, OPENING_TIMEOUT_MS } from '../scripts/opening.js';
 import { checkAsides, ASIDE_CHECK_TIMEOUT_MS } from '../scripts/aside-checker.js';
 import { findPictures } from '../scripts/aside-pictures.js';
 import { detailEstimate } from '../scripts/constants.js';
+import { SIGNED_IN } from '../scripts/chatgpt-sign-in.js';
+import { onSignInTabRemoved, onSignInTabUpdated, openChatGPTSignIn } from './connect.js';
+import {
+  answerWalkthrough, endWalkthrough, isTouring, isTourVideo, onTourTabUpdated,
+  openWalkthrough, playTour, printTicket, tourPrefs
+} from './walkthrough.js';
 
 // Content scripts can read chrome.storage.local by default, and this store
 // holds every provider API key. The panel is a content script: it runs in
@@ -34,16 +40,14 @@ try {
   console.warn('Storage access level unavailable:', err?.message);
 }
 
-// First-run: open the setup flow. There is exactly one thing to configure — an
-// API key — so there is no checklist and no progress to track. Everything that
-// asks "is this set up?" answers it the same way the panel already did, by
-// asking whether any provider is configured.
-//
-// The old gear tooltip goes with it: it existed to explain where keys live,
-// which the panel's own button now says outright.
+// First run: the walkthrough, on YouTube itself. Everything that asks "is this
+// set up?" answers it by asking whether any provider is configured.
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === 'install') {
-    chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#setup') });
+    openWalkthrough().catch((err) => {
+      console.warn('Walkthrough not opened:', err?.message);
+      chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#setup') });
+    });
   }
   migrateRetiredModels();
   dropRemovedProviders();
@@ -233,10 +237,16 @@ function isCurrent(tabId, requestId) {
   return !!entry && entry.requestId === requestId && !entry.controller.signal.aborted;
 }
 
-chrome.tabs.onRemoved.addListener((tabId) => { abortRequest(tabId); });
+chrome.tabs.onRemoved.addListener((tabId) => {
+  abortRequest(tabId);
+  onSignInTabRemoved(tabId).catch(() => {});
+  endWalkthrough(tabId).catch(() => {});
+});
 
-chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  onTourTabUpdated(tabId, changeInfo, tab).catch((err) => console.warn('Walkthrough:', err?.message));
   if (!changeInfo.url) return;
+  onSignInTabUpdated(tabId, changeInfo.url).catch((err) => console.warn('Sign-in answer not read:', err?.message));
   const entry = activeRequests.get(tabId);
   if (!entry) return;
   let videoId = null;
@@ -619,10 +629,11 @@ function configuredProviderIds(allProviders, storage) {
 }
 
 // How a failure names the AI that was asked.
-function describeAi(provider) {
+function describeAi(provider, credential) {
   return provider && {
     name: provider.name?.replace(/ subscription$/, ''),
     plan: !!provider.isLocal,
+    direct: credential === SIGNED_IN,
     custom: !!provider.isCustom,
     signIn: provider.signIn
   };
@@ -686,7 +697,9 @@ const WRITABLE_PANEL_PREFS = {
   },
   // Offered on the aside itself, to someone who keeps opening it.
   asideStyle: { storageKey: 'ASIDE_STYLE', accepts: (value) => ASIDE_STYLES.includes(value) },
-  asideMet: { storageKey: 'ASIDE_MET', accepts: (value) => value === true }
+  asideMet: { storageKey: 'ASIDE_MET', accepts: (value) => value === true },
+  // Picked in the walkthrough.
+  skin: { storageKey: 'PANEL_SKIN', accepts: (value) => PANEL_THEMES.includes(value) }
 };
 
 // 'quiet' is Refined, the standard look. Anything else in the profile, such as
@@ -724,6 +737,18 @@ async function panelPrefs() {
   };
 }
 
+// The tab the walkthrough is in is told a little differently.
+const prefsFor = async (tabId, prefs) => ((await isTouring(tabId)) ? tourPrefs(prefs) : prefs);
+
+// The AI that writes at the moment, or null when none is set up.
+async function currentWriter() {
+  const all = await loadProviders();
+  const stored = await chrome.storage.local.get(['SELECTED_MODEL', ...Object.values(all).map((p) => p.storageKey)]);
+  const ready = configuredProviderIds(all, stored);
+  const provider = all[ready.includes(stored.SELECTED_MODEL) ? stored.SELECTED_MODEL : ready[0]];
+  return provider ? { name: provider.name.replace(/ (API|subscription)$/, ''), svgIcon: provider.svgIcon } : null;
+}
+
 async function setPanelPref(name, value) {
   // Own properties only: a name like "constructor" would otherwise resolve to
   // something inherited and be treated as a writable preference.
@@ -744,8 +769,8 @@ async function broadcastPanelPrefs() {
   try {
     const prefs = await panelPrefs();
     const tabs = await chrome.tabs.query({ url: '*://*.youtube.com/*' });
-    await Promise.all(tabs.map((tab) =>
-      tab.id ? sendTabMessage(tab.id, { action: 'PREFS_CHANGED', prefs }) : null));
+    await Promise.all(tabs.map(async (tab) =>
+      tab.id ? sendTabMessage(tab.id, { action: 'PREFS_CHANGED', prefs: await prefsFor(tab.id, prefs) }) : null));
   } catch (err) {
     console.warn('Could not broadcast panel preferences:', err?.message);
   }
@@ -778,6 +803,9 @@ function isYouTubeTopFrame(sender) {
     return false;
   }
 }
+
+// A page of the extension itself, such as settings.
+const isOwnPage = (sender) => typeof sender?.url === 'string' && sender.url.startsWith(chrome.runtime.getURL(''));
 
 // The video the tab is actually showing, asked of the browser rather than of
 // the message.
@@ -823,6 +851,28 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html') + view });
     return;
   }
+  if (request.action === 'SIGN_IN_CHATGPT') {
+    // From the panel or from the settings page. It opens OpenAI's own window;
+    // how it ended is sent as CHATGPT_SIGN_IN.
+    if (isYouTubeTopFrame(sender) || isOwnPage(sender)) {
+      openChatGPTSignIn(sender.tab).catch((err) => console.warn('Sign-in window not opened:', err?.message));
+    }
+    return;
+  }
+  if (request.action === 'WALKTHROUGH') {
+    // Only the one tab the walkthrough was opened in is answered.
+    const tabId = sender.tab?.id;
+    if (!isYouTubeTopFrame(sender)) return;
+    isTouring(tabId)
+      .then((touring) => (touring ? answerWalkthrough(request, tabId, { current: currentWriter, savePref: setPanelPref }) : null))
+      .then(sendResponse)
+      .catch((err) => { console.warn('Walkthrough:', err?.message); sendResponse(null); });
+    return true;
+  }
+  if (request.action === 'REPLAY_WALKTHROUGH') {
+    if (isOwnPage(sender)) openWalkthrough().catch((err) => console.warn('Walkthrough not opened:', err?.message));
+    return;
+  }
   if (request.action === "KEYS_CHANGED") {
     // Sent by the settings page after a save or delete. The storage listener
     // above already covers it; this keeps the update immediate and reaches
@@ -833,7 +883,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "GET_PANEL_PREFS") {
     // Only the panel asks, and only the panel's own page may be answered.
     if (!isYouTubeTopFrame(sender)) return;
-    panelPrefs().then(sendResponse).catch((err) => {
+    panelPrefs().then((prefs) => prefsFor(sender.tab.id, prefs)).then(sendResponse).catch((err) => {
       console.warn('Could not read panel preferences:', err?.message);
       sendResponse(null);
     });
@@ -921,11 +971,35 @@ async function startAnalysis(request, sender, sendResponse) {
   // The panel cannot read settings, so which AI writes is resolved from storage
   // inside handleAnalysis. It names one only when the user picked it there.
   const binding = { tabId, videoId, requestId };
+  if (isTourVideo(videoId) && await isTouring(tabId)) {
+    await writeTour(binding, sendResponse);
+    return;
+  }
   handleAnalysis(binding, sendResponse, request.length, request.writer).catch(err => {
     console.warn('Unhandled error in handleAnalysis:', err);
     endRequest(tabId, requestId);
     sendResponse({ success: false, error: classifyError(err, { stage: 'generation' }) });
   });
+}
+
+// The walkthrough's summary is written already. It reaches the panel through the
+// same messages as any other, and like any other belongs to its request.
+async function writeTour(binding, sendResponse) {
+  const { tabId, videoId, requestId } = binding;
+  beginRequest(binding);
+  const stale = () => !isCurrent(tabId, requestId);
+  try {
+    const summary = await playTour({ send: (phase, data) => sendProgress(binding, phase, data ? { data } : {}), stale });
+    if (!summary) { sendResponse({ success: false, cancelled: true }); return; }
+    const meta = {
+      videoId, requestId, provider: null, modelId: null, length: 'standard', language: 'en',
+      points: summary.points, writer: 'AI', highlights: null, generatedAt: Date.now()
+    };
+    await sendTabMessage(tabId, { action: 'RENDER_TIMESTAMPS', data: summary.text, requestId, videoId, meta });
+    sendResponse({ success: true, data: summary.text, meta });
+  } finally {
+    endRequest(tabId, requestId);
+  }
 }
 
 async function handleAnalysis(binding, sendResponse, length, switchTo) {
@@ -1004,7 +1078,7 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
       await failAnalysis(binding, sendResponse,
         { message: `API key not found for provider ${originalModel}.`, code: ERROR_CODES.NO_KEY },
         { stage: 'setup', provider: originalModel, detail: summaryOptions.length,
-          ai: describeAi(allProviders[originalModel]),
+          ai: describeAi(allProviders[originalModel], storage[allProviders[originalModel].storageKey]),
           writers: writerChoices(allProviders, storage, [originalModel], originalModel) });
       return;
     } else {
@@ -1082,7 +1156,7 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
       // What a failure from here on is about, kept for the panel's own timeout.
       entry.asked = {
         stage: 'generation', provider: providerId, model: summaryOptions.modelId, detail: summaryOptions.length,
-        ai: describeAi(provider),
+        ai: describeAi(provider, storage[provider.storageKey]),
         writers: writerChoices(allProviders, storage, candidates.slice(0, i + 1), providerId)
       };
 
@@ -1145,6 +1219,14 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
         // panel is told the run succeeded.
         const validated = validateSummary(reply?.text ?? reply, cues, { finishReason: reply?.finishReason, windowed: windows.length > 0, video: summaryOptions.video });
         validated.warnings.forEach((warning) => console.warn(`[${providerId}] ${warning}`));
+        await coverOpening(validated, cues, async (instruction, opening) => {
+          await sendProgress(binding, "calling_api", { message: 'Adding the opening' });
+          return client.callAPI(apiKey, opening, {
+            modelId: summaryOptions.modelId, instruction, onActivity,
+            signal: AbortSignal.any([signal, AbortSignal.timeout(OPENING_TIMEOUT_MS)])
+          });
+        }, { length: summaryOptions.length, video: summaryOptions.video });
+        if (stale()) return cancelled();
         if (windows.length) {
           await sendProgress(binding, "calling_api", { message: 'Writing the overview' });
           await addOverview(validated, (instruction, points) => client.callAPI(apiKey, points, {
@@ -1217,16 +1299,14 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
     endRequest(tabId, requestId);
     sendResponse({ success: true, data: summary.text, model: resolvedModel, meta });
 
+    // The first summary of their own prints itself on the ticket they made.
+    setTimeout(() => printTicket(tabId, {
+      title: summaryOptions.video?.title, durationMinutes: summaryOptions.durationMinutes,
+      writer: allProviders[resolvedModel].name.replace(/ (API|subscription)$/, '')
+    }).catch((err) => console.warn('Ticket not printed:', err?.message)), 900);
+
     // 7. The asides get a second look, with the summary already on screen.
     sendCheckedAsides(binding, summary, cues, ...checker, summaryOptions);
-        await coverOpening(validated, cues, async (instruction, opening) => {
-          await sendProgress(binding, "calling_api", { message: 'Adding the opening' });
-          return client.callAPI(apiKey, opening, {
-            modelId: summaryOptions.modelId, instruction, onActivity,
-            signal: AbortSignal.any([signal, AbortSignal.timeout(OPENING_TIMEOUT_MS)])
-          });
-        }, { length: summaryOptions.length, video: summaryOptions.video });
-        if (stale()) return cancelled();
   } catch (err) {
     if (stale()) {
       // Superseded or cancelled: the abort is the expected outcome, not a

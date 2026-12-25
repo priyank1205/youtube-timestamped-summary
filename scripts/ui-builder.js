@@ -1782,12 +1782,27 @@ function retryAnalysis(options) {
 
 // What the button on the error card does, by the `do` of its action (see
 // CATEGORIES in scripts/errors.js).
+let _afterSignIn = null;
 const ERROR_ACTIONS = {
     settings: (error) => chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'ai', provider: error.provider }),
     key: (error) => chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'key', provider: error.provider }),
     setup: () => chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'setup' }),
     refresh: () => window.location.reload(),
     shorter: (error) => retryAnalysis({ level: error.action.level }),
+    // OpenAI's own window. The answer comes as CHATGPT_SIGN_IN, not as a reply.
+    signin: (error, btn) => {
+        btn.disabled = true;
+        btn.textContent = 'Waiting for ChatGPT';
+        _afterSignIn = (ok) => {
+            _afterSignIn = null;
+            if (_lastError !== error) return;
+            if (ok) return retryAnalysis();
+            btn.disabled = false;
+            btn.textContent = error.action.label;
+        };
+        chrome.runtime.sendMessage({ action: 'SIGN_IN_CHATGPT' });
+    },
+    usage: () => window.open('https://chatgpt.com/settings/usage', '_blank', 'noopener'),
     // The captions load as the video starts, so it gets a moment before the retry.
     play: (error, btn) => {
         btn.disabled = true;
@@ -2328,21 +2343,6 @@ function linkAsides(terms) {
     }
 }
 
-function updateAsides({ videoId, requestId, data }) {
-    const kept = _summaryCache[videoId];
-    if (!requestId || kept?.meta?.requestId !== requestId) return;
-    kept.text = data;
-    if (_asideRequest !== requestId) return;
-    const { terms } = readSummary(data);
-    linkAsides(terms);
-    _liveAsides?.setAsides(terms);
-}
-
-// Live asides: the same asides, coming up as their words are said (live-asides.js).
-const asidePrefs = () => ({ place: _panelPrefs.asidePlace, style: _panelPrefs.asideStyle, met: _panelPrefs.asideMet, pictures: _panelPrefs.asidePictures });
-
-function startLiveAsides({ panel, body, points, terms, videoId }) {
-    const keep = (name, value) => {
 // The check can also put right a name the captions misheard ("Quen" for Qwen).
 // The points and their order are the same, so only the words that changed are
 // drawn again, and an open point stays open.
@@ -2396,15 +2396,30 @@ function respellPanel(before, after) {
     }
 }
 
+function updateAsides({ videoId, requestId, data }) {
+    const kept = _summaryCache[videoId];
+    if (!requestId || kept?.meta?.requestId !== requestId) return;
+    const before = kept.text;
+    kept.text = data;
+    const renamed = respellClips(kept.meta.highlights, before, data);
+    if (_asideRequest !== requestId) return;
+    const { terms } = readSummary(data);
+    if (renamed) respellPanel(readSummary(before), readSummary(data));
+    linkAsides(terms);
+    _liveAsides?.setAsides(terms);
+}
+
+// Live asides: the same asides, coming up as their words are said (live-asides.js).
+const asidePrefs = () => ({ place: _panelPrefs.asidePlace, style: _panelPrefs.asideStyle, met: _panelPrefs.asideMet, pictures: _panelPrefs.asidePictures });
+
+function startLiveAsides({ panel, body, points, terms, videoId }) {
+    const keep = (name, value) => {
         writePanelPref(name, value);
         _liveAsides?.setPrefs(asidePrefs());
     };
-    const before = kept.text;
     _liveAsides = mountLiveAsides({
-    const renamed = respellClips(kept.meta.highlights, before, data);
         panel, body, points, prefs: asidePrefs(),
         isCurrent: () => videoId === getCurrentVideoId(),
-    if (renamed) respellPanel(readSummary(before), readSummary(data));
         onStyle: (style) => keep('asideStyle', style),
         onMet: () => keep('asideMet', true),
         onSettings: () => {

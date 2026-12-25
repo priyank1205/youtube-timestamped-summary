@@ -99,6 +99,8 @@ function manifestFileRefs(m) {
 const PAGE_REFS = /<(?:script|link|img)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']+)["']/gi;
 const IMPORTS = /\bfrom\s+['"](\.[^'"]+)['"]|\bimport\s*\(?\s*['"](\.[^'"]+)['"]/g;
 const GET_URL = /\bgetURL\(\s*['"]([^'"]+)['"]/g;
+// Files put into a page with chrome.scripting are named by plain strings.
+const INJECTED = /['"]((?:scripts|styles)\/[\w\/-]+\.(?:js|css))['"]/g;
 
 const reached = new Set();
 
@@ -139,6 +141,9 @@ function follow(path) {
         }
         for (const [, ref] of source.matchAll(GET_URL)) {
             need(path, ref, ROOT, 'refers to a missing file');
+        }
+        for (const [, ref] of source.matchAll(INJECTED)) {
+            need(path, ref, ROOT, 'injects a missing file');
         }
     }
 }

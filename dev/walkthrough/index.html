@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" dark><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>First run, on YouTube</title>
+<!-- The first run as it would happen on YouTube: a stand-in for the page, the real video and
+     the real panel and the shipped walkthrough (scripts/walkthrough/). Nothing connects. ?at=land|look|connect|ticket jumps ahead, &helper has
+     the Mac's helper already there, &theme=light. Serve the repo root. Not shipped. -->
+<link rel="stylesheet" href="../../styles/content.css"><link rel="stylesheet" href="../../styles/live-asides.css"><link rel="stylesheet" href="../../styles/skin-quiet.css"><link rel="stylesheet" href="../../styles/themes.css"><link rel="stylesheet" href="../../styles/ticket.css"><link rel="stylesheet" href="../../styles/walkthrough.css">
+<style>
+  * { box-sizing: border-box; } body { margin: 0; background: #0f0f0f; color: #f1f1f1; font: 14px/20px Roboto, system-ui, sans-serif; overflow-x: hidden; } html:not([dark]) body { background: #fff; color: #0f0f0f; }
+  header { display: flex; align-items: center; height: 56px; padding: 0 24px; } header i { width: 20px; height: 14px; border-block: 2px solid; position: relative; } header i::after { content: ''; position: absolute; left: 0; right: 0; top: 4px; height: 2px; background: currentColor; } header span { width: min(560px, 44vw); margin: auto; height: 40px; border: 1px solid rgba(128,128,128,.4); border-radius: 20px; padding: 9px 18px; opacity: .7; } header em { width: 32px; height: 32px; border-radius: 50%; background: #5b5f70; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 402px; gap: 24px; padding: 12px 24px 100px; max-width: 1750px; margin: auto; } #movie_player { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: #000; } #movie_player iframe { width: 100%; height: 100%; border: 0; display: block; }
+  h1 { margin: 14px 0 10px; font: 700 20px/28px Roboto, system-ui, sans-serif; } .by { display: flex; align-items: center; gap: 12px; } .by i { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #6b7a99, #2a3146); } .by b { display: block; font-size: 16px; font-weight: 600; } .by small { font-size: 12px; opacity: .65; }
+  #recs { display: grid; gap: 10px; margin-top: 18px; } #recs button { display: flex; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } #recs span:first-child { position: relative; flex: none; width: 168px; aspect-ratio: 16/9; border-radius: 9px; background: #222 center / cover; } #recs em { position: absolute; right: 5px; bottom: 5px; padding: 0 5px; border-radius: 4px; background: rgba(0,0,0,.8); color: #fff; font: 500 12px/18px Roboto, system-ui, sans-serif; } #recs b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; } #recs small { font-size: 12px; opacity: .65; }
+  .proto { position: fixed; left: 50%; bottom: 12px; translate: -50% 0; z-index: 9999; display: flex; gap: 2px; padding: 4px; border-radius: 22px; background: rgba(40,40,46,.95); color: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.4); } .proto button { height: 32px; padding: 0 13px; border: 0; border-radius: 16px; background: none; color: inherit; font: 500 13px system-ui, sans-serif; cursor: pointer; opacity: .8; white-space: nowrap; } .proto button:hover, .proto [aria-pressed=true] { background: rgba(255,255,255,.16); opacity: 1; }
+  @media (max-width: 1000px) { main { grid-template-columns: minmax(0, 1fr); padding: 0 12px 100px; } } @media (max-width: 560px) { main { padding: 0 0 100px; } main > div > :not(#movie_player):not(#secondary):not(#recs), #secondary, #recs { margin-left: 12px; margin-right: 12px; } #movie_player { border-radius: 0; } .proto .far { display: none; } }
+  @media (max-width: 1000px) { .wk-stage.low .wk-say { padding-bottom: 84px !important; } }
+</style></head><body>
+<header><i></i><span>Search</span><em></em></header>
+<main><div><div id="movie_player"><div id="yt"></div></div><h1 id="title"></h1><div class="by"><i></i><span><b id="who"></b><small id="seen"></small></span></div></div><div><div id="secondary"></div><div id="recs"></div></div></main>
+<div class="proto" role="group" aria-label="Prototype"><button data-go="">Start over</button><button data-go="look" class="far">Looks</button><button data-go="connect">Connect</button><button data-go="ticket">Ticket</button><button data-go="first" class="far">First own video</button><button id="helper" class="far">Helper already here</button><button id="mode" class="far">Light</button></div>
+<script>
+  // One file at a time, tried again if the preview server drops it.
+  (async () => {
+    const load = (src, left = 5) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); left ? setTimeout(() => load(src, left - 1).then(ok, no), 200) : no(Error(src)); }; document.body.append(s); });
+    for (const l of document.querySelectorAll('link[rel=stylesheet]')) if (!l.sheet) await new Promise((r) => { const again = l.cloneNode(); again.onload = again.onerror = r; l.replaceWith(again); });
+    for (const f of ['../live-asides-data.js', ...['moon', 'ticket', 'sound', 'sky', 'light', 'turn', 'looks', 'walk', 'connect'].map((f) => `../../scripts/walkthrough/${f}.js`), 'link.js', 'page.js', '../../scripts/short-version.js', '../../scripts/live-view.js', '../../scripts/video-color.js', '../../scripts/live-asides.js', '../../scripts/ui-builder.js', '../generating.js']) await load(f);
+    await boot(); load('https://www.youtube.com/iframe_api');
+  })();
+</script></body></html>

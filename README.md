@@ -238,13 +238,15 @@ If Chrome shows the error *"Manifest file is missing or unreadable"*, this is wh
 
 </details>
 
-**That's it — the extension is installed.** A short setup guide opens automatically on first install. Leave it open; that's Step 3.
+**That's it — the extension is installed.** A YouTube video opens by itself: a walkthrough of a few minutes that shows how it works and connects your AI. Finish it and you can skip Step 3.
 
 <br>
 
 ### Step 3 — Add an API key
 
 The extension does not include an AI model. You point it at a provider you have an account with, and your key stays on your machine.
+
+**Pay for ChatGPT?** You don't need a key. Choose **ChatGPT** in the walkthrough, or add **ChatGPT subscription** in settings and press **Continue with ChatGPT**. You sign in on OpenAI's own page, once, and summaries use your plan. Works with Go, Plus, Pro and Business, on any computer.
 
 | Provider | Free tier? | Where to get a key | Default model |
 |---|:---:|---|---|
@@ -255,8 +257,8 @@ The extension does not include an AI model. You point it at a provider you have 
 
 ⭐ **New here? Start with Gemini.** It is free, needs no card, and takes about a minute. Any provider that is not in the table is reached by adding a **custom provider** with its endpoint URL and your key — the setup is the same three fields for all of them.
 
-1. The setup guide opened itself on install. If you closed it, every route back leads to the same place: **click the extension's icon** in the toolbar, press **Add API key** in the panel, open the **⚙ gear icon** in the panel, or right-click the toolbar icon and choose **Options**. Until a key is saved, the toolbar icon carries a red **!**.
-2. Answer one question — *where should the writing come from?* — and take **Use the free one** unless you already hold an API key. (A ChatGPT Plus or Claude Pro subscription is not an API key; those are billed separately.) The guide shows you exactly what to click on Google's page before it sends you there.
+1. If you skipped the walkthrough, every route to the setup guide leads to the same place: **click the extension's icon** in the toolbar, press **Add API key** in the panel, open the **⚙ gear icon** in the panel, or right-click the toolbar icon and choose **Options**. Until a key is saved, the toolbar icon carries a red **!**.
+2. Answer one question — *where should the writing come from?* — and take **Use the free one** unless you already hold an API key. (A ChatGPT Plus or Claude Pro subscription is not an API key. To use one of those, see above for ChatGPT and below for Claude and Gemini.) The guide shows you exactly what to click on Google's page before it sends you there.
 3. Paste the key and press **Connect**. You don't have to say which provider it came from: the key's own shape identifies it, and the guide checks it with that provider before saving anything.
 4. Configure a second provider if you like. Once two or more are set up, a provider selector appears with an **Auto** option that tries each configured provider in turn if one fails.
 
@@ -266,19 +268,19 @@ The extension does not include an AI model. You point it at a provider you have 
 
 <p align="center"><sup>Two providers configured, with <strong>Auto</strong> falling back between them.</sup></p>
 
-#### Or use your Claude, ChatGPT or Gemini subscription (Mac)
+#### Or use your Claude or Gemini subscription (Mac)
 
 If you pay for Claude, ChatGPT or Google AI (Gemini), summaries can come out of that plan instead of API credits. The extension can't run programs itself, so a small helper does it: the browser starts it when needed, and it runs the **Claude Code**, **Codex** or **Gemini / Antigravity (`agy`)** command-line tool you're already signed into.
 
 1. Sign in to the tool you want to use: run `claude` and `/login` for Claude, sign in to the ChatGPT or Codex app for ChatGPT, or sign in to the Gemini app (or run `agy`) for Gemini.
-2. From the extension's folder, install the helper once (or rerun it after updating):
+2. The walkthrough gives you one line to paste in Terminal, and moves on by itself when it is done. You can also install the helper from the extension's folder (rerun it after updating):
 
    ```bash
    bash native-host/install.sh
    ```
 
-   It registers the helper with Arc, Chrome, Brave, Edge and the other Chromium browsers it finds. Running the store build too? Add its id: `bash native-host/install.sh <your-unpacked-id> <store-id>`. To remove it: `bash native-host/install.sh --uninstall`.
-3. In settings, add **Claude subscription**, **ChatGPT subscription** or **Gemini subscription**, click **Connect**, and allow the browser to talk to the helper.
+   It registers the helper with Arc, Dia, Chrome, Brave, Edge and the other Chromium browsers it finds. Running the store build too? Add its id: `bash native-host/install.sh <your-unpacked-id> <store-id>`. To remove it: `bash native-host/install.sh --uninstall`.
+3. In settings, add **Claude subscription**, **ChatGPT subscription** or **Gemini subscription**, click **Connect**. ChatGPT uses the helper when it is there, and OpenAI's sign-in when it isn't.
 
 Summaries count against your plan's usage limits, and are a little slower than an API key, since each one starts the tool. When a plan runs out, the panel says when it resets.
 
@@ -289,7 +291,7 @@ Summaries count against your plan's usage limits, and are a little slower than a
 1. Open any YouTube video that has captions.
 2. Find the **Timestamped Summary** panel at the top of the right-hand sidebar.
 3. Optionally set the detail level with the chip in the header.
-4. Click **Generate summary**. With Claude and Gemini, points appear as they are written, and you can click them straight away. ChatGPT sends the whole summary at the end. A multi-hour video takes longer, because it is summarised in parts. Press **Stop** to cancel.
+4. Click **Generate summary**. With Claude and Gemini, points appear as they are written, and you can click them straight away. ChatGPT does too when you signed in, and sends it whole at the end through the helper. A multi-hour video takes longer, because it is summarised in parts. Press **Stop** to cancel.
 5. **Click any timestamp** to jump the video there. Click a row's chevron to read the detail behind it.
 
 ### Watch the short version
@@ -398,7 +400,7 @@ Almost always a stale model id: a provider retired the model your settings named
 
 <br>
 
-Some browsers only give a newly allowed permission to parts of the extension that start afterwards. The extension restarts itself to pick it up, which closes its settings tab. Refresh the YouTube page and generate again. If the panel then says the browser hasn't connected your subscription, open settings and click **Connect** again, or quit and reopen the browser.
+You were on a version that asked for the helper permission later on, and some browsers only pass a new permission to parts of the extension that start afterwards. The extension restarts itself to pick it up, which closes its settings tab. Refresh the YouTube page and generate again. If the panel then says the browser hasn't connected your subscription, open settings and click **Connect** again, or quit and reopen the browser.
 
 </details>
 
@@ -600,7 +602,7 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 ## Privacy and data handling
 
 > [!NOTE]
-> **No backend, no account, no telemetry.** Nothing about your viewing is collected, and the project has no server to collect it with. The only network requests the extension makes are to YouTube (which you were already talking to), to the provider whose key you supplied, and to Wikipedia for pictures, which you can turn off.
+> **No backend, no account, no telemetry.** Nothing about your viewing is collected, and the project has no server to collect it with. The only network requests the extension makes are to YouTube (which you were already talking to), to the provider whose key you supplied (or OpenAI, if you signed in with ChatGPT), and to Wikipedia for pictures, which you can turn off.
 
 **What leaves your machine, and when**
 
@@ -612,7 +614,8 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 
 **What stays on your machine**
 
-- API keys, preferences and stats live in this browser's `storage.local`, restricted to the extension's own pages. The in-page panel cannot read it.
+- API keys, preferences and stats live in this browser's `storage.local`, restricted to the extension's own pages. The in-page panel cannot read it. If you signed in with ChatGPT, the token OpenAI gave this browser is kept there too. **Disconnect** cancels it at OpenAI and removes it.
+- The ticket from the walkthrough, with the name you typed, is kept there and goes nowhere.
 - Completed summaries stay in memory in the tab and disappear on refresh. Finished parts of an interrupted generation can be reused for retries in the same browser session.
 - Captured caption responses stay in the YouTube page's memory — at most four tracks, cleared on navigation, never persisted.
 - Copied diagnostics are stripped of keys, signed URLs and query strings before reaching the clipboard.
@@ -623,6 +626,8 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 |---|---|
 | `*://*.youtube.com/*` | Read the transcript and render the panel. This is the only site the extension runs on. |
 | `generativelanguage.googleapis.com`, `api.openai.com`, `api.anthropic.com` | Call the three built-in providers. Requests only go to the one you configured. |
+| `127.0.0.1` | Your own computer. OpenAI's sign-in hands its answer to an address there, and the extension reads it from the window's address bar. Nothing is listening on it and nothing is sent to it. |
+| `nativeMessaging` | Talk to the helper on your Mac, if you installed it |
 | `storage` | Keep your key and preferences, in a store closed to page contexts |
 | `scripting` | Read the transcript, title and description out of the page on request |
 | *Optional, per custom endpoint* | A custom provider is the one address the extension can't know in advance, so Chrome asks for access to **that host** when you save it — and hands the permission back when you delete it |
@@ -663,6 +668,7 @@ All checks use fixture captions and make **no YouTube or LLM requests**.
 |---|---|
 | `background/service-worker.js` | Provider calls, request lifecycle, anything touching API keys |
 | `scripts/` | Content scripts: extraction, caption fallback, panel rendering, validation |
+| `scripts/walkthrough/` | The first run on YouTube, loaded into its own tab only. `dev/walkthrough/` plays it without the extension |
 | `options/` | Settings page |
 | `styles/` | `content.css` (structure), `skin-quiet.css` (the panel's look, Refined), `themes.css` (the other five themes) and `live-asides.css` |
 | `tests/` | `node:test` suites plus the browser harness |

@@ -9,6 +9,32 @@ section under the new version number when you release.
 
 ## Unreleased
 
+### Added
+
+- **A first run you play, on YouTube itself.** Installing used to open a settings
+  page that asked for a key before showing what the key was for. Now it opens
+  NASA's Tour of the Moon with the summary already written. You press Generate,
+  land on a place, pick a look, choose who writes, and leave with a ticket: a
+  crater with your name on it. The first video you summarize yourself prints on
+  its stub. It has its own music, made as you go, with a button to turn it off.
+  Skip is always there, and **Replay the walkthrough** is in settings, under About.
+- **Sign in with ChatGPT.** A ChatGPT plan now connects with OpenAI's own sign-in
+  window: nothing to install, no key, on any computer. Summaries appear as they
+  are written. If the Mac helper and the Codex app are there, those are still used
+  first. **Disconnect** signs out at OpenAI too, and a used-up plan offers
+  **Manage usage**.
+- **Connecting Claude or Gemini takes one line.** The walkthrough gives you a line
+  for Terminal, listens, and moves on by itself when the apps answer. If one is
+  signed out or missing, it says which. The helper now also works in Dia, and no
+  longer needs Node.js if the ChatGPT app is installed.
+
+### Changed
+
+- **The extension asks for two more permissions when it is installed**: to talk to
+  the helper on your Mac, and to read `127.0.0.1`, the address on your own computer
+  where OpenAI hands back its sign-in. Asking for the first one later is what made
+  connecting a subscription fail or need a reload.
+
 ### Fixed
 
 - **Summaries start where the video does.** One could begin at 2:47 because the AI

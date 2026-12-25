@@ -3,6 +3,7 @@
 import { PROVIDERS, normalizeEndpoint, endpointOrigin, detectKeyProvider, modelLabel, configuredProviders, pickModel, isRetiredModel } from '../scripts/providers.js';
 import { densityFor } from '../scripts/constants.js';
 import { OpenAICompatibleClient } from '../scripts/openai-compatible-client.js';
+import { SIGNED_IN, signOut } from '../scripts/chatgpt-sign-in.js';
 
 // Reusable button-content markup
 const SAVE_ICON = '<svg viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>';
@@ -30,8 +31,6 @@ function escapeHtml(value) {
 // Banner icon paths
 const INFO_PATH = 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z';
 const CHECK_PATH = 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z';
-
-const RESUME_CONNECT = 'resumeConnect';
 
 document.addEventListener('DOMContentLoaded', async () => {
   const toast = document.getElementById('toast');
@@ -171,6 +170,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       || (modelId === p.defaultModel ? (p.defaultModelName || modelId) : modelId);
   }
 
+  const saveLabelFor = (p) => (p.canSignIn ? 'Continue with ChatGPT' : p.isLocal ? 'Connect' : 'Save');
+
   function getProviderFormHTML(p, inModal = false, savedModel = null) {
     const id = escapeHtml(p.id);
     const name = escapeHtml(p.name);
@@ -181,7 +182,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // save, remove and status paths below treat it like any other provider.
     const keyField = p.isLocal ? `
       <input type="hidden" id="${id}-api-key" value="connected">
-      <p class="local-note">Uses the ${escapeHtml(p.localAppName || p.cli || 'local')} app signed in on this computer. Nothing is billed as API credits.</p>
+      <p class="local-note">${p.canSignIn ? 'You sign in on OpenAI\'s own page, once.' : `Uses the ${escapeHtml(p.localAppName || p.cli || 'local')} app signed in on this computer.`} Nothing is billed as API credits.</p>
     ` : null;
     return `
       ${keyField ?? `<div class="input-group">
@@ -207,8 +208,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div class="key-hint" id="${id}-key-hint" hidden></div>
       <div class="action-row" ${inModal ? 'style="margin-top: 16px;"' : ''}>
         <button class="save-btn" id="save-${id}-key">
-          <span class="btn-content">${SAVE_ICON} ${p.isLocal ? 'Connect' : 'Save'}</span>
+          <span class="btn-content">${SAVE_ICON} ${saveLabelFor(p)}</span>
         </button>
+        ${p.canSignIn && !inModal ? `<button class="remove-btn" id="signin-${id}" hidden>Sign in instead</button>` : ''}
         ${!inModal ? `<button class="remove-btn" id="remove-${id}-key" hidden>${p.isCustom ? 'Remove key' : p.isLocal ? 'Disconnect' : 'Remove'}</button>` : ''}
         ${(p.isCustom && !inModal) ? `<button class="remove-btn delete-custom-btn" data-id="${id}">Delete provider</button>` : ''}
       </div>
@@ -289,6 +291,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       modelSelect: document.getElementById(`${p.id}-model`),
       saveBtn: document.getElementById(`save-${p.id}-key`),
       removeBtn: document.getElementById(`remove-${p.id}-key`),
+      signInBtn: document.getElementById(`signin-${p.id}`),
       status: document.getElementById(`${p.id}-status`),
       hint: document.getElementById(`${p.id}-key-hint`),
       helpToggle: document.getElementById(`${p.id}-help-toggle`),
@@ -321,6 +324,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     pe.saveBtn.addEventListener('click', () => handleSave(pe));
+    pe.signInBtn?.addEventListener('click', () => handleSave(pe, { signIn: true }));
     if (pe.removeBtn) {
       pe.removeBtn.addEventListener('click', () => handleRemove(pe));
     }
@@ -361,7 +365,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       sub.textContent = custom
         ? 'Point it at any OpenAI-compatible endpoint'
         : local
-          ? 'Connect through the helper on this computer'
+          ? 'Uses the plan you already pay for'
           : 'Enter API details below';
     }
   }
@@ -408,18 +412,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   let customProvidersList = [];
 
+  document.getElementById('replay-walkthrough')?.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ action: 'REPLAY_WALKTHROUGH' });
+  });
+
   // Initial load
 
-  // A subscription whose first Connect reloaded this page (see reloadToConnect).
-  // Read once, so a later reload never connects anything by surprise.
-  const resumeId = sessionStorage.getItem(RESUME_CONNECT);
-  sessionStorage.removeItem(RESUME_CONNECT);
-
   // Render default providers instantly for snappy UI
-  loadAndRenderProviders().then(() => {
-    if (resumeId) resumeConnect(resumeId);
-    else showLinkedCard();
-  });
+  loadAndRenderProviders().then(showLinkedCard);
 
   async function fetchAndPopulateModels(p, apiKey, savedModel) {
     p.modelSelect.disabled = true;
@@ -1294,18 +1294,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch { /* Chrome refuses to drop a permission it never granted. */ }
   }
 
-  // Subscriptions reach the helper through native messaging, an optional
-  // permission asked for when one is first connected.
-  function requestNativeMessaging() {
-    if (!chrome.permissions?.request) return Promise.resolve(true);
-    return new Promise((resolve) => {
-      chrome.permissions.request({ permissions: ['nativeMessaging'] }, (granted) => {
-        void chrome.runtime.lastError;
-        resolve(!!granted);
-      });
-    });
-  }
-
   // A connection problem stays on the card in the helper's own words; a toast
   // would vanish before anyone could act on it.
   function showLocalProblem(p, message) {
@@ -1321,17 +1309,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       p.subline.classList.remove('is-key');
     }
     showToast(`Couldn't connect ${p.name}`, true);
-  }
-
-  // Some browsers only switch the helper connection on for pages opened after
-  // the permission was granted, so the first Connect has to reload this page.
-  // The provider being connected is carried across, and connecting carries on
-  // by itself on the other side.
-  function reloadToConnect(p) {
-    p.saveBtn.disabled = true;
-    setBtn(p.saveBtn, SPINNER, 'Connecting...');
-    sessionStorage.setItem(RESUME_CONNECT, p.id);
-    location.reload();
   }
 
   // The panel's error card leads to the AI it is about: #ai=<id> to its card,
@@ -1353,33 +1330,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById(`card-${id}`)?.scrollIntoView({ block: 'center' });
   }
 
-  function resumeConnect(id) {
-    const p = Object.hasOwn(PROVIDERS, id) ? PROVIDERS[id] : null;
-    if (!p?.isLocal) return;
-    showPane('ai');
-    if (configured[id]) {
-      setCardOpen(providerElements[id], true);
-    } else {
-      providerSetupModal.hidden = false;
-      openProviderConfig(p);
-    }
-    handleSave(providerElements[id], { resumed: true });
+  // OpenAI's own window. Resolves with how it ended: { ok }, { closed } when the
+  // person closed it, or a message to show.
+  function signInWithChatGPT() {
+    return new Promise((resolve) => {
+      const heard = (message) => {
+        if (message?.action !== 'CHATGPT_SIGN_IN') return;
+        chrome.runtime.onMessage.removeListener(heard);
+        resolve(message);
+      };
+      chrome.runtime.onMessage.addListener(heard);
+      chrome.runtime.sendMessage({ action: 'SIGN_IN_CHATGPT' });
+    });
   }
 
-  async function handleSave(p, { resumed = false } = {}) {
-    const key = p.input.value.trim();
-    const saveLabel = p.isLocal ? 'Connect' : 'Save';
-    // Asked before any await, while the click still counts as the user's.
-    // A resumed connect has no click behind it, and was allowed before the reload.
-    if (p.isLocal && !resumed && !(await requestNativeMessaging())) {
-      showLocalProblem(p, 'The browser needs your permission to talk to the subscription helper. Click Connect and allow it.');
-      return;
-    }
-    if (p.isLocal && typeof chrome.runtime.connectNative !== 'function') {
-      if (!resumed) { reloadToConnect(p); return; }
-      showLocalProblem(p, 'The browser has not switched the connection on yet. Quit and reopen it, then click Connect again.');
-      return;
-    }
+  async function handleSave(p, { signIn = false } = {}) {
+    let key = p.input.value.trim();
+    const saveLabel = saveLabelFor(p);
     if (!key && !p.isCustom) {
       p.input.focus();
       flashInvalid(p.input);
@@ -1409,9 +1376,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     // reporting all of them as an invalid key sent people to regenerate a key
     // that was never the issue.
     // Custom providers with empty key shouldn't fail validation immediately if local
-    const result = p.isCustom && !key
+    let result = p.isCustom && !key
       ? { status: 'valid' }
-      : await p.client.validateKey(key, p.modelSelect?.value || p.defaultModel);
+      : signIn ? { status: 'invalid' }
+        : await p.client.validateKey(key, p.modelSelect?.value || p.defaultModel);
+
+    // No app on this computer to use, or the person would rather sign in.
+    if (p.canSignIn && !['valid', 'model_unavailable'].includes(result.status)) {
+      setBtn(p.saveBtn, SPINNER, 'Waiting for ChatGPT');
+      const ended = await signInWithChatGPT();
+      if (!ended.ok) {
+        p.saveBtn.disabled = false;
+        setBtn(p.saveBtn, SAVE_ICON, saveLabel);
+        if (ended.message) showLocalProblem(p, ended.message);
+        return;
+      }
+      key = SIGNED_IN;
+      result = { status: 'valid' };
+    }
 
     if (!p.isCustom && result.status !== 'valid' && result.status !== 'model_unavailable') {
       if (p.isLocal) {
@@ -1486,6 +1468,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function handleRemove(p) {
+    if (p.canSignIn && p.input.value === SIGNED_IN) {
+      signOut().then((told) => {
+        if (!told) showToast("Signed out here, but OpenAI didn't answer. You can remove the app in ChatGPT's settings too.", true);
+      });
+    }
     chrome.storage.local.remove([p.storageKey, `${p.id}_MODEL`], () => {
       configured[p.id] = false;
       resetVisibility(p.input);
@@ -1504,7 +1491,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (key) p.input.classList.add('secured');
       updateStatus(p.status, true);
       if (p.isLocal) {
-        p.hint.textContent = 'Connected through the helper on this computer';
+        p.hint.textContent = key === SIGNED_IN ? 'Signed in with ChatGPT' : 'Connected through the helper on this computer';
+        if (p.signInBtn) p.signInBtn.hidden = key === SIGNED_IN;
       } else if (key) {
         p.hint.textContent = `Saved ••••••••${String(key).slice(-4)}`;
       } else {
@@ -1528,11 +1516,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       mirrorModelOptions(p);
       setCardOpen(p, false);
     } else {
-      p.input.value = '';
+      p.input.value = p.isLocal ? 'connected' : '';
       p.input.classList.remove('secured');
       updateStatus(p.status, false, p.isLocal ? 'Not connected' : undefined);
       p.hint.hidden = true;
       if (p.removeBtn) p.removeBtn.hidden = true;
+      if (p.signInBtn) p.signInBtn.hidden = true;
       if (p.helpToggle) setAccordion(p, true);
       if (p.subline) {
         p.subline.textContent = p.description || '';
@@ -2384,7 +2373,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     //                the gear in the panel and Chrome's own Options menu without
     //                either of them having to know about the flow.
     (async () => {
-      if (['#settings', '#asides'].includes(location.hash) || /^#(ai|key)\b/.test(location.hash) || resumeId) return;
+      if (['#settings', '#asides'].includes(location.hash) || /^#(ai|key)\b/.test(location.hash)) return;
       if (location.hash === '#setup') { openSetup(); return; }
       const stored = await new Promise((r) => chrome.storage.local.get(null, r));
       if (!configuredProviders(stored).length) openSetup();

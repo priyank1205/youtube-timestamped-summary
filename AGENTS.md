@@ -116,7 +116,15 @@ and implements `callAPI` (returns `{ text, finishReason }`), `validateKey`,
 | Gemini API | `gemini-client.js` | Streams (`streamGenerateContent?alt=sse`). Thinking models get extra output budget, from the model's own `thinking` / `outputTokenLimit`. Default `gemini-flash-lite-latest`. |
 | OpenAI | `openai-compatible-client.js` | Also used for user-added custom endpoints (`CUSTOM_PROVIDERS`). |
 | Anthropic | `anthropic-client.js` | |
+| ChatGPT, signed in | `chatgpt-client.js` | When the stored credential is `signed_in`, talks to OpenAI directly on the person's ChatGPT plan (`chatgpt-sign-in.js`: OAuth with PKCE, signed ID token checked, refresh under a lock). Otherwise it is the row below. `/v1/responses` with `store: false`; only `response.completed` counts as whole. |
 | Claude / ChatGPT / Gemini subscription | `subscription-client.js` | No key. Talks over native messaging to the helper in `native-host/`, which runs the signed-in `claude`, `codex` or `agy` CLI. See below. |
+
+**Connecting** from inside YouTube is `background/connect.js`: the ChatGPT window
+(its answer is read from the `127.0.0.1` address the tab goes to; nothing listens
+there), the apps the helper finds, and keys. OpenAI's guide says to keep tokens out
+of browser storage; there is no server here, so they sit in `chrome.storage.local`
+beside the API keys, under the same rule. Its button must read "Continue with
+ChatGPT".
 
 Retries live in `callWithRetries` in the service worker. Busy-model errors
 (`provider_down`, usually a 503 "high demand") wait about 5, 12 and 25 seconds;
@@ -140,9 +148,31 @@ failed.
   `USER` set to find its Keychain sign-in, so the launcher sets it.
 - Each launch and each run's duration go to `bridge.log` in that folder: the
   first place to look when subscription summaries fail or are slow.
-- `nativeMessaging` is an optional permission, asked for when a subscription is
-  first connected. Some browsers enable `chrome.runtime.connectNative` only for
-  pages opened after that, hence the "reload this page" hint in settings.
+- `install.sh` also runs piped from the public repo (`curl … | bash -s <id>`), the
+  line the walkthrough shows. It then downloads `bridge.mjs` from `main`, so a
+  change to either only reaches new people once it is pushed.
+- `nativeMessaging` is a required permission. It used to be optional, and some
+  browsers enable `chrome.runtime.connectNative` only for pages opened after it is
+  granted, which made the first Connect fail or reload.
+
+## The walkthrough (first run)
+
+`background/walkthrough.js` opens NASA's Tour of the Moon on install (or from
+settings, About) and puts `scripts/walkthrough/` and its two stylesheets into that
+one tab with `chrome.scripting`. They are not in the manifest, so no other page
+loads them. The tab's id is in `chrome.storage.session` until it ends.
+
+- The summary is prewritten in `scripts/tour.js` and played through the ordinary
+  `PROGRESS_UPDATE` / `RENDER_TIMESTAMPS` messages. In that tab only, the panel is
+  told an AI is ready.
+- `start.js` is the only file that knows YouTube and the extension. `walk.js` runs
+  the scenes, `connect.js` the choice of AI, `sky.js` and `moon.js` draw, `sound.js`
+  plays, `ticket.js` is the ticket.
+- **A key is never typed into YouTube's page.** The field is `options/key.html`, a
+  page of the extension in a frame, web-accessible to youtube.com only.
+- `WALKTHROUGH` messages are answered for the tour's own tab and no other.
+- Play it without the extension at `dev/walkthrough/index.html` (`?at=look`,
+  `connect`, `ticket`, `first`; `&helper=1`, `&mac=0`, `&again`).
 
 ## Rules that must not break
 
@@ -180,6 +210,7 @@ failed.
 | What a failure says | `scripts/errors.js`. How each CLI words a used-up plan is `readUsageLimit` there |
 | Buttons on the error card | `action` in `errors.js`, `ERROR_ACTIONS` in `ui-builder.js`. `tests/errors.test.cjs` checks they agree |
 | Switching AI after a failure | `switchAi` in `errors.js`, `writerChoices` in the service worker, `buildWriterChoices` in `ui-builder.js` |
+| Starting at the first spoken line | `buildOpening` and `openingInstruction` in `constants.js`, `scripts/opening.js` |
 | The overview of a long video | `scripts/overview-writer.js`, `overviewInstruction` in `constants.js` |
 | The wait while a summary is made | `scripts/live-view.js` (panel), `scripts/draft-reader.js` (worker), "The wait" in `styles/content.css` |
 | The short version | `scripts/highlight-planner.js` (which moments), `scripts/short-version.js` (playing them) |
@@ -187,6 +218,7 @@ failed.
 | Panel UI | `scripts/ui-builder.js`, `styles/content.css` (structure), `styles/skin-quiet.css` (the look, which is also the Refined theme) |
 | Themes | `styles/themes.css`: colors and finish only, never layout. Adding one also means `PANEL_THEMES` in the service worker, `PANEL_LOOKS` in `ui-builder.js` and a card in `options/options.html`; `tests/themes.test.cjs` checks they agree |
 | Glow's color, Marker's pen | `scripts/video-color.js` (two hues from the thumbnail for Glow, the nearest of a few fixed pens for Marker; lightness is fixed in `themes.css` so contrast never depends on the video). A pen to choose from also goes in `MARKER_PENS` in the service worker and the pen row in `options/options.html` |
+| The walkthrough | See "The walkthrough" above. A look added to `PANEL_THEMES` also goes in `LOOKS` in `start.js` and `LOOK_LIGHTS` in `looks.js`; `tests/walkthrough.test.cjs` checks the first |
 | Settings page | `options/options.js`, `options/options.html` (styles are inline) |
 | Toolbar popup | `popup/` |
 | Release tooling | `tools/` |
@@ -210,7 +242,6 @@ failed.
 - The wait while a summary is made: `dev/generating.html` plays it at each AI's
   measured speed, beside the old one. `dev/preview.html?bare=start&who=claude`
   (or `gemini`, `chatgpt`, `long`, `fail`, `quick`) plays it on its own.
-| Starting at the first spoken line | `buildOpening` and `openingInstruction` in `constants.js`, `scripts/opening.js` |
 - The settings page renders statically from `options/options.html` (its
   `chrome.*` calls fail, but the layout and CSS can be checked).
 - Behaviour that needs the real extension (provider calls, native messaging,

@@ -5,6 +5,7 @@ import { LLMClient } from './llm-client.js';
 // Import constants + the prompt composer
 import CONSTANTS, { composeSummaryPrompt, outputBudgetFor } from './constants.js';
 import { apiError, codeForStatus, ERROR_CODES, replyError } from './errors.js';
+import { readEvents } from './event-stream.js';
 
 // Google's own words ("The model is overloaded", "Deadline expired", ...) travel
 // with the error, since they are what tell a busy model from a request that is
@@ -16,36 +17,6 @@ function geminiError(status, error) {
   const daily = status === 429 && quotas.some((id) => /PerDay/i.test(id));
   return replyError('Gemini', status, [error?.status, error?.message].filter(Boolean).join(': '),
     daily ? { limit: { allowance: 'daily', resets: 'at midnight Pacific time' } } : {});
-}
-
-// Server-sent events from streamGenerateContent?alt=sse: one JSON object per
-// `data:` line. A response without a readable body (a test double) is read
-// as a single JSON reply so the same loop handles both.
-async function* readEvents(response) {
-  if (!response.body?.getReader) {
-    const body = await response.json().catch(() => ({}));
-    for (const event of Array.isArray(body) ? body : [body]) yield event;
-    return;
-  }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  const parse = (line) => {
-    const data = line.startsWith('data:') ? line.slice(5).trim() : '';
-    if (!data || data === '[DONE]') return null;
-    try { return JSON.parse(data); } catch { return null; }
-  };
-  for (;;) {
-    const { value, done } = await reader.read();
-    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
-    const lines = buffer.split(/\r?\n/);
-    buffer = done ? '' : lines.pop();
-    for (const line of lines) {
-      const event = parse(line);
-      if (event) yield event;
-    }
-    if (done) return;
-  }
 }
 
 class GeminiClient extends LLMClient {

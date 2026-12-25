@@ -3157,13 +3157,24 @@
             <span class="bz-host">generativelanguage.googleapis.com</span>
             <span class="bz-host">api.openai.com</span>
             <span class="bz-host">api.anthropic.com</span>
+            <span class="bz-host">auth.openai.com</span>
+            <span class="bz-host">127.0.0.1</span>
           </div>
-          <p class="bz-hint">Adding your own endpoint asks Chrome for that one host, and removing it hands the access back. Remote endpoints must use https. Plain http is allowed only for localhost.</p>
+          <p class="bz-hint">The last two are only for signing in with ChatGPT: OpenAI hands its answer to an address on this computer, and the extension reads it there. Adding your own endpoint asks Chrome for that one host, and removing it hands the access back. Remote endpoints must use https. Plain http is allowed only for localhost.</p>
         </div>
 
         <div class="sec">
           <p class="bz-k">Captions</p>
           <p class="bz-para">When YouTube&rsquo;s transcript panel is unavailable, the extension reads the caption track the player already loaded for the video you are watching. Those responses stay in that page&rsquo;s memory (at most four tracks, cleared as soon as you navigate) and go nowhere except to your chosen AI, as the transcript.</p>
+        </div>
+
+        <div class="sec">
+          <p class="bz-k">The walkthrough</p>
+          <p class="bz-para">The first few minutes, on the Moon. It makes you a new ticket at the end.</p>
+          <button type="button" class="colophon-btn" id="replay-walkthrough" style="margin-top: 14px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.6 6.6 0 0 0 10.5 10.5z"/></svg>
+            Replay the walkthrough
+          </button>
         </div>
 
         <div class="colophon">

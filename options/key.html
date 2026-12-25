@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<title>Your key</title>
+<!-- One field, shown inside the walkthrough on YouTube. It is a page of the
+     extension, so YouTube's scripts can't read what is pasted here. -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: transparent; }
+  input {
+    width: 100%; height: 100%; padding: 0 14px;
+    border: 1px solid rgba(255, 255, 255, .24); border-radius: 12px; outline: 0;
+    background: rgba(255, 255, 255, .08); color: #fff; caret-color: #fff;
+    font: 15px/1 system-ui, -apple-system, sans-serif;
+    transition: border-color .2s, background .2s;
+  }
+  input::placeholder { color: rgba(255, 255, 255, .62); }
+  input:focus { border-color: #fff; background: rgba(255, 255, 255, .13); }
+  input:disabled { opacity: .7; }
+  input.bad { border-color: #ff8a80; }
+</style>
+</head>
+<body>
+<input type="password" id="key" placeholder="Paste your key" aria-label="API key" autocomplete="off" spellcheck="false">
+<script type="module" src="key.js"></script>
+</body>
+</html>

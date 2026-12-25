@@ -1,0 +1,258 @@
+.tk {
+  --w: 340px;
+  --h: 560px;
+  position: relative;
+  width: var(--w);
+  height: var(--h);
+  perspective: 1400px;
+  cursor: pointer;
+  font: 14px/20px system-ui, -apple-system, sans-serif;
+  color: #fff;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)) drop-shadow(0 30px 50px rgba(0,0,0,.65));
+}
+.tk * {
+  box-sizing: border-box;
+}
+.tk-turn {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+}
+.tk-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  overflow: hidden;
+  background: #0d0d10;
+  backface-visibility: hidden;
+  transform: rotateY(var(--flip, 0deg));
+  transition: transform .95s cubic-bezier(.3,1.25,.4,1);
+  -webkit-mask: radial-gradient(circle 10.5px at 0 440px, #0000 96%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 10.5px at 100% 440px, #0000 96%, #000) right / 51% 100% no-repeat;
+}
+.tk-back {
+  transform: rotateY(calc(var(--flip, 0deg) + 180deg));
+}
+.tk-moon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 340px;
+  height: auto;
+  display: block;
+}
+.tk-front .tk-moon {
+  -webkit-mask: linear-gradient(#000 66%, #0000);
+}
+.tk-back .tk-moon {
+  top: -4px;
+}
+/* where you stood */
+.tk-spot {
+  position: absolute;
+  left: 50%;
+  top: 148px;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border-radius: 50%;
+  background: #fffaf0;
+  box-shadow: 0 0 0 4px rgba(8,8,14,.55), 0 0 0 5.5px #fffaf0, 0 0 24px 8px rgba(255,248,230,.4);
+}
+.tk-spot::after {
+  content: '';
+  position: absolute;
+  inset: -5.5px;
+  border-radius: 50%;
+  border: 1.5px solid #fffaf0;
+  animation: tk-ping 3.2s 1s infinite cubic-bezier(.2,.7,.3,1);
+  opacity: 0;
+}
+@keyframes tk-ping {
+  0% {
+    transform: scale(1);
+    opacity: .9;
+  }
+  60%,
+  100% {
+    transform: scale(4.4);
+    opacity: 0;
+  }
+}
+.tk-text {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 303px;
+}
+.tk-name {
+  display: block;
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 650;
+  letter-spacing: -.028em;
+  text-wrap: balance;
+  padding-bottom: 2px;
+  background: linear-gradient(100deg, var(--f0, #fbf7ee), var(--f1, #cfd8ea) 18%, var(--f2, #b7c4ff) 32%, var(--f3,
+    #efc7dc) 46%, var(--f4, #ffe7bd) 60%, var(--f5, #fbf7ee) 74%, var(--f1, #cfd8ea)) var(--fx, 50%) 0 / 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.tk-name.small {
+  font-size: 26px;
+  line-height: 30px;
+}
+.tk-where {
+  display: block;
+  white-space: nowrap;
+  margin-top: 3px;
+  color: rgba(255,255,255,.62);
+  font-variant-numeric: tabular-nums;
+}
+.tk-text dl {
+  display: flex;
+  gap: 34px;
+  margin: 15px 0 0;
+}
+.tk-text dt {
+  color: rgba(255,255,255,.62);
+  font-size: 13px;
+  line-height: 18px;
+}
+.tk-text dd {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tk-back .tk-text {
+  top: 348px;
+}
+.tk-stub {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 440px;
+  bottom: 0;
+  padding: 0 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+}
+.tk-stub::before {
+  content: '';
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  top: -1px;
+  height: 2px;
+  background: radial-gradient(circle, rgba(255,255,255,.36) 1px, #0000 1.3px) 0 0 / 8px 2px;
+}
+.tk-stub b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.tk-stub span {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  color: rgba(255,255,255,.62);
+}
+.tk-printed b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 30px;
+  margin-top: 10px;
+}
+.tk-bars i {
+  width: 2.6px;
+  border-radius: 1.3px;
+  background: linear-gradient(100deg, var(--f1, #cfd8ea), var(--f2, #b7c4ff), var(--f3, #efc7dc), var(--f4, #ffe7bd))
+    var(--fx, 50%) 0 / 300px 100%;
+}
+/* your crater arrives */
+.tk-spot {
+  transition: opacity .4s, scale .4s;
+}
+.named .tk-spot {
+  opacity: 0;
+  scale: .2;
+}
+.tk-rock {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.tk-rock::before {
+  content: '';
+  position: absolute;
+  left: -1.5px;
+  bottom: 0;
+  width: 3px;
+  height: 150px;
+  border-radius: 2px;
+  background: linear-gradient(#fff0, #ffd9a8 70%, #fff);
+}
+.tk-rock::after {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 22px 8px #ffcf94;
+}
+.tk-flash {
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  margin: -210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 6%, #fff2dc 14%, rgba(255,214,160,.45) 30%, #0000 66%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+/* light on the surface, and the foil edge */
+.tk-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(420px circle at var(--fx, 50%) var(--fy, 30%), rgba(190,200,255,.13),
+    rgba(255,220,235,.05) 40%, #0000 70%);
+}
+.tk-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 26px;
+  padding: 1.25px;
+  pointer-events: none;
+  background: conic-gradient(from var(--fa, 0deg), rgba(255,255,255,.16), var(--f0, #fbf7ee), var(--f2, #b7c4ff),
+    rgba(255,255,255,.1), rgba(255,255,255,.1), var(--f3, #efc7dc), var(--f4, #ffe7bd), rgba(255,255,255,.16));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: .75;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tk-spot::after {
+    animation: none;
+  }
+  .tk-face {
+    transition: none;
+  }
+}
