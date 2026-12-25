@@ -16,7 +16,9 @@ video when clicked.
 - Plain ES modules, no framework, no build step, no TypeScript, no runtime
   dependencies. What is in the repo is what the browser loads.
 - Node 20+ is only needed for the tests and tooling.
-- Runs in Chrome and other Chromium browsers. The owner uses **Arc** day to
+- **Desktop only.** It is not meant for phones: don't build phone layouts or test at
+  phone sizes. Check small desktop windows instead.
+- Runs in Chrome and other Chromium browsers. The owner uses **Dia** day to
   day, where it is loaded unpacked from this folder.
 
 ## How a summary is made
@@ -34,8 +36,9 @@ video when clicked.
    title and description from the player; a summary goes ahead without them if
    that fails.
 3. **Service worker** (`background/service-worker.js`) owns everything with a
-   key. `START_ANALYSIS` from the panel → pick the provider (`SELECTED_MODEL`,
-   or `auto` = every configured provider in order) → fetch the transcript →
+   key. `START_ANALYSIS` from the panel → put the AIs in order (`writersInOrder`:
+   `SELECTED_MODEL` first, then `AI_ORDER`, then the rest; `inOrder` in `providers.js`)
+   and ask them one after another until one writes → fetch the transcript →
    plan windows → call the provider → validate → send the result back.
    Progress goes to the panel as `PROGRESS_UPDATE` messages, which also re-arm
    the panel's 120-second "no progress" timeout. Two phases feed the live view
@@ -141,8 +144,8 @@ failed.
   the port kills the CLI.
 - `install.sh` copies it to `~/Library/Application Support/TimestampedSummary/`,
   records the absolute paths of `node`, `claude`, `codex` and `agy`, and registers host
-  `com.timestamped_summary.bridge` with every Chromium browser it finds (Arc's
-  folder is `Arc/User Data/NativeMessagingHosts`). The allowed extension ID is
+  `com.timestamped_summary.bridge` with every Chromium browser it finds (Dia's
+  folder is `Dia/User Data/NativeMessagingHosts`). The allowed extension ID is
   the unpacked ID of the folder it runs from.
 - The browser starts the helper with a bare environment. Claude Code needs
   `USER` set to find its Keychain sign-in, so the launcher sets it.
@@ -178,7 +181,8 @@ loads them. The tab's id is in `chrome.storage.session` until it ends.
 
 - **API keys never reach a content script.** `chrome.storage.local` is set to
   `TRUSTED_CONTEXTS`; the panel only ever learns display preferences and one
-  boolean saying whether a provider is configured. The one exception: when an AI
+  boolean saying whether a provider is configured. When none is, that comes with the
+  ways to connect one (`connectChoices` in `connect.js`), the same for everyone. The one exception: when an AI
   fails, the failure carries the names and ids of the AIs that are set
   up (`writerChoices`), so the panel can offer them. The panel sends back an id,
   and the worker accepts it only if that AI is set up.
@@ -206,9 +210,10 @@ loads them. The tab's id is in `chrome.storage.session` until it ends.
 | Correcting misheard names | `scripts/name-corrections.js`: `nameCorrector` for names in the title or description (`buildVideoDetails` in `constants.js`), `respeller` for the rest (`aside-checker.js`) |
 | What an aside says, and where it is underlined | `buildTermsDirective` in `constants.js`, `scripts/aside-checker.js`, `linkAsides` in `ui-builder.js` |
 | Pictures in asides | Finding them: `scripts/aside-pictures.js`. Choosing: `asideInstruction` in `aside-checker.js`. Drawing: `drawAsidePicture` in `live-asides.js`, used by both kinds of aside. The switch is `ASIDE_PICTURES` |
-| Live asides: when one is up, on the video, in the panel | `scripts/live-asides.js`, `styles/live-asides.css`. Choices are `ASIDE_PLACE`, `ASIDE_STYLE` and `ASIDE_OFF`, listed in the service worker and `options/options.html`; `tests/themes.test.cjs` checks they agree |
+| Live asides: when one is up, on the video, in the panel | `scripts/live-asides.js`, `styles/live-asides.css`. Choices are `ASIDE_PLACE`, `ASIDE_STYLE` and `ASIDE_OFF`, listed in the service worker and `options/choices.js`; `tests/themes.test.cjs` checks they agree |
 | What a failure says | `scripts/errors.js`. How each CLI words a used-up plan is `readUsageLimit` there |
 | Buttons on the error card | `action` in `errors.js`, `ERROR_ACTIONS` in `ui-builder.js`. `tests/errors.test.cjs` checks they agree |
+| Who steps in, and what stands in an AI's way | `writersInOrder` and `noteTrouble` in the service worker, `scripts/ai-trouble.js` (kept as `AI_TROUBLE`; one used up until a time is asked last until then) |
 | Switching AI after a failure | `switchAi` in `errors.js`, `writerChoices` in the service worker, `buildWriterChoices` in `ui-builder.js` |
 | Starting at the first spoken line | `buildOpening` and `openingInstruction` in `constants.js`, `scripts/opening.js` |
 | The overview of a long video | `scripts/overview-writer.js`, `overviewInstruction` in `constants.js` |
@@ -216,12 +221,35 @@ loads them. The tab's id is in `chrome.storage.session` until it ends.
 | The short version | `scripts/highlight-planner.js` (which moments), `scripts/short-version.js` (playing them) |
 | Add a provider | a client in `scripts/`, an entry in `PROVIDERS`, its API domain in `host_permissions` |
 | Panel UI | `scripts/ui-builder.js`, `styles/content.css` (structure), `styles/skin-quiet.css` (the look, which is also the Refined theme) |
-| Themes | `styles/themes.css`: colors and finish only, never layout. Adding one also means `PANEL_THEMES` in the service worker, `PANEL_LOOKS` in `ui-builder.js` and a card in `options/options.html`; `tests/themes.test.cjs` checks they agree |
-| Glow's color, Marker's pen | `scripts/video-color.js` (two hues from the thumbnail for Glow, the nearest of a few fixed pens for Marker; lightness is fixed in `themes.css` so contrast never depends on the video). A pen to choose from also goes in `MARKER_PENS` in the service worker and the pen row in `options/options.html` |
+| Themes | `styles/themes.css`: colors and finish only, never layout. Adding one also means `PANEL_THEMES` in the service worker, `PANEL_LOOKS` in `ui-builder.js`, `LOOKS` in `options/choices.js` and a light in `LOOK_LIGHTS` in `scripts/walkthrough/looks.js`; `tests/themes.test.cjs` checks they agree |
+| Glow's color, Marker's pen | `scripts/video-color.js` (two hues from the thumbnail for Glow, the nearest of a few fixed pens for Marker; lightness is fixed in `themes.css` so contrast never depends on the video). A pen to choose from also goes in `MARKER_PENS` in the service worker and `PENS` in `options/choices.js` |
 | The walkthrough | See "The walkthrough" above. A look added to `PANEL_THEMES` also goes in `LOOKS` in `start.js` and `LOOK_LIGHTS` in `looks.js`; `tests/walkthrough.test.cjs` checks the first |
-| Settings page | `options/options.js`, `options/options.html` (styles are inline) |
-| Toolbar popup | `popup/` |
+| Settings page | See "The settings page" below |
+| Toolbar popup | `popup/popup.js`, on settings' own `state.js`, `ais.js` and `shared.js`. It opens with a picture of the Moon kept in `localStorage` (`moon.js`, put back by `early.js` before the first paint) and only draws the real one when the look or the count is different |
+| The panel with no AI connected | `buildFirstState` in `ui-builder.js`, `connectChoices` in `background/connect.js`, `.yt-first` in the styles. The popup offers the same choices |
 | Release tooling | `tools/` |
+
+## The settings page
+
+`options/` is one scene with a card on the left and a dock of five pages. The panel
+and the Moon in it are the real ones (`ui-builder.js`, `scripts/walkthrough/sky.js`),
+so a change to those shows here too.
+
+- `options.js` starts it, routes the address and listens to storage. `early.js` runs
+  first: the theme, and answers for the panel in the scene, which would otherwise ask
+  the worker.
+- `choices.js` (what can be picked), `state.js`, `ais.js` and `stats.js` hold the data
+  and draw nothing. `ais.js` is the only one that connects, orders and disconnects.
+- `shared.js` is what the toolbar popup uses too: the dial, the switch, the menu, the
+  AIs' icons and troubles. It touches nothing on the page it is loaded into.
+- `stage.js` is the scene and its camera, `lamps.js` the lights for the summaries,
+  `dock.js` the dock and the card, `controls.js` the controls, `pages.js` four of the
+  pages and `your-ai.js` the fifth, with every step of connecting.
+- Links into it: `#summary`, `#asides`, `#ai`, `#time`, `#about`, `#ai=<id>`,
+  `#key=<id>` (`#key` alone for any key), `#connect=<id>` for the first step of
+  connecting one, and the older `#setup` and `#settings`.
+- Light means the whole scene is light. Anything drawn on the Moon belongs to its
+  surface, never a pattern over it.
 
 ## Checking your work
 
@@ -242,8 +270,11 @@ loads them. The tab's id is in `chrome.storage.session` until it ends.
 - The wait while a summary is made: `dev/generating.html` plays it at each AI's
   measured speed, beside the old one. `dev/preview.html?bare=start&who=claude`
   (or `gemini`, `chatgpt`, `long`, `fail`, `quick`) plays it on its own.
-- The settings page renders statically from `options/options.html` (its
-  `chrome.*` calls fail, but the layout and CSS can be checked).
+- The settings page: `dev/options.html` runs the real files with stand-ins for the
+  extension APIs. `?state=empty` or `broken`, `&mac=0`, `&count=9200`, and `#ai` or
+  another page. Check it in light and dark, and in a window 720 wide.
+- The popup in every state, beside the panel with no AI connected: `dev/popup.html`
+  (`?state=used`, `empty`, `new`, `broken` or `stuck` for one on its own).
 - Behaviour that needs the real extension (provider calls, native messaging,
   permissions) can't be driven from an agent's browser. Say what you could not
   verify, and ask the owner to reload the extension and try it.
@@ -257,7 +288,7 @@ loads them. The tab's id is in `chrome.storage.session` until it ends.
 Work through this before calling the work done:
 
 1. **`npm run check` passes**, with tests for the new behaviour.
-2. **Check it where you can** (preview page, static settings page, a driver for
+2. **Check it where you can** (preview page, `dev/options.html`, a driver for
    the helper), and state plainly what needs the owner's own browser.
 3. **`CHANGELOG.md`:** add the change under **Unreleased**, in the existing
    voice: bold one-line summary, then what changed for the user and why.
@@ -276,7 +307,7 @@ Work through this before calling the work done:
    `bash native-host/install.sh`. The browser runs the installed copy, not the
    repo's.
 8. **Changed the manifest?** Run `npm run test:manifest`, and remind the owner
-   to reload the extension in `arc://extensions` and refresh open YouTube tabs.
+   to reload the extension in Dia (`chrome://extensions`) and refresh open YouTube tabs.
 9. **Commit only when asked.** Commits end with the co-author line your
    harness gives you. The owner has asked for direct commits to `main` before;
    ask if unsure.

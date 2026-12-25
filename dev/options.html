@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<!-- The settings page without the extension: the real options/ files, with a stand-in for the browser's
+     extension APIs. Nothing is saved and no AI is asked.
+       ?state=used     three AIs and some use (the usual)
+       ?state=empty    a new person: no AI, nothing counted
+       ?state=broken   one of each problem: signed out, used up, refused, not allowed
+       &mac=0          a computer without the helper      &skin=glow  &count=9200
+     Add #summary, #asides, #ai, #time or #about for a page. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Settings, without the extension</title></head>
+<body>
+<script src="/dev/stand-in.js"></script>
+<script>
+  fetch('/options/options.html').then((r) => r.text()).then((html) => {
+    // Kept across document.open(): the same window, so the same stand-ins.
+    document.open(); document.write(html.replace('<head>', '<head><base href="/options/">')); document.close();
+  });
+</script>
+</body>
+</html>

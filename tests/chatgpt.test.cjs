@@ -247,3 +247,49 @@ test('closing the window is not an error', async () => {
   assert.deepEqual(sent.find(([to]) => to === 7)[1], { action: 'CHATGPT_SIGN_IN', ok: false, closed: true });
   assert.equal('CHATGPT_SIGN_IN_PENDING' in session, false);
 });
+
+test('a sign-in the popup started brings the popup back, and says what went wrong', async (t) => {
+  const { openChatGPTSignIn, onSignInTabUpdated, onSignInTabRemoved, PROBLEM_KEY } = await load('../background/connect.js');
+  const shown = [], opened = [];
+  chrome.windows.getLastFocused = async () => ({ id: 3, left: 0, top: 0, width: 1200, height: 800 });
+  chrome.windows.update = async () => {};
+  chrome.action = { openPopup: async (o) => { shown.push(o.windowId); } };
+  chrome.runtime.getURL = (p) => p;
+  chrome.tabs.create = async ({ url }) => { opened.push(url); };
+  t.after(() => { delete chrome.action; delete chrome.tabs.create; });
+  t.mock.method(console, 'warn', () => {});
+
+  const fail = async () => {
+    await openChatGPTSignIn(undefined, { fromPopup: true });
+    const { attempt } = session.CHATGPT_SIGN_IN_PENDING;
+    openai.token = async () => { throw new TypeError('Failed to fetch'); };
+    await onSignInTabUpdated(50, `${attempt.redirectUri}?code=c&client_id=oaiapp_1&state=${attempt.state}`);
+  };
+  await fail();
+  assert.deepEqual(shown, [3]);
+  assert.match(session[PROBLEM_KEY], /reached|finish/);
+  assert.equal(local.CHATGPT_SUBSCRIPTION, undefined);
+
+  // A browser that won't open it shows settings instead.
+  chrome.action.openPopup = async () => { throw new Error('No popup'); };
+  await fail();
+  assert.deepEqual(opened, ['options/options.html#ai']);
+
+  // Closing the window is giving up, which needs no answer.
+  await openChatGPTSignIn(undefined, { fromPopup: true });
+  await onSignInTabRemoved(50);
+  assert.equal(opened.length, 1);
+});
+
+test('without the helper, Claude and Gemini are offered with a key', async (t) => {
+  const { connectChoices } = await load('../background/connect.js');
+  t.after(() => { delete chrome.runtime.getPlatformInfo; });
+  chrome.runtime.id = 'x';
+  for (const [os, words] of [['mac', /plan/], ['win', /key/]]) {
+    chrome.runtime.getPlatformInfo = async () => ({ os });
+    const [chatgpt, claude, gemini] = await connectChoices();
+    assert.equal(chatgpt.name, 'Continue with ChatGPT');
+    assert.match(claude.note, words);
+    assert.match(gemini.note, words);
+  }
+});

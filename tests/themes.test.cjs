@@ -11,11 +11,13 @@ const vm = require('node:vm');
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const names = (text) => [...text.matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort();
 const unique = (list) => [...new Set(list)].sort();
+const choices = () => import(path.join(__dirname, '../options/choices.js'));
+const offered = (list) => unique(list.map(([key]) => key));
 
-test('every theme is known to the worker, the panel, settings and the stylesheet', () => {
+test('every theme is known to the worker, the panel, settings and the stylesheet', async () => {
   const worker = names(read('background/service-worker.js').match(/const PANEL_THEMES = \[([^\]]+)\]/)[1]);
   const panel = names(read('scripts/ui-builder.js').match(/const PANEL_LOOKS = \[([^\]]+)\]/)[1]);
-  const settings = unique([...read('options/options.html').matchAll(/data-skin="([a-z]+)"/g)].map((m) => m[1]));
+  const settings = offered((await choices()).LOOKS);
   const css = read('styles/themes.css');
   const styled = unique([...css.matchAll(/\[data-look=([a-z]+)\]/g)].map((m) => m[1]));
 
@@ -60,9 +62,9 @@ test('a black and white picture gives a nearly grey panel, not an error', () => 
   }
 });
 
-test('every pen is known to the worker, settings, the picker and the stylesheet', () => {
+test('every pen is known to the worker, settings, the picker and the stylesheet', async () => {
   const worker = names(read('background/service-worker.js').match(/const MARKER_PENS = \[([^\]]+)\]/)[1]);
-  const settings = unique([...read('options/options.html').matchAll(/data-pen="([a-z]+)"/g)].map((m) => m[1]));
+  const settings = offered((await choices()).PENS);
   const styled = unique(['yellow', ...[...read('styles/themes.css').matchAll(/\[data-pen=([a-z]+)\]/g)].map((m) => m[1])]);
   const matched = unique(Object.keys(vm.runInContext('MARKER_PEN_HUES', sandbox)));
   assert.deepEqual(settings, worker);
@@ -71,12 +73,11 @@ test('every pen is known to the worker, settings, the picker and the stylesheet'
   assert.deepEqual(worker, unique([...matched.filter((pen) => pen !== 'sky'), 'video']));
 });
 
-test('the choices for live asides are known to the worker and settings', () => {
+test('the choices for live asides are known to the worker and settings', async () => {
   const worker = read('background/service-worker.js');
-  const html = read('options/options.html');
-  const offered = (attribute) => unique([...html.matchAll(new RegExp(`data-${attribute}="([a-z]+)"`, 'g'))].map((m) => m[1]));
-  assert.deepEqual(offered('place'), names(worker.match(/const ASIDE_PLACES = \[([^\]]+)\]/)[1]));
-  assert.deepEqual(offered('style'), names(worker.match(/const ASIDE_STYLES = \[([^\]]+)\]/)[1]));
+  const { PLACES, STYLES } = await choices();
+  assert.deepEqual(offered(PLACES), names(worker.match(/const ASIDE_PLACES = \[([^\]]+)\]/)[1]));
+  assert.deepEqual(offered(STYLES), names(worker.match(/const ASIDE_STYLES = \[([^\]]+)\]/)[1]));
 });
 
 test('Marker picks up the pen nearest the video, and yellow for a grey one', () => {

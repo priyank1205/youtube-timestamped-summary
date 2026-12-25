@@ -396,6 +396,24 @@
   outline-offset: 2px;
 }
 
+/* Before an AI is connected: the same round chips, one for each way to connect. */
+.yt-timestamps-container.yt-skin-quiet .yt-first-title {
+  color: var(--q-text-1);
+}
+
+.yt-timestamps-container.yt-skin-quiet :is(.yt-first-lead, .yt-first-key, .yt-first .yt-writer-name small) {
+  color: var(--q-text-2);
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-first-key:hover {
+  color: var(--q-text-1);
+}
+
+.yt-timestamps-container.yt-skin-quiet .yt-first-key:focus-visible {
+  outline: 2px solid var(--q-focus);
+  outline-offset: 0;
+}
+
 /* --- Summary list ------------------------------------------------------------ */
 
 .yt-timestamps-container.yt-skin-quiet .yt-timestamps-list {

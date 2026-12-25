@@ -1,0 +1,591 @@
+/* options/dock.css: the dock, and how the card and the panel float on the scene. */
+@property --key {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #4dc7ff;
+}
+@property --fil {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #5742ff;
+}
+@property --d1 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+@property --d2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000;
+}
+.moon {
+  background: var(--night) center/cover;
+}
+:root:not([dark]) .moon {
+  background: var(--noon) center/cover, linear-gradient(var(--s1), var(--s2)) !important;
+  box-shadow: inset 0 0 0 .5px rgba(20,30,60,.14) !important;
+}
+html {
+  transition: --key .7s, --fil .7s, --d1 .9s, --d2 .9s;
+  min-width: 700px;
+}
+/* five small objects, all lit from the same side by the look's own light */
+.ob {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  font-size: var(--o);
+  line-height: 1;
+}
+.ob i,
+.ob u,
+.ob s,
+.ob b {
+  display: block;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+.ob-summary i {
+  width: .94em;
+  height: .94em;
+  border-radius: 50%;
+  box-shadow: 0 0 .42em color-mix(in srgb, var(--key) 34%, transparent);
+  transition: transform .8s var(--ease);
+}
+.ob-asides i {
+  position: relative;
+  width: 1.04em;
+  height: .7em;
+  border-radius: .15em;
+  overflow: hidden;
+  background: radial-gradient(circle at 26% 132%, color-mix(in srgb, var(--key) 62%, #20242e) 0 46%, color-mix(in srgb,
+    var(--key) 90%, #fff) 49.500%, transparent 51%), linear-gradient(#17181e, #08080b);
+  box-shadow: inset 0 0 0 max(.7px, .018em) rgba(255,255,255,.26), 0 .05em .18em rgba(0,0,0,.35);
+}
+.ob-asides u {
+  position: absolute;
+  right: .09em;
+  top: .09em;
+  width: .36em;
+  height: .17em;
+  border-radius: .09em;
+  background: #fff;
+  transition: transform .5s var(--ease), opacity .3s;
+}
+.ob-asides.off u {
+  transform: scale(0);
+  opacity: 0;
+}
+.ob-asides.off i {
+  filter: saturate(.15) brightness(.75);
+}
+.ob-ai i {
+  width: .8em;
+  height: .8em;
+  border-radius: 50%;
+  background: #050507;
+  box-shadow: 0 0 .02em .03em #fff, 0 0 .12em .03em rgba(255,255,255,.75), 0 0 .42em .06em color-mix(in srgb, var(--key)
+    45%, rgba(200,215,255,.5));
+  transition: box-shadow .5s;
+}
+.ob-ai b {
+  position: absolute;
+  width: .4em;
+  height: .4em;
+  color: #fff;
+}
+.ob-ai b svg {
+  width: 100%;
+  height: 100%;
+}
+.ob-ai.off i {
+  box-shadow: 0 0 0 .03em rgba(150,150,165,.5);
+}
+.ob-time i {
+  position: relative;
+  width: .7em;
+  height: .96em;
+  padding-top: .73em;
+  border-radius: .11em;
+  rotate: 7deg;
+  overflow: hidden;
+  background: linear-gradient(transparent 38%, #1a1b21 66%), var(--pic, none) 50% 0/118% auto no-repeat, #1a1b21;
+  mask: radial-gradient(circle at 0 67%, transparent .065em, #000 .075em), radial-gradient(circle at 100% 67%,
+    transparent .065em, #000 .075em);
+  mask-composite: intersect;
+  box-shadow: inset 0 0 0 max(.7px, .018em) rgba(255,255,255,.3);
+  transition: rotate .6s var(--ease), translate .6s var(--ease);
+}
+.ob-time u {
+  position: absolute;
+  left: .1em;
+  right: .1em;
+  top: .635em;
+  border-top: max(.8px, .025em) dotted rgba(255,255,255,.6);
+}
+.ob-time s {
+  height: .045em;
+  margin: 0 .24em .05em .1em;
+  border-radius: 1em;
+  background: var(--key);
+}
+.ob-time s:last-child {
+  margin-right: .34em;
+  opacity: .5;
+}
+.ob-about i {
+  display: grid;
+  align-content: center;
+  gap: .095em;
+  width: .84em;
+  height: .84em;
+  padding: 0 .2em;
+  border-radius: .22em;
+  background: linear-gradient(150deg, #5a5d69, #22232a 62%);
+  box-shadow: inset 0 0 0 max(.7px, .018em) rgba(255,255,255,.22), inset .02em .03em 0 rgba(255,255,255,.22), 0 .05em
+    .18em rgba(0,0,0,.35);
+}
+.ob-about s {
+  height: .065em;
+  border-radius: 1em;
+  background: linear-gradient(90deg, #fff, rgba(255,255,255,.55));
+  transform-origin: 0 0;
+}
+.ob-about s:nth-child(2) {
+  width: 80%;
+}
+/* each one answers when you point at it */
+#nav button:hover .ob-summary i {
+  transform: rotate(-24deg);
+}
+#nav button:hover .ob-asides:not(.off) u {
+  animation: chip .7s var(--ease);
+}
+@keyframes chip {
+  0% {
+    transform: translateX(40%) scale(.3);
+    opacity: 0;
+  }
+}
+#nav button:hover .ob-ai:not(.off) i {
+  box-shadow: 0 0 .02em .035em #fff, 0 0 .2em .05em rgba(255,255,255,.85), 0 0 .62em .12em color-mix(in srgb, var(--key)
+    55%, rgba(200,215,255,.6));
+}
+#nav button:hover .ob-stats svg {
+  rotate: -24deg;
+}
+button:hover > .stub i {
+  rotate: -3deg;
+  translate: 0 -.05em;
+}
+#nav button:hover .ob-about s {
+  animation: write .7s var(--ease) backwards;
+}
+.ob-about s:nth-child(2) {
+  animation-delay: .08s !important;
+}
+.ob-about s:nth-child(3) {
+  animation-delay: .16s !important;
+}
+@keyframes write {
+  from {
+    transform: scaleX(0);
+  }
+}
+#nav button {
+  position: relative;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  transition: color .25s;
+}
+#nav button:hover,
+#nav [aria-current] {
+  color: var(--ink);
+}
+#nav .needs .ob::after {
+  content: '';
+  position: absolute;
+  right: -.06em;
+  top: -.04em;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bad);
+  box-shadow: 0 0 0 2px var(--under, var(--win));
+}
+.pill {
+  position: absolute;
+  pointer-events: none;
+}
+/* before the Moon is up: its lit edge, where it is about to be */
+/* the room around the video takes a little of its light, so the video reads as a thing in it */
+#stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(closest-side at 50% 50%, color-mix(in srgb, var(--key) 30%, transparent), transparent)
+    calc(var(--l) + var(--w) / 2 - 700px) calc(var(--t) + var(--h) / 2 - 460px) / 1400px 920px no-repeat, #0c0c10;
+  opacity: 0;
+  transition: opacity .8s;
+}
+#stage[data-shot=beside]::before {
+  opacity: 1;
+}
+#stage[data-shot=beside] #movie_player {
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2);
+}
+.dawn {
+  position: absolute;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: radial-gradient(circle at 22% 62%, #050507 52%, color-mix(in srgb, var(--key) 30%, #050507) 76%,
+    color-mix(in srgb, var(--key) 85%, #000) 100%);
+  box-shadow: 0 0 90px color-mix(in srgb, var(--key) 26%, transparent);
+  opacity: 0;
+  animation: dawn 1.4s .1s ease-out forwards;
+}
+@keyframes dawn {
+  from {
+    scale: .985;
+  }
+  to {
+    opacity: .5;
+    scale: 1;
+  }
+}
+.lit .dawn {
+  animation: none;
+  opacity: 0;
+  transition: opacity 1.4s;
+}
+
+/* ---- the dock: the scene is the window, and the rest floats on it ---- */
+.nav-dock {
+  --glass: rgba(20,20,24,.62);
+  --edge: inset 0 0 0 .5px rgba(255,255,255,.16), inset 0 1px 0 rgba(255,255,255,.09), 0 18px 60px rgba(0,0,0,.42);
+  --under: #26262c;
+  background: #000;
+  overflow: hidden;
+}
+:root:not([dark]) .nav-dock {
+  --glass: rgba(255,255,255,.74);
+  --edge: inset 0 0 0 .5px rgba(255,255,255,.9), 0 0 0 .5px rgba(30,45,80,.07), 0 18px 50px rgba(30,45,80,.18);
+  --under: #f4f4f6;
+}
+.nav-dock #stage {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  border-radius: 0;
+}
+.nav-dock main {
+  display: block;
+  height: auto;
+}
+.nav-dock #side {
+  position: fixed;
+  z-index: 5;
+  left: 24px;
+  top: 24px;
+  width: 400px;
+  max-height: calc(100vh - 48px);
+  padding: 30px;
+  border-radius: 28px;
+  background: var(--glass);
+  backdrop-filter: blur(44px) saturate(1.7);
+  box-shadow: var(--edge);
+}
+.nav-dock #nav {
+  --o: 42px;
+  position: fixed;
+  z-index: 6;
+  left: var(--cx, 50%);
+  bottom: calc(20px);
+  translate: -50% 0;
+  display: flex;
+  align-items: flex-end;
+  height: 88px;
+  padding: 7px;
+  border-radius: 30px;
+  background: var(--glass);
+  backdrop-filter: blur(44px) saturate(1.7);
+  box-shadow: var(--edge);
+}
+.nav-dock #nav button {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 6px;
+  width: 80px;
+  height: 74px;
+  padding: 0 0 7px;
+  border-radius: 23px;
+}
+.nav-dock .nm {
+  display: block;
+}
+.nav-dock #nav .nm b {
+  display: block;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+.nav-dock .ob {
+  transform: scale(var(--m, 1));
+  transform-origin: 50% 100%;
+}
+.nav-dock .ob i {
+  transition-property: transform, rotate, translate, box-shadow;
+}
+.nav-dock #nav button:active .ob {
+  translate: 0 3px;
+}
+.nav-dock .ob {
+  transition: translate .25s var(--ease);
+}
+.nav-dock .pill {
+  left: 7px;
+  top: 7px;
+  bottom: 7px;
+  border-radius: 23px;
+  background: radial-gradient(60px 46px at 50% 34%, color-mix(in srgb, var(--key) 34%, transparent), transparent),
+    var(--fill);
+  box-shadow: inset 0 0 0 .5px var(--line);
+}
+.tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 14px + (var(--m, 1) - 1) * 42px);
+  translate: -50% 0;
+  padding: 5px 12px;
+  border-radius: 13px;
+  background: var(--glass);
+  backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow: var(--edge);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 520;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(5px) scale(.96);
+  transition: opacity .16s, transform .3s var(--ease);
+  pointer-events: none;
+}
+#nav button:is(:hover, :focus-visible) .tip {
+  opacity: 1;
+  transform: none;
+}
+.tip .old {
+  position: absolute;
+  inset: 5px 12px;
+}
+.nav-dock #secondary {
+  --tall: min(720px, 100vh - 230px);
+  top: 24px;
+  right: 24px;
+  translate: none;
+}
+.nav-dock #cap {
+  bottom: auto;
+  top: var(--capy);
+  left: var(--cap);
+  padding: 5px 14px;
+  background: rgba(20,20,24,.55);
+  backdrop-filter: blur(20px);
+  color: rgba(255,255,255,.8);
+}
+.nav-dock #stage[data-shot=full] .said {
+  left: var(--seen);
+  bottom: 172px;
+}
+.nav-dock #stage[data-shot=full] .line {
+  left: 456px;
+  bottom: 134px;
+}
+.nav-dock #stage[data-shot=beside] .line {
+  left: max(14px, calc(456px - var(--l)));
+}
+.nav-dock .tkbox {
+  top: calc(50% - 50px);
+}
+:root:not([dark]) .nav-dock .pill {
+  background: radial-gradient(60px 46px at 50% 34%, color-mix(in srgb, var(--key) 30%, transparent), transparent),
+    rgba(0,0,0,.05);
+}
+#stage[data-tight][data-shot=beside] :is(.said, #cap) {
+  display: none;
+}
+/* arriving */
+#nav {
+  opacity: 0;
+}
+#nav.in {
+  opacity: 1;
+}
+.nav-dock #nav {
+  transform: translateY(40px);
+  transition: opacity .5s, transform .9s var(--ease);
+}
+.nav-dock #nav.in {
+  transform: none;
+}
+.pg:not(.still) > * {
+  animation-name: arrive;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translate(var(--dx, 0), var(--dy, 0));
+  }
+}
+@media (max-width: 1279px) {
+  .nav-dock #secondary {
+    --tall: calc(100vh - 160px);
+  }
+}
+/* half a screen */
+@media (max-width: 999px) {
+  .nav-dock #side {
+    left: 14px;
+    top: 14px;
+    width: 356px;
+    max-height: calc(100vh - 128px);
+    padding: 24px;
+  }
+  .nav-dock #secondary {
+    top: 14px;
+    right: 14px;
+    width: min(384px, calc(100vw - 396px));
+    --tall: calc(100vh - 128px);
+  }
+  .nav-dock #nav {
+    bottom: 12px;
+  }
+  .pens i {
+    width: 20px;
+  }
+  .pens .match {
+    padding: 0 9px;
+  }
+  .seg button {
+    padding: 0 10px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .nav-dock {
+    --glass: #17171b;
+  }
+  :root:not([dark]) .nav-dock {
+    --glass: #f7f7f9;
+  }
+}
+#over .tok {
+  transition: left .9s var(--slow), top .9s var(--slow), opacity .3s;
+}
+#over[data-pick=ai] .tok[data-k=wiki],
+#over[data-pick=wiki] .tok[data-k=ai],
+#over[data-pick=none] .tok:not([data-k=none]) {
+  opacity: .25;
+}
+
+/* ---- by day: the same place with the Sun up ---- */
+:root:not([dark]) #stage {
+  background: linear-gradient(var(--d1), var(--d2));
+}
+:root:not([dark]) #stage .wk-sky {
+  background: none;
+}
+:root:not([dark]) #stage::before {
+  display: none;
+}
+:root:not([dark]) #stage:is([data-shot=beside], [data-shot=full]) #movie_player {
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.25);
+}
+:root:not([dark]) #secondary {
+  filter: drop-shadow(0 18px 36px rgba(30,45,80,.2));
+}
+:root:not([dark]) .nav-dock #stage[data-shot] #cap {
+  background: rgba(255,255,255,.6);
+  color: rgba(23,23,27,.8);
+}
+:root:not([dark]) .nav-dock #stage[data-shot=full] .said {
+  left: 50%;
+  bottom: 9%;
+  font-size: 16px;
+}
+:root:not([dark]) .nav-dock #stage[data-shot=full] .line {
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+}
+:root:not([dark]) #over {
+  color: var(--ink);
+}
+:root:not([dark]) .tok:not(.first) span:not(.bare) {
+  background: rgba(255,255,255,.62);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.9), 0 8px 24px rgba(30,45,80,.14);
+}
+:root:not([dark]) button.tok:not(.first):hover span {
+  background: #fff;
+}
+:root:not([dark]) .tok small {
+  color: var(--dim);
+}
+:root:not([dark]) .arc path {
+  stroke: rgba(23,30,50,.34);
+}
+:root:not([dark]) .arc circle {
+  fill: #17171b;
+}
+:root:not([dark]) .arc text {
+  fill: rgba(23,23,27,.7);
+}
+:root:not([dark]) .tkbox:not(.none) {
+  filter: drop-shadow(0 26px 44px rgba(30,45,80,.32));
+}
+:root:not([dark]) .tkbox.none {
+  border-color: rgba(23,30,50,.3);
+  background: rgba(255,255,255,.22);
+}
+:root:not([dark]) .tkbox.none p {
+  color: var(--dim);
+}
+:root:not([dark]) .dawn {
+  background: radial-gradient(circle at 78% 34%, #fff, rgba(255,255,255,0) 70%);
+  box-shadow: none;
+}
+:root:not([dark]) .ob-ai:not(.off) i {
+  background: #fff;
+  box-shadow: 0 0 0 .02em rgba(30,45,80,.1), 0 0 .4em .06em #fff, 0 .04em .3em rgba(30,45,80,.24) !important;
+}
+:root:not([dark]) .ob-ai:not(.off) b {
+  color: #17171b;
+}
+.nav-dock :is(#side, #nav) {
+  transition: background .7s, box-shadow .7s, opacity .5s, transform .9s var(--ease);
+}
+:root:not([dark]) .nav-dock:is([data-shot=beside], [data-shot=full]) #side {
+  background: rgba(246,248,252,.95);
+}
+.ob-stats i {
+  width: .92em;
+  height: .92em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 60%, transparent 56%, rgba(214,226,255,.95) 73%), radial-gradient(circle at
+    40% 50%, #23283a, #0c0e15 75%);
+  box-shadow: 0 0 .2em rgba(160,185,255,.22), 0 .05em .18em rgba(0,0,0,.35);
+}
+.ob-stats svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #ffd9a0;
+  filter: drop-shadow(0 0 .045em #ff9d3c) drop-shadow(0 0 .1em rgba(255,150,50,.7));
+  transition: rotate .9s var(--ease);
+}

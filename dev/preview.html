@@ -47,7 +47,7 @@
   // that message instead of stubbing a storage area.
   window.__prefs = { skin: 'quiet', theme: 'system', summaryLength: 'standard',
     providerReady: true,
-    // Set providerReady false to see the panel's "Add API key" state,
+    // Set providerReady false to see the panel before an AI is connected,
     // then press Reset panel.
   };
 
@@ -184,6 +184,7 @@
   if (previewWidth >= 280 && previewWidth <= 600) {
     document.getElementById('secondary').style.width = previewWidth + 'px';
   }
+  // &ai=none shows the panel before an AI is connected.
   // ?bare=1 drops the harness controls and draws a summary straight away;
   // ?bare=start stops at the start panel. With theme=light, skin=glow (or ink, studio, cards, marker) or
   // error=1 (the run fails), error=limit (a plan is used up) or any code in scripts/errors.js, any state can be opened from one address.
@@ -195,7 +196,25 @@
     if (query.get('bare') !== 'start') setTimeout(() => document.querySelector('.yt-timestamps-generate-button')?.click(), 300);
   }
   setPanelSkinPref(window.__prefs.skin);
-  injectSidebar(document.getElementById('secondary'));
+  if (query.get('ai') === 'none') {
+    // ?ai=none is the panel before an AI is connected. Signing in with ChatGPT works after a moment,
+    // or doesn't with &signin=closed.
+    chrome.runtime.getPlatformInfo = async () => ({ os: query.get('mac') === '0' ? 'win' : 'mac' });
+    import('/background/connect.js').then((m) => m.connectChoices()).then((connect) => {
+      Object.assign(window.__prefs, { providerReady: false, connect });
+      const send = chrome.runtime.sendMessage;
+      chrome.runtime.sendMessage = (m, cb) => {
+        if (m.action === 'OPEN_OPTIONS') console.log(`Settings, at ${m.view}=${m.provider}`);
+        if (m.action !== 'SIGN_IN_CHATGPT') return send(m, cb);
+        setTimeout(() => {
+          const ok = query.get('signin') !== 'closed';
+          if (ok) applyPanelPrefs(window.__prefs = { ...window.__prefs, providerReady: true, connect: undefined });
+          _afterSignIn?.(ok);
+        }, 1500);
+      };
+      injectSidebar(document.getElementById('secondary'));
+    });
+  } else injectSidebar(document.getElementById('secondary'));
 
   document.getElementById('t-dark').onclick = () => {
     document.documentElement.setAttribute('dark', '');

@@ -25,13 +25,17 @@ const PLANS = Object.values(PROVIDERS).filter((p) => p.isLocal);
 
 const readPending = async () => (await chrome.storage.session.get(PENDING_KEY))[PENDING_KEY] || null;
 
-export async function openChatGPTSignIn(tab) {
+// `keepOrder` is for the settings page, where a new AI steps in after the others.
+// `fromPopup` is for the toolbar popup, which closes as the window opens and has
+// no tab to be told in: it is opened again when the sign-in is over.
+export async function openChatGPTSignIn(tab, { keepOrder = false, fromPopup = false } = {}) {
   const before = await readPending();
   const { url, attempt } = await beginSignIn();
   const size = { width: 520, height: 780 };
-  let opened = null;
+  let opened = null, around = null;
   try {
-    const around = tab?.windowId ? await chrome.windows.get(tab.windowId) : null;
+    around = tab?.windowId ? await chrome.windows.get(tab.windowId)
+      : fromPopup ? await chrome.windows.getLastFocused() : null;
     const popup = await chrome.windows.create({
       url, type: 'popup', ...size,
       ...(around?.width ? {
@@ -42,18 +46,33 @@ export async function openChatGPTSignIn(tab) {
     opened = popup?.tabs?.[0]?.id ?? (await chrome.tabs.query({ windowId: popup.id }))[0]?.id;
   } catch { /* A browser without pop-up windows: an ordinary tab does as well. */ }
   opened ??= (await chrome.tabs.create({ url })).id;
-  await chrome.storage.session.set({ [PENDING_KEY]: { attempt, tabId: opened, askedBy: tab?.id ?? null } });
+  await chrome.storage.session.set({ [PENDING_KEY]: { attempt, tabId: opened, askedBy: tab?.id ?? null, keepOrder, fromPopup: fromPopup ? around?.id ?? null : null } });
   // Asked twice: only the newest window counts.
   if (before && before.tabId !== opened) chrome.tabs.remove(before.tabId).catch(() => {});
 }
 
-async function endSignIn({ askedBy }, result) {
+async function endSignIn({ askedBy, fromPopup }, result) {
   const message = { action: 'CHATGPT_SIGN_IN', ...result };
   // The settings page and the YouTube tab hear it in different ways.
   chrome.runtime.sendMessage(message)?.catch?.(() => {});
   if (askedBy != null) {
     chrome.tabs.update(askedBy, { active: true })?.catch?.(() => {});
     await chrome.tabs.sendMessage(askedBy, message).catch(() => {});
+  }
+  if (fromPopup != null && !result.closed) await showPopupAgain(fromPopup, result);
+}
+
+// Where the popup finds what went wrong with a sign-in it started.
+export const PROBLEM_KEY = 'CHATGPT_SIGN_IN_PROBLEM';
+
+async function showPopupAgain(windowId, { ok, message }) {
+  if (!ok) await chrome.storage.session.set({ [PROBLEM_KEY]: message });
+  try {
+    await chrome.windows.update(windowId, { focused: true });
+    await chrome.action.openPopup({ windowId });
+  } catch {
+    // Not every browser lets an extension open its own popup. Settings says the same.
+    await chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html#ai') }).catch(() => {});
   }
 }
 
@@ -66,7 +85,7 @@ export async function onSignInTabUpdated(tabId, url) {
   chrome.tabs.remove(tabId).catch(() => {});
   try {
     await finishSignIn(pending.attempt, url);
-    await chooseAi(CHATGPT, SIGNED_IN);
+    await (pending.keepOrder ? saveCredential : chooseAi)(CHATGPT, SIGNED_IN);
     await endSignIn(pending, { ok: true });
   } catch (err) {
     console.warn('ChatGPT sign-in failed:', err?.message);
@@ -91,6 +110,30 @@ function signInProblem(err) {
 }
 
 // --- Apps on this computer ---------------------------------------------------
+
+const INSTALLER = 'https://raw.githubusercontent.com/priyank1205/youtube-timestamped-summary/main/native-host/install.sh';
+
+/** The line that installs the helper, run once in Terminal. Null where there is none: it is Mac only. */
+export async function installLine() {
+  const { os } = await chrome.runtime.getPlatformInfo();
+  return os === 'mac' ? `curl -fsSL ${INSTALLER} | bash -s ${chrome.runtime.id}` : null;
+}
+
+/**
+ * The ways to connect a first AI, for the panel and the popup to offer: names,
+ * icons and a few words, all of them written here. The helper is Mac only, so
+ * elsewhere Claude and Gemini go by key.
+ */
+export async function connectChoices() {
+  const mac = !!(await installLine().catch(() => null));
+  const choice = (id, name, note) => ({ id, name, note, icon: PROVIDERS[id].svgIcon });
+  return [
+    // OpenAI asks for these words on whatever opens its sign-in.
+    choice('chatgpt_subscription', 'Continue with ChatGPT', 'Your ChatGPT plan. Sign in once'),
+    choice('claude_subscription', 'Claude', mac ? 'Your Claude plan. A short setup' : 'With a key from Anthropic'),
+    choice('gemini_subscription', 'Gemini', mac ? 'Your Google AI plan, or a free key' : 'Free, with a key from Google')
+  ];
+}
 
 /**
  * What the helper finds: { claude_subscription: { ok, message }, ... }, or null
@@ -140,7 +183,7 @@ export async function connectKey(id, key) {
   return { ok: true };
 }
 
-async function saveCredential(provider, credential, models) {
+export async function saveCredential(provider, credential, models) {
   const modelKey = `${provider.id}_MODEL`;
   const saved = (await chrome.storage.local.get([modelKey]))[modelKey];
   const known = (models || []).map((m) => m.id);

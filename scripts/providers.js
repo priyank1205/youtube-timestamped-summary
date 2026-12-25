@@ -317,6 +317,15 @@ export function configuredProviders(stored) {
   return [...Object.values(PROVIDERS), ...custom].filter((p) => hasCredential(p, stored));
 }
 
+// The order the set-up AIs are asked in: the one that writes, then the ones that
+// step in when it can't. `SELECTED_MODEL` is the first and `AI_ORDER` is the
+// order they were put in, on the settings page. Anything in neither comes last,
+// so an AI that was only just connected is never left out.
+export function inOrder(ids, stored) {
+  const order = Array.isArray(stored?.AI_ORDER) ? stored.AI_ORDER : [];
+  return [...new Set([stored?.SELECTED_MODEL, ...order].filter((id) => ids.includes(id)).concat(ids))];
+}
+
 // --- Key shapes --------------------------------------------------------------
 //
 // A pasted key already says which provider it belongs to. That is what lets

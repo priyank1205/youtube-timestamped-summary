@@ -101,7 +101,7 @@ function applyPanelPrefs(prefs) {
     if (_panelPrefs.theme !== previous.theme) setPanelThemePref(_panelPrefs.theme);
     if (_panelPrefs.skin !== previous.skin || _panelPrefs.pen !== previous.pen) setPanelSkinPref(_panelPrefs.skin);
     _liveAsides?.setPrefs(asidePrefs());
-    // Saving a key in the other tab flips this panel on its own.
+    // An AI connected in another tab flips this panel on its own.
     if (_panelPrefs.providerReady !== previous.providerReady) refreshGenerateButtonMode();
 }
 
@@ -1328,7 +1328,7 @@ function renderEmptyState(container) {
             <div class="yt-ghost-row"><span class="yt-ghost-chip"></span><span class="yt-ghost-bar" style="width: 76%"></span></div>
             <div class="yt-ghost-row"><span class="yt-ghost-chip"></span><span class="yt-ghost-bar" style="width: 58%"></span></div>
         </div>
-        <div class="yt-empty-text">An overview, then chapters linked to the video</div>
+        <div class="yt-empty-text">${EMPTY_TEXT}</div>
     `;
     panelBody.appendChild(emptyState);
 
@@ -1341,8 +1341,7 @@ function renderEmptyState(container) {
     const genBtn = document.createElement('button');
     genBtn.textContent = 'Generate summary';
     genBtn.className = 'yt-timestamps-generate-button';
-    // Wire the button based on whether an API key is configured
-    // ('Generate summary' vs 'Add API key' -> opens the setup flow)
+    // With no AI connected yet, the ways to connect one take its place.
     setGenerateButtonMode(genBtn);
 
     // Append elements to action area
@@ -1582,43 +1581,115 @@ function runAnalysis({ writer, level } = {}) {
     })();
 }
 
-// Toggle the primary button between generating a summary and prompting for API keys.
-// With nothing configured, the button opens the settings page instead of running
-// analysis.
+const EMPTY_TEXT = 'An overview, then chapters linked to the video';
+
+// The panel before a summary: the Generate button, or, with no AI connected, the
+// ways to connect one.
 //
-// Whether a provider is usable is decided in the background: it is the one place
-// that may read keys, and it already knows that a custom provider on a local
-// endpoint is saved with an empty key on purpose. The panel used to answer this
-// by reading the whole settings store — every key included — to compute a single
-// boolean.
+// Whether an AI is usable is decided in the background: it is the one place that
+// may read keys, and it already knows that a custom provider on a local endpoint
+// is saved with an empty key on purpose. The choices come from there too, as
+// `connect` in the preferences: names, icons and a few words, never whose they are.
 function setGenerateButtonMode(genBtn) {
     if (!genBtn) return;
     readPanelPrefs((prefs) => {
         // A rewrite starts as soon as this panel is drawn, before the answer.
         if (genBtn.disabled) return;
-        const hasKey = prefs.providerReady;
-        const emptyText = document.querySelector('.yt-empty-text');
-        if (hasKey) {
-            genBtn.textContent = 'Generate summary';
-            genBtn.classList.remove('yt-needs-keys');
-            genBtn.onclick = runAnalysis;
-            if (emptyText) emptyText.textContent = 'An overview, then chapters linked to the video';
-        } else {
-            // There is exactly one thing to configure, so the panel says what it
-            // is rather than counting steps. The line above names the API key —
-            // the thing the user will have to go and get — and the button is the
-            // action that starts it.
-            genBtn.textContent = 'Add API key';
-            genBtn.classList.add('yt-needs-keys');
-            genBtn.onclick = () => {
-                chrome.runtime.sendMessage({ action: "OPEN_OPTIONS", view: "setup" });
-            };
-            if (emptyText) {
-                emptyText.textContent =
-                    'Summaries need an API key. Google gives you one for free, and it takes about two minutes to set up.';
-            }
+        const area = genBtn.closest('.yt-timestamps-action-area');
+        const empty = document.querySelector('.yt-timestamps-empty-state');
+        const first = document.querySelector('.yt-first');
+        const choose = !prefs.providerReady && !!prefs.connect?.length;
+        genBtn.textContent = prefs.providerReady ? 'Generate summary' : 'Choose an AI';
+        genBtn.onclick = prefs.providerReady ? runAnalysis
+            : () => chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'setup' });
+        if (area) area.hidden = choose;
+        if (empty) empty.hidden = choose;
+        if (choose && !first && empty) {
+            empty.before(buildFirstState(prefs.connect));
+            empty.querySelector('.yt-empty-text').textContent = EMPTY_TEXT;
+        }
+        if (!choose && first) {
+            const had = first.contains(document.activeElement);
+            first.remove();
+            if (had) genBtn.focus({ preventScroll: true });
         }
     });
+}
+
+// "Who should write your summaries?" ChatGPT signs in from here, in OpenAI's own
+// window. The others go to their step in settings, because a key is never typed
+// into YouTube's page.
+const FIRST_GO_SVG = '<svg viewBox="0 0 10 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 6 6-6 6"/></svg>';
+
+function buildFirstState(choices) {
+    const box = document.createElement('div');
+    box.className = 'yt-first';
+    const title = document.createElement('h4');
+    title.className = 'yt-first-title';
+    title.id = 'yt-first-title';
+    title.textContent = 'Who should write your summaries?';
+    const lead = document.createElement('p');
+    lead.className = 'yt-first-lead';
+    lead.setAttribute('role', 'status');
+    const ask = 'Use a plan you already have, or a free key from Google.';
+    lead.textContent = ask;
+    const list = document.createElement('div');
+    list.className = 'yt-first-list';
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-labelledby', title.id);
+
+    for (const choice of choices) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'yt-writer';
+        const icon = document.createElement('span');
+        icon.className = 'yt-writer-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        // Only ever an icon hard-coded in providers.js.
+        icon.innerHTML = choice.icon;
+        const name = document.createElement('span');
+        name.className = 'yt-writer-name';
+        const note = document.createElement('small');
+        note.textContent = choice.note;
+        name.append(choice.name, note);
+        const go = document.createElement('span');
+        go.className = 'yt-writer-state';
+        go.setAttribute('aria-hidden', 'true');
+        go.innerHTML = FIRST_GO_SVG;
+        row.append(icon, name, go);
+        row.addEventListener('click', () => {
+            if (choice.id !== 'chatgpt_subscription') {
+                chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'connect', provider: choice.id });
+                return;
+            }
+            // Pressing it again opens the window again.
+            note.textContent = 'Finish in the window that opened';
+            lead.textContent = ask;
+            _afterSignIn = (ok, message) => {
+                _afterSignIn = null;
+                note.textContent = choice.note;
+                // Connected: the preferences say so too, and may have come first.
+                if (ok) return welcomeWriter('ChatGPT');
+                lead.textContent = message || 'The window was closed. Ready when you are.';
+            };
+            chrome.runtime.sendMessage({ action: 'SIGN_IN_CHATGPT' });
+        });
+        list.appendChild(row);
+    }
+
+    const key = document.createElement('button');
+    key.type = 'button';
+    key.className = 'yt-first-key';
+    key.textContent = 'I have an API key';
+    key.addEventListener('click', () => chrome.runtime.sendMessage({ action: 'OPEN_OPTIONS', view: 'key' }));
+    box.append(title, lead, list, key);
+    return box;
+}
+
+function welcomeWriter(name) {
+    const text = document.querySelector('.yt-empty-text');
+    if (text) text.textContent = `${name} is ready. Press Generate, and it writes this one.`;
+    refreshGenerateButtonMode();
 }
 
 // Re-evaluate the button mode when keys change, but only while the button is idle

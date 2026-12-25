@@ -9,7 +9,7 @@ import { PROVIDERS } from '../scripts/providers.js';
 import { TOUR } from '../scripts/tour.js';
 import { createDraft } from '../scripts/draft-reader.js';
 import { formatTimestamp } from '../scripts/summary-validator.js';
-import { connectApps, describeApps, findApps } from './connect.js';
+import { connectApps, describeApps, findApps, installLine } from './connect.js';
 
 const TOUR_KEY = 'WALKTHROUGH_TAB';
 const TICKET_KEY = 'TICKET';
@@ -28,9 +28,6 @@ const SCRIPTS = [
   'scripts/walkthrough/start.js'
 ];
 const STYLES = ['styles/ticket.css', 'styles/walkthrough.css'];
-
-// Run once, by a person who has a helper to install, in their own Terminal.
-const INSTALLER = 'https://raw.githubusercontent.com/priyank1205/youtube-timestamped-summary/main/native-host/install.sh';
 
 // --- Which tab ---------------------------------------------------------------
 
@@ -122,15 +119,13 @@ export async function answerWalkthrough(request, tabId, { current, savePref }) {
 }
 
 async function describeWalkthrough(current) {
-  const { os } = await chrome.runtime.getPlatformInfo();
   const icon = (id) => PROVIDERS[id].svgIcon;
   return {
     tour: TOUR,
     // The registry's own icons: the walkthrough draws them as HTML.
     icons: Object.fromEntries(Object.entries(PLAN_IDS).map(([name, id]) => [name, icon(id)])),
     current: current ? { name: current.name, icon: current.svgIcon || '' } : null,
-    // The helper is Mac only.
-    installLine: os === 'mac' ? `curl -fsSL ${INSTALLER} | bash -s ${chrome.runtime.id}` : null
+    installLine: await installLine()
   };
 }
 
@@ -183,10 +178,12 @@ async function keepTicket(ticket) {
 export async function printTicket(tabId, { title, durationMinutes, writer }) {
   const ticket = (await chrome.storage.local.get([TICKET_KEY]))[TICKET_KEY];
   if (!ticket || ticket.printed || !title) return;
-  await chrome.storage.local.set({ [TICKET_KEY]: { ...ticket, printed: true } });
   const minutes = Math.max(1, Math.round(durationMinutes || 0));
   const long = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
   const stop = TOUR.stops.find((s) => s.name === ticket.stop);
+  // Kept with the ticket, so that it reads the same on the settings page.
+  const video = { title: String(title).slice(0, 120), note: `${long}, summarized by ${writer}` };
+  await chrome.storage.local.set({ [TICKET_KEY]: { ...ticket, printed: true, video } });
   if (!stop) return;
-  await inject(tabId, { action: 'PRINT_TICKET', ticket: { ...ticket, stop }, video: { title, note: `${long}, summarized by ${writer}` } });
+  await inject(tabId, { action: 'PRINT_TICKET', ticket: { ...ticket, stop }, video });
 }

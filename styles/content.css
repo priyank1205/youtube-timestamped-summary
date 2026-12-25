@@ -641,6 +641,94 @@ button.yt-writer {
   font-weight: 400;
 }
 
+/* Before an AI is connected: the ways to connect one, in place of Generate. */
+.yt-first {
+  padding: 18px 16px 14px;
+}
+
+.yt-first-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 23px;
+  font-weight: 600;
+  color: #f1f1f1;
+}
+
+.yt-first-lead {
+  margin: 4px 0 14px;
+  font-size: 13px;
+  line-height: 19px;
+  color: #b8b8b8;
+}
+
+.yt-first-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.yt-first .yt-writer {
+  min-height: 54px;
+  gap: 14px;
+  padding: 0 16px;
+  border-radius: 27px;
+}
+
+.yt-first .yt-writer-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.yt-first .yt-writer-name {
+  font-size: 14px;
+  line-height: 19px;
+}
+
+.yt-first .yt-writer-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+}
+
+.yt-first .yt-writer-state svg {
+  display: block;
+  width: 7px;
+  height: 11px;
+  transition: transform 0.2s ease;
+}
+
+.yt-first button.yt-writer:hover .yt-writer-state svg {
+  transform: translateX(2px);
+}
+
+.yt-first-key {
+  margin: 6px 0 0;
+  padding: 8px 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: #b8b8b8;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.yt-timestamps-empty-state[hidden],
+.yt-timestamps-action-area[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yt-first .yt-writer-state svg {
+    transition: none;
+  }
+}
+
 @keyframes ytHintIn {
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }

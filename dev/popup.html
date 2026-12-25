@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- The toolbar popup without the extension: the real popup/ files in every state, with a stand-in for the
+     browser's extension APIs, beside the panel before an AI is connected. ?theme=light, &skin=studio.
+     Add &state=used (or empty, new, broken, stuck) for one popup on its own. -->
+<html lang="en"><head><meta charset="utf-8"><title>Popup, without the extension</title></head>
+<body>
+<script src="/dev/stand-in.js"></script>
+<script>
+  if (q.get('state')) {
+    localStorage.theme = store.THEME_PREF || 'system';
+    if (!q.has('keep')) delete localStorage.popup;
+    fetch('/popup/popup.html').then((r) => r.text()).then((html) => { document.open(); document.write(html.replace('<head>', '<head><base href="/popup/">')); document.close(); });
+  } else {
+    let theme = q.get('theme') || 'dark', skin = q.get('skin') || 'glow';
+    document.head.insertAdjacentHTML('beforeend', `<style>
+      body { margin: 0; padding: 28px 32px 60px; background: #2a2a2f; color: #eee; font: 14px/20px system-ui, sans-serif; } body.light { background: #dfe1e6; color: #1b1b1f; }
+      header { display: flex; gap: 8px; margin-bottom: 26px; } header button { padding: 7px 14px; border: 0; border-radius: 16px; background: rgba(128,128,140,.28); color: inherit; font: inherit; } header [aria-pressed=true] { background: #888; color: #fff; }
+      .all { display: flex; flex-wrap: wrap; gap: 34px 40px; align-items: flex-start; } figure { margin: 0; } figcaption { margin-bottom: 10px; }
+      iframe { display: block; border: 0; } .p iframe { width: 348px; height: 446px; border-radius: 14px; box-shadow: 0 0 0 .5px rgba(128,128,140,.6), 0 18px 50px rgba(0,0,0,.4); } .y iframe { width: 420px; height: 420px; }</style>`);
+    const SHOW = [['p', 'Every day', 'state=used'], ['p', 'Nobody connected', 'state=empty'], ['p', 'Connected, not used yet', 'state=new'], ['p', 'The first is used up', 'state=broken'], ['p', 'Nobody can write', 'state=stuck'], ['p', 'Thousands', 'state=used&count=12480'], ['y', 'The panel, nobody connected', '']];
+    const head = document.body.appendChild(document.createElement('header')), all = document.body.appendChild(document.createElement('div')); all.className = 'all';
+    for (const [set, list] of [['theme', ['dark', 'light']], ['skin', ['quiet', 'glow', 'ink', 'studio', 'cards', 'marker']]]) for (const v of list) {
+      const b = head.appendChild(document.createElement('button')); b.textContent = v;
+      b.onclick = () => { if (set === 'theme') theme = v; else skin = v; draw(); };
+      b.show = () => b.setAttribute('aria-pressed', v === (set === 'theme' ? theme : skin));
+    }
+    const draw = () => {
+      document.body.classList.toggle('light', theme === 'light'); [...head.children].forEach((b) => b.show());
+      all.replaceChildren(...SHOW.map(([c, name, more]) => {
+        const f = document.createElement('figure'), i = document.createElement('iframe'); f.className = c; f.append(Object.assign(document.createElement('figcaption'), { textContent: name }), i);
+        i.src = c === 'p' ? `?${more}&theme=${theme}&skin=${skin}` : `/dev/preview.html?bare=start&ai=none&theme=${theme}&skin=${skin}`;
+        i.onload = () => { if (c === 'p') setTimeout(() => { i.style.height = `${i.contentDocument.body.offsetHeight}px`; }, 700); };
+        return f;
+      }));
+    };
+    draw();
+  }
+</script>
+</body></html>

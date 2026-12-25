@@ -1,0 +1,222 @@
+/* popup/popup.css: settings.css has the colors and the controls. This lays them out in 348 pixels. The size is
+   the same from the first paint, so the popup never jumps while it opens. */
+html {
+  overflow: hidden;
+  background: #000;
+}
+body {
+  position: relative;
+  width: 348px;
+  min-height: var(--tall, 437px);
+  overflow: hidden;
+  background: #000;
+  user-select: none;
+  transition: none;
+}
+:root:not([dark]) :is(body, #sky) {
+  background-color: var(--d2, #edd0cc);
+}
+#sky {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 480px;
+  background: var(--moon, none) 0 0 / 348px 480px no-repeat;
+}
+:root:not([dark]) #sky {
+  background: var(--moon, none) 0 0 / 348px 480px no-repeat, linear-gradient(var(--d1, #94a7c0), var(--d2, #edd0cc)
+    440px);
+}
+#sky canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+/* Only the arrival is slow: the picture that takes its place is the same one. */
+#sky.lit canvas {
+  opacity: 1;
+  transition: opacity .6s;
+}
+#pop {
+  position: relative;
+  padding: 0 10px 10px;
+}
+/* what it has done for you */
+.made {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  height: 142px;
+  padding: 0 18px 18px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  text-align: left;
+}
+.made b {
+  font-size: 46px;
+  line-height: 46px;
+  font-weight: 660;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+.made.many b {
+  font-size: 36px;
+  line-height: 40px;
+}
+.made span {
+  margin-top: 4px;
+  max-width: 170px;
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 19px;
+  white-space: pre-line;
+}
+.made.words b {
+  display: -webkit-box;
+  flex: none;
+  max-width: 200px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 24px;
+  line-height: 29px;
+  letter-spacing: -.02em;
+}
+.made i {
+  margin-bottom: 4px;
+  color: var(--dim);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 18px;
+}
+.made.words span {
+  max-width: 200px;
+}
+/* the card */
+.card {
+  padding: 6px;
+  border-radius: 24px;
+  background: rgba(20,20,24,.66);
+  backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.15), inset 0 1px 0 rgba(255,255,255,.07);
+}
+:root:not([dark]) .card {
+  background: rgba(255,255,255,.76);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.9), 0 10px 30px rgba(30,45,80,.14);
+}
+.ln {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 8px 8px 8px 12px;
+}
+.ln .who {
+  flex: 1;
+}
+.ln b {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 580;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ln small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 18px;
+  text-wrap: pretty;
+}
+.ln small.bad {
+  color: var(--bad);
+}
+.ln .val {
+  flex: none;
+  margin: 0;
+}
+.ln .btn {
+  flex: none;
+  margin-right: 4px;
+}
+.ln .sw {
+  margin-right: 4px;
+}
+.cap {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 14px 6px 12px;
+  font-size: 15px;
+  font-weight: 580;
+}
+.cap span {
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 400;
+}
+.card .dial {
+  margin: 2px 6px 8px;
+}
+.card .dial button {
+  padding: 9px 0 8px;
+}
+.card .dial b {
+  font-size: 22px;
+  line-height: 25px;
+}
+.card .add {
+  margin: 0;
+}
+.card .add > button {
+  min-height: 60px;
+  padding: 9px 12px;
+}
+.card .add .bad {
+  color: var(--bad);
+}
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 4px;
+  padding: 13px 18px 7px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 560;
+  transition: color .2s;
+}
+.foot:hover {
+  color: var(--ink);
+}
+.to {
+  flex: none;
+  width: 7px;
+  transition: translate .3s var(--ease);
+}
+button:hover > .to {
+  translate: 2px 0;
+}
+:focus-visible {
+  outline-offset: -2px;
+}
+.dial :focus-visible,
+.btn:focus-visible,
+.sw:focus-visible {
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

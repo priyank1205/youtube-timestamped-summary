@@ -28,8 +28,34 @@ section under the new version number when you release.
   signed out or missing, it says which. The helper now also works in Dia, and no
   longer needs Node.js if the ChatGPT app is installed.
 
+- **Your AIs step in for each other.** Connect more than one and they stand in line.
+  The first writes your summaries. If it can't, the next one does, in the order you
+  drag them into, and the panel says who is stepping in. One that says it is used up
+  until six is left alone until six. This replaces **Auto**, and it now also holds if
+  you had picked one AI: before, a used-up plan simply stopped you.
+
 ### Changed
 
+- **Settings, made again from the ground up.** Everything is on five pages in a dock:
+  Summary, Asides, Your AI, Your stats and About. On the right is the real thing, not
+  a picture of it: point at a look and the panel wears it, turn asides on and one
+  comes up on the video. Light mode is a real day, sky and all.
+  - **Your AI** says in one sentence who writes and who is next, and what is wrong
+    when something is, with the button that puts it right beside it. One field takes a
+    key from any AI, or your own server's address. Disconnecting can be undone.
+  - **Your stats** turns on a light on the dark side of the Moon for every summary.
+  - **About** shows what leaves your browser, and where it goes.
+- **The toolbar popup matches.** It opens on your Moon, with a light for every summary
+  and the time you have saved, in your look's own light. Below are the things you
+  change while watching: who writes, how much detail, and live asides. If an AI is
+  used up it says when it is back, and if one needs fixing the button is right there.
+- **The panel asks who should write, not for a key.** With no AI connected it offered
+  one button, **Add API key**, even to people who already pay for ChatGPT. Now it
+  offers ChatGPT, Claude and Gemini by name. **Continue with ChatGPT** opens OpenAI's
+  window straight from the panel, and Generate is there when it closes. The others
+  open settings at their own first step. The popup offers the same.
+- **The ticket remembers its video.** The title of the first video you summarized is
+  kept with your ticket, so it reads the same in settings. It stays in your browser.
 - **The extension asks for two more permissions when it is installed**: to talk to
   the helper on your Mac, and to read `127.0.0.1`, the address on your own computer
   where OpenAI hands back its sign-in. Asking for the first one later is what made

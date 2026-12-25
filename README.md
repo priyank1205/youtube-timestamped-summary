@@ -33,10 +33,10 @@ This extension builds the index. It reads the video's own transcript, sends it t
 > **You bring the API key.** There is no server, no account and no subscription in between — the extension talks to your provider directly, and you pay them for what you generate. The Gemini API has a free tier that covers casual use.
 
 <div align="center">
-<img src="docs/screenshots/settings-your-usage.webp" width="820" alt="The Your usage settings screen: a bloom of one seed per summary beside 118 summaries generated and 2d 19h of watching saved, then 83h of video against 15h of reading — 5.4 times shorter — and cells for the longest video, timestamps written and films-equivalent">
+<img src="docs/screenshots/settings-your-stats.webp" width="820" alt="The Your stats settings page: 118 summaries and 2d 19h saved, 15h 30m of reading against 83h of video, beside the dark side of the Moon with a small town light for every summary">
 </div>
 
-<p align="center"><sup>The trade, counted: 83 hours of video read back in 15. Kept on your machine, shown under <strong>Your usage</strong>.</sup></p>
+<p align="center"><sup>The trade, counted: 83 hours of video read back in 15. Kept on your machine, shown under <strong>Your stats</strong>, where every summary is a light on the Moon.</sup></p>
 
 <br>
 
@@ -242,11 +242,11 @@ If Chrome shows the error *"Manifest file is missing or unreadable"*, this is wh
 
 <br>
 
-### Step 3 — Add an API key
+### Step 3 — Connect an AI
 
 The extension does not include an AI model. You point it at a provider you have an account with, and your key stays on your machine.
 
-**Pay for ChatGPT?** You don't need a key. Choose **ChatGPT** in the walkthrough, or add **ChatGPT subscription** in settings and press **Continue with ChatGPT**. You sign in on OpenAI's own page, once, and summaries use your plan. Works with Go, Plus, Pro and Business, on any computer.
+**Pay for ChatGPT?** You don't need a key. Choose **ChatGPT** in the walkthrough, or press **Continue with ChatGPT** in settings, under **Your AI**. You sign in on OpenAI's own page, once, and summaries use your plan. Works with Go, Plus, Pro and Business, on any computer.
 
 | Provider | Free tier? | Where to get a key | Default model |
 |---|:---:|---|---|
@@ -255,18 +255,18 @@ The extension does not include an AI model. You point it at a provider you have 
 | **Anthropic** | ❌ Paid | [console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys) | `claude-haiku-4-5-20251001` |
 | **Any OpenAI-compatible endpoint** | — | Your own URL — Mistral, Groq, DeepSeek, OpenRouter, Together, a local model, anything that speaks the OpenAI chat API | Yours to list |
 
-⭐ **New here? Start with Gemini.** It is free, needs no card, and takes about a minute. Any provider that is not in the table is reached by adding a **custom provider** with its endpoint URL and your key — the setup is the same three fields for all of them.
+⭐ **New here? Start with Gemini.** It is free, needs no card, and takes about a minute. Any provider that is not in the table is reached by its address: paste it where a key goes, and settings asks the server which models it has.
 
-1. If you skipped the walkthrough, every route to the setup guide leads to the same place: **click the extension's icon** in the toolbar, press **Add API key** in the panel, open the **⚙ gear icon** in the panel, or right-click the toolbar icon and choose **Options**. Until a key is saved, the toolbar icon carries a red **!**.
-2. Answer one question — *where should the writing come from?* — and take **Use the free one** unless you already hold an API key. (A ChatGPT Plus or Claude Pro subscription is not an API key. To use one of those, see above for ChatGPT and below for Claude and Gemini.) The guide shows you exactly what to click on Google's page before it sends you there.
-3. Paste the key and press **Connect**. You don't have to say which provider it came from: the key's own shape identifies it, and the guide checks it with that provider before saving anything.
-4. Configure a second provider if you like. Once two or more are set up, a provider selector appears with an **Auto** option that tries each configured provider in turn if one fails.
+1. If you skipped the walkthrough, every route leads to the same page, **Your AI** in settings: press **Claude**, **Gemini** or **I have an API key** in the panel or in the popup behind the toolbar icon, open the **⚙ gear icon** in the panel, or right-click the toolbar icon and choose **Options**. **Continue with ChatGPT** needs no page at all: it opens OpenAI's sign-in window. Until an AI is connected, the toolbar icon carries a red **!**.
+2. Choose who should write. For the free one, press **Connect** beside Gemini, then **A free key**, and it takes you to Google's page for it. If you already hold a key, choose **Paste a key**. (A ChatGPT Plus or Claude Pro subscription is not an API key. To use one of those, see above for ChatGPT and below for Claude and Gemini.)
+3. Paste the key. There is nothing else to press, and you don't have to say which provider it came from: the key's own shape identifies it, and it is checked with that provider before anything is saved.
+4. Connect a second one if you like. The first in the list writes, and if it can't, the next steps in, in the order you drag them into. One that says its plan is used up until six is left alone until six.
 
 <div align="center">
-<img src="docs/screenshots/settings-your-ai.webp" width="820" alt="The Your AI settings screen: a Summaries written by selector set to Auto, above cards for Google Gemini and Mistral, each showing a masked key, a Connected badge, a Replace key button and a model dropdown, then an Add Provider button">
+<img src="docs/screenshots/settings-your-ai.webp" width="820" alt="The Your AI settings page: Claude writes your summaries, and if it can't, Gemini steps in, then ChatGPT. Each has a model to choose and a handle to drag it by, beside an eclipse with Claude's mark in the middle">
 </div>
 
-<p align="center"><sup>Two providers configured, with <strong>Auto</strong> falling back between them.</sup></p>
+<p align="center"><sup>Claude writes. If it can't, Gemini steps in, then ChatGPT.</sup></p>
 
 #### Or use your Claude or Gemini subscription (Mac)
 
@@ -280,7 +280,7 @@ If you pay for Claude, ChatGPT or Google AI (Gemini), summaries can come out of 
    ```
 
    It registers the helper with Arc, Dia, Chrome, Brave, Edge and the other Chromium browsers it finds. Running the store build too? Add its id: `bash native-host/install.sh <your-unpacked-id> <store-id>`. To remove it: `bash native-host/install.sh --uninstall`.
-3. In settings, add **Claude subscription**, **ChatGPT subscription** or **Gemini subscription**, click **Connect**. ChatGPT uses the helper when it is there, and OpenAI's sign-in when it isn't.
+3. In settings, under **Your AI**, press **Connect** beside Claude, ChatGPT or Gemini. It says **Ready, on this Mac** when the helper has found it. ChatGPT uses the helper when it is there, and OpenAI's sign-in when it isn't.
 
 Summaries count against your plan's usage limits, and are a little slower than an API key, since each one starts the tool. When a plan runs out, the panel says when it resets.
 
@@ -350,11 +350,11 @@ Click **Remove** on its card in `chrome://extensions`. That deletes your stored 
 </details>
 
 <details>
-<summary><b>"No API key set" / the button says "Add API key"</b></summary>
+<summary><b>The panel asks "Who should write your summaries?"</b></summary>
 
 <br>
 
-No provider is configured yet. Press **Add API key** in the panel — it opens the setup guide straight away. The toolbar icon carries a red **!** for as long as this is true, and clicking it offers the same thing. If you got part-way and stopped, the button reads **Finish setting up** and tells you how far you got; it picks up where you left off. Either way the button flips to **Generate summary** the moment a key is saved — you don't need to reload anything.
+No AI is connected yet, so nothing can be written. Pick one. **Continue with ChatGPT** opens OpenAI's sign-in window, **Claude** and **Gemini** open settings at their first step, and **I have an API key** takes a key from any provider. The toolbar icon carries a red **!** for as long as this is true, and clicking it asks the same question. **Generate summary** appears the moment one is connected, with nothing to reload.
 
 </details>
 
@@ -400,7 +400,7 @@ Almost always a stale model id: a provider retired the model your settings named
 
 <br>
 
-You were on a version that asked for the helper permission later on, and some browsers only pass a new permission to parts of the extension that start afterwards. The extension restarts itself to pick it up, which closes its settings tab. Refresh the YouTube page and generate again. If the panel then says the browser hasn't connected your subscription, open settings and click **Connect** again, or quit and reopen the browser.
+You were on a version that asked for the helper permission later on, and some browsers only pass a new permission to parts of the extension that start afterwards. The extension restarts itself to pick it up, which closes its settings tab. Refresh the YouTube page and generate again. If the panel then says the browser hasn't connected your subscription, open settings and press the button beside it, or quit and reopen the browser.
 
 </details>
 
@@ -561,10 +561,10 @@ Set per video from the chip in the panel header; the last choice becomes your de
 Counts scale with the real runtime and are floored — not capped — so a long video produces a long summary. A three-minute clip scales *down* instead of padding out invented moments.
 
 <div align="center">
-<img src="docs/screenshots/settings-summaries.webp" width="820" alt="The Summaries settings screen: Brief, Standard and In-depth as three cards with Standard selected, then Live asides switched on with Adaptive, On the video and In the panel, and Just the word or The full aside, beside a live preview of the panel">
+<img src="docs/screenshots/settings-summaries.webp" width="820" alt="The Summary settings page: the Glow look chosen from six small moons, detail as 7, 15 or 30 points an hour, and light or dark, beside a large Moon lit in Glow's colors and the real panel wearing it">
 </div>
 
-<p align="center"><sup>Detail, live asides, theme and light or dark on one screen, with a live preview of the panel they produce.</sup></p>
+<p align="center"><sup>The look, detail, and light or dark, on the real panel as you choose them. Live asides have a page of their own.</sup></p>
 
 <div align="center">
 <img src="docs/screenshots/themes.webp" width="820" alt="The same summary in the six themes: Refined, Glow in the pink and red of the video, Ink in black and white with big type, Studio with an orange light, Cards with outlined sections, and Marker with a pink highlighter through the main point">
@@ -588,12 +588,12 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 | **Copy** | Copy the whole summary with its times, or diagnostics with keys and signed URLs stripped |
 | **Collapsible** | Collapse the panel, or expand individual points |
 | **Six themes** | Refined, Glow (takes its color from the video), Ink, Studio, Cards and Marker (its pen matches the video, or stays the one you choose), each in light and dark |
-| **Auto provider fallback** | With two or more keys configured, a failing provider falls through to the next |
+| **Another AI steps in** | With two or more connected, the next in line writes when the first can't. You set the order |
 | **Custom endpoints** | Any OpenAI-compatible API, including a local model |
 | **Recovers from a missing transcript** | Falls back to the player's own caption track |
 | **Handles members-only videos** | If your signed-in account can play it, it can be summarised |
 | **Errors you can act on** | Every failure is categorised, explained, and offers Retry — plus Open settings where that's the fix |
-| **Local stats** | Summaries generated and estimated time saved, kept on your machine and shown under **Your usage** |
+| **Local stats** | Summaries generated and estimated time saved, kept on your machine and shown under **Your stats** |
 
 <div align="right"><a href="#timestamped-summary-for-youtube">↑ back to top</a></div>
 
@@ -607,7 +607,7 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 **What leaves your machine, and when**
 
 - **Nothing at all until you press Generate summary.** The panel is inert until then.
-- When you do, **the video's transcript, title and description are sent to the provider that generates the summary** — for members-only videos too. In **Auto** mode that's whichever configured provider runs, and if the first fails they are sent to the next.
+- When you do, **the video's transcript, title and description are sent to the provider that generates the summary** — for members-only videos too. That is the first AI in your list. If it fails and you have connected others, they are sent to the next one.
 - Once a summary is on screen, **its asides go back to that same provider once**, with the few words spoken around each, to check they mean what was meant. With a Claude, ChatGPT or Gemini subscription, that service may also search the web for a name it doesn't know. With an API key nothing is searched.
 - At the same time, **the names in the asides are looked up on Wikipedia** to find pictures. It gets the names ("Bastille", "Alan Turing"), and your browser loads the few pictures that are used from it. The request says nothing else about the video, but as with any site you visit, Wikipedia sees your IP address. Turn off **Pictures in asides** in settings and Wikipedia is never contacted.
 - Keys being stored locally is *not* the same as local AI: the summarising happens on the provider's servers unless you point a custom provider at a local endpoint.
@@ -615,7 +615,7 @@ Counts scale with the real runtime and are floored — not capped — so a long 
 **What stays on your machine**
 
 - API keys, preferences and stats live in this browser's `storage.local`, restricted to the extension's own pages. The in-page panel cannot read it. If you signed in with ChatGPT, the token OpenAI gave this browser is kept there too. **Disconnect** cancels it at OpenAI and removes it.
-- The ticket from the walkthrough, with the name you typed, is kept there and goes nowhere.
+- The ticket from the walkthrough, with the name you typed and the title of the first video you summarized, is kept there and goes nowhere. It is the only video that is remembered.
 - Completed summaries stay in memory in the tab and disappear on refresh. Finished parts of an interrupted generation can be reused for retries in the same browser session.
 - Captured caption responses stay in the YouTube page's memory — at most four tracks, cleared on navigation, never persisted.
 - Copied diagnostics are stripped of keys, signed URLs and query strings before reaching the clipboard.
@@ -669,7 +669,7 @@ All checks use fixture captions and make **no YouTube or LLM requests**.
 | `background/service-worker.js` | Provider calls, request lifecycle, anything touching API keys |
 | `scripts/` | Content scripts: extraction, caption fallback, panel rendering, validation |
 | `scripts/walkthrough/` | The first run on YouTube, loaded into its own tab only. `dev/walkthrough/` plays it without the extension |
-| `options/` | Settings page |
+| `options/` | Settings page. `dev/options.html` opens it without the extension |
 | `styles/` | `content.css` (structure), `skin-quiet.css` (the panel's look, Refined), `themes.css` (the other five themes) and `live-asides.css` |
 | `tests/` | `node:test` suites plus the browser harness |
 | `dev/preview.html` | Panel harness with stubbed `chrome.*` APIs |
@@ -677,7 +677,7 @@ All checks use fixture captions and make **no YouTube or LLM requests**.
 
 **Two boundaries worth keeping**
 
-1. **API keys never enter a content script.** The page side asks the background for display preferences and one boolean, and is told the names of your AIs when one fails. Keep it that way.
+1. **API keys never enter a content script.** The page side asks the background for display preferences and one boolean, with the ways to connect an AI when there is none, and is told the names of your AIs when one fails. Keep it that way.
 2. **Model output is untrusted text.** It reaches the DOM through `textContent` or created text nodes, never `innerHTML` — same for provider error strings and custom provider names.
 
 **Adding a provider** is three steps: a client class extending `LLMClient`, an entry in the `PROVIDERS` registry in [`scripts/providers.js`](scripts/providers.js), and the API domain added to `host_permissions`.

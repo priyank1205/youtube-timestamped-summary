@@ -109,6 +109,16 @@ test('the panel is told what it renders and nothing else', async () => {
   assert.ok(!JSON.stringify(prefs).includes('secret'));
 });
 
+test('with no AI the panel is told the ways to connect one, and nothing about anyone', async () => {
+  reset();
+  Object.assign(state, { CHATGPT_ACCOUNT: { email: 'secret@example.com' }, SELECTED_MODEL: 'gemini' });
+  const { providerReady, connect } = await send({ action: 'GET_PANEL_PREFS' });
+  assert.equal(providerReady, false);
+  assert.deepEqual(connect.map((c) => c.id), ['chatgpt_subscription', 'claude_subscription', 'gemini_subscription']);
+  assert.deepEqual([...new Set(connect.flatMap(Object.keys))].sort(), ['icon', 'id', 'name', 'note']);
+  assert.ok(!JSON.stringify(connect).includes('secret'));
+});
+
 test('a look that is no longer offered reads as Refined', async () => {
   for (const stored of ['classic', 'toString', '', undefined]) {
     reset();
@@ -390,25 +400,51 @@ function limitedClaude(t) {
   }), { status: 200, headers: { 'content-type': 'application/json' } }));
 }
 
-test('a used-up allowance offers the other AIs by name, and no key', async t => {
+test('when a plan is used up, the next AI in line writes, and nothing leaks', async t => {
   reset();
   limitedClaude(t);
   Object.assign(state, {
-    CLAUDE_SUBSCRIPTION: 'connected', OPENAI_API_KEY: 'secret-openai', SELECTED_MODEL: 'claude_subscription',
-    CUSTOM_PROVIDERS: [{ id: 'custom_1', name: '<b>Mine</b>', isCustom: true, storageKey: 'CUSTOM_1_API_KEY',
-      endpoint: 'https://private.example/v1', svgIcon: '<img src=x onerror=alert(1)>' }],
-    CUSTOM_1_API_KEY: 'secret-custom'
+    CLAUDE_SUBSCRIPTION: 'connected', GEMINI_API_KEY: 'secret-gemini', OPENAI_API_KEY: 'secret-openai',
+    SELECTED_MODEL: 'claude_subscription', AI_ORDER: ['claude_subscription', 'openai', 'gemini']
   });
-  const { error } = await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: 'limit-1' });
-  assert.equal(error.code, 'usage_limit');
-  assert.deepEqual(error.writers.map(({ id, name, current }) => [id, name, current]), [
-    ['claude_subscription', 'Claude subscription', true], ['openai', error.writers[1].name, false], ['custom_1', '<b>Mine</b>', false]
-  ]);
-  assert.equal(error.writers[2].icon, null, 'a stored icon never reaches the page');
-  assert.doesNotMatch(JSON.stringify([error, sentToTabs]), /secret-|private\.example|onerror/);
+  const result = await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: 'limit-1' });
+  assert.equal(result.success, true, JSON.stringify(result.error));
+  assert.equal(result.meta.provider, 'openai', 'the order decides, not the registry');
+  assert.doesNotMatch(JSON.stringify([result, sentToTabs]), /secret-/);
+  assert.equal(state.SELECTED_MODEL, 'claude_subscription', 'stepping in does not take the place');
+  assert.equal(state.AI_TROUBLE.claude_subscription.why, 'used');
+  assert.ok(state.AI_TROUBLE.claude_subscription.until > Date.now());
+  assert.equal(state.AI_TROUBLE.openai, undefined);
 });
 
-test('nothing is offered when there is no other AI, or Auto has tried them all', async t => {
+test('one that said when it is back is not asked before then, and is after', async t => {
+  for (const [until, writes, asked] of [[Date.now() + 3600000, 'openai', 0], [Date.now() - 1000, 'openai', 1]]) {
+    reset();
+    limitedClaude(t);
+    const { connectNative } = chrome.runtime;
+    let calls = 0;
+    chrome.runtime.connectNative = () => { calls++; return connectNative(); };
+    Object.assign(state, {
+      CLAUDE_SUBSCRIPTION: 'connected', OPENAI_API_KEY: 'secret-openai', SELECTED_MODEL: 'claude_subscription',
+      AI_TROUBLE: { claude_subscription: { why: 'used', at: Date.now() - 7200000, until } }
+    });
+    const result = await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: `wait-${until}` });
+    assert.equal(result.meta.provider, writes);
+    assert.equal(Math.min(calls, 1), asked);
+  }
+});
+
+test('an AI that writes again has no trouble left', async t => {
+  reset();
+  limitedClaude(t);
+  Object.assign(state, {
+    OPENAI_API_KEY: 'secret-openai', SELECTED_MODEL: 'openai', AI_TROUBLE: { openai: { why: 'key', at: 1, until: null } }
+  });
+  await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: 'again-1' });
+  assert.deepEqual(state.AI_TROUBLE, {});
+});
+
+test('nothing is offered when there is no other AI to step in', async t => {
   limitedClaude(t);
   for (const selected of ['claude_subscription', 'auto']) {
     reset();
@@ -467,14 +503,12 @@ test('an AI that goes quiet is named when the panel gives up, with the others of
   assert.equal(await send({ action: 'CANCEL_ANALYSIS', videoId: 'abc', reason: 'navigation' }), undefined);
 });
 
-test('a chosen AI that was disconnected offers the ones that are set up', async t => {
+test('when the chosen AI was disconnected, the next one writes', async t => {
   reset();
-  t.mock.method(chrome.tabs, 'get', async () => ({ url: panelSender.url }));
+  limitedClaude(t);
   Object.assign(state, { OPENAI_API_KEY: 'secret-openai', SELECTED_MODEL: 'claude_subscription' });
-  const { error } = await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: 'gone-1' });
-  assert.equal(error.title, "Claude isn't set up");
-  assert.equal(error.action.label, 'Connect it');
-  assert.deepEqual(error.writers.map((w) => w.id), ['claude_subscription', 'openai']);
+  const result = await send({ action: 'START_ANALYSIS', videoId: 'abc', requestId: 'gone-1' });
+  assert.equal(result.meta?.provider, 'openai', JSON.stringify(result.error));
 });
 
 test('the error card opens settings at the AI it is about', async t => {
@@ -485,5 +519,6 @@ test('the error card opens settings at the AI it is about', async t => {
   await send({ action: 'OPEN_OPTIONS', view: 'ai' });
   await send({ action: 'OPEN_OPTIONS', view: 'nonsense', provider: 'gemini' });
   await send({ action: 'OPEN_OPTIONS', view: 'key', provider: 'a&b#c' });
-  assert.deepEqual(opened, ['#key=gemini', '#ai', '', '#key=a%26b%23c'].map((hash) => `options/options.html${hash}`));
+  await send({ action: 'OPEN_OPTIONS', view: 'connect', provider: 'claude_subscription' });
+  assert.deepEqual(opened, ['#key=gemini', '#ai', '', '#key=a%26b%23c', '#connect=claude_subscription'].map((hash) => `options/options.html${hash}`));
 });

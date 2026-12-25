@@ -1,6 +1,6 @@
 // background/service-worker.js
 
-import { PROVIDERS, REMOVED_PROVIDERS, isRetiredModel, endpointOrigin, hasCredential } from '../scripts/providers.js';
+import { PROVIDERS, REMOVED_PROVIDERS, isRetiredModel, endpointOrigin, hasCredential, inOrder } from '../scripts/providers.js';
 import { OpenAICompatibleClient } from '../scripts/openai-compatible-client.js';
 import { getPlayerCaptions } from '../scripts/caption-reader.js';
 import { getVideoDetails } from '../scripts/video-details.js';
@@ -13,9 +13,10 @@ import { addOverview, OVERVIEW_TIMEOUT_MS } from '../scripts/overview-writer.js'
 import { coverOpening, OPENING_TIMEOUT_MS } from '../scripts/opening.js';
 import { checkAsides, ASIDE_CHECK_TIMEOUT_MS } from '../scripts/aside-checker.js';
 import { findPictures } from '../scripts/aside-pictures.js';
+import { isUsedUp, TROUBLE_KEY, troubleFrom } from '../scripts/ai-trouble.js';
 import { detailEstimate } from '../scripts/constants.js';
 import { SIGNED_IN } from '../scripts/chatgpt-sign-in.js';
-import { onSignInTabRemoved, onSignInTabUpdated, openChatGPTSignIn } from './connect.js';
+import { connectChoices, onSignInTabRemoved, onSignInTabUpdated, openChatGPTSignIn } from './connect.js';
 import {
   answerWalkthrough, endWalkthrough, isTouring, isTourVideo, onTourTabUpdated,
   openWalkthrough, playTour, printTicket, tourPrefs
@@ -628,6 +629,23 @@ function configuredProviderIds(allProviders, storage) {
   return Object.keys(allProviders).filter((id) => hasCredential(allProviders[id], storage));
 }
 
+// Who is asked, first to last. An AI that said its plan is used up until a time
+// that hasn't come waits at the end, so nobody sits through being told again.
+function writersInOrder(allProviders, storage) {
+  const ids = inOrder(configuredProviderIds(allProviders, storage), storage);
+  const usedUp = ids.filter((id) => isUsedUp(storage[TROUBLE_KEY]?.[id]));
+  return [...ids.filter((id) => !usedUp.includes(id)), ...usedUp];
+}
+
+// What stands in the way of an AI, for the settings page to show: a used-up
+// plan, a sign-in or a key that stopped working. Null once it writes again.
+async function noteTrouble(id, trouble) {
+  const { [TROUBLE_KEY]: all = {} } = await chrome.storage.local.get([TROUBLE_KEY]);
+  if (!trouble && !all[id]) return;
+  const { [id]: _, ...rest } = all;
+  await chrome.storage.local.set({ [TROUBLE_KEY]: trouble ? { ...rest, [id]: trouble } : rest });
+}
+
 // How a failure names the AI that was asked.
 function describeAi(provider, credential) {
   return provider && {
@@ -640,9 +658,9 @@ function describeAi(provider, credential) {
 }
 
 // The AIs the panel offers when the one that was asked can't write the summary:
-// that one, then every other that is set up. Names, ids and the registry's own
-// icons only. Empty when there is nothing left to switch to, which includes
-// Auto, since it has already tried them all.
+// that one, then every other that is set up and wasn't asked yet. Names, ids and
+// the registry's own icons only. The others step in by themselves when one fails,
+// so this is for one that goes quiet instead.
 function writerChoices(allProviders, storage, tried, failed) {
   const others = configuredProviderIds(allProviders, storage).filter((id) => !tried.includes(id));
   if (!others.length) return [];
@@ -731,9 +749,10 @@ async function panelPrefs() {
     // Whether a live aside has been seen. The first one ever opens itself.
     asideMet: storage.ASIDE_MET === true,
     asidePictures: storage.ASIDE_PICTURES !== false,
-    // Whether generation is possible at all — the panel uses it to choose
-    // between "Generate summary" and "Add API key".
-    providerReady
+    // Whether generation is possible at all. When it isn't, the panel offers the
+    // ways to connect an AI, which are the same for everyone.
+    providerReady,
+    ...(providerReady ? {} : { connect: await connectChoices() })
   };
 }
 
@@ -743,9 +762,8 @@ const prefsFor = async (tabId, prefs) => ((await isTouring(tabId)) ? tourPrefs(p
 // The AI that writes at the moment, or null when none is set up.
 async function currentWriter() {
   const all = await loadProviders();
-  const stored = await chrome.storage.local.get(['SELECTED_MODEL', ...Object.values(all).map((p) => p.storageKey)]);
-  const ready = configuredProviderIds(all, stored);
-  const provider = all[ready.includes(stored.SELECTED_MODEL) ? stored.SELECTED_MODEL : ready[0]];
+  const stored = await chrome.storage.local.get(['SELECTED_MODEL', 'AI_ORDER', ...Object.values(all).map((p) => p.storageKey)]);
+  const provider = all[inOrder(configuredProviderIds(all, stored), stored)[0]];
   return provider ? { name: provider.name.replace(/ (API|subscription)$/, ''), svgIcon: provider.svgIcon } : null;
 }
 
@@ -846,8 +864,9 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     // An aside on the video leads to the settings for live asides, and a used-up
     // allowance with nothing to switch to leads to the list of AIs.
     // A problem with one AI leads to that AI's card, open at its key for 'key'.
-    let view = ['setup', 'asides', 'ai', 'key'].includes(request.view) ? `#${request.view}` : '';
-    if (/^#(ai|key)$/.test(view) && typeof request.provider === 'string') view += `=${encodeURIComponent(request.provider)}`;
+    // 'connect' goes straight to the first step of connecting the one named.
+    let view = ['setup', 'asides', 'ai', 'key', 'connect'].includes(request.view) ? `#${request.view}` : '';
+    if (/^#(ai|key|connect)$/.test(view) && typeof request.provider === 'string') view += `=${encodeURIComponent(request.provider)}`;
     chrome.tabs.create({ url: chrome.runtime.getURL('options/options.html') + view });
     return;
   }
@@ -855,7 +874,10 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     // From the panel or from the settings page. It opens OpenAI's own window;
     // how it ended is sent as CHATGPT_SIGN_IN.
     if (isYouTubeTopFrame(sender) || isOwnPage(sender)) {
-      openChatGPTSignIn(sender.tab).catch((err) => console.warn('Sign-in window not opened:', err?.message));
+      openChatGPTSignIn(sender.tab, {
+        keepOrder: request.keepOrder === true && isOwnPage(sender),
+        fromPopup: !sender.tab && isOwnPage(sender)
+      }).catch((err) => console.warn('Sign-in window not opened:', err?.message));
     }
     return;
   }
@@ -1031,58 +1053,40 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
     // Fetch all storage keys dynamically based on registry
     const storageKeys = Object.values(allProviders).map(p => p.storageKey);
     const modelKeys = Object.values(allProviders).map(p => `${p.id}_MODEL`);
-    storageKeys.push('SUMMARY_LENGTH', 'SELECTED_MODEL');
+    storageKeys.push('SUMMARY_LENGTH', 'SELECTED_MODEL', 'AI_ORDER', TROUBLE_KEY);
     storageKeys.push(...modelKeys);
     const storage = await chrome.storage.local.get(storageKeys);
     if (stale()) return cancelled();
 
     // Which provider to use is a stored setting, read here rather than in the
     // panel: the page side has no access to settings and no business knowing
-    // which providers are configured. `auto` is the default and the fallback.
+    // which providers are configured.
     //
-    // `switchTo` is another AI picked in the panel after a limit. It is the same
-    // choice as "Summaries written by" in settings, so it is saved there, and
-    // only one that is set up is accepted.
+    // `switchTo` is another AI picked in the panel. It is the same choice as "Let
+    // it write" in settings, so it is saved there, and only one that is set up is
+    // accepted. Asking for it by name also means trying it, used up or not.
     const picked = typeof switchTo === 'string' && Object.hasOwn(allProviders, switchTo)
       && hasCredential(allProviders[switchTo], storage) ? switchTo : null;
-    if (picked) await chrome.storage.local.set({ SELECTED_MODEL: picked });
+    if (picked) {
+      await chrome.storage.local.set({ SELECTED_MODEL: picked });
+      await noteTrouble(picked, null);
+      storage.SELECTED_MODEL = picked;
+      if (storage[TROUBLE_KEY]) delete storage[TROUBLE_KEY][picked];
+    }
     if (stale()) return cancelled();
-    const originalModel = picked || storage.SELECTED_MODEL || 'auto';
-    resolvedModel = originalModel;
-    console.log(`handleAnalysis using provider: ${originalModel} for video ${videoId}`);
 
     // Resolve the summary "Detail" preset: explicit request wins, then the
     // persisted preference, then the standard default. Passed to every callAPI.
     summaryOptions = { length: length || storage.SUMMARY_LENGTH || 'standard' };
 
-    // 2. Decide which providers this run may use, in order.
-    //
-    // Auto promises fallback across every configured provider, so the whole
-    // configured set is the candidate list — it used to try exactly one
-    // alternative and then give up. A named provider has one candidate.
-    let candidates;
-    if (originalModel === 'auto') {
-      candidates = configuredProviderIds(allProviders, storage);
-      if (candidates.length === 0) {
-        await failAnalysis(binding, sendResponse,
-          { message: 'No API key found. Please set one in settings.', code: ERROR_CODES.NO_KEY },
-          { stage: 'setup', detail: summaryOptions.length });
-        return;
-      }
-    } else if (!allProviders[originalModel]) {
+    // 2. Who may write this one, in order: the AI that was picked, then the
+    // others as they were put in settings. When one can't, the next steps in.
+    const candidates = writersInOrder(allProviders, storage);
+    if (candidates.length === 0) {
       await failAnalysis(binding, sendResponse,
-        { message: `Unknown provider "${originalModel}".`, code: ERROR_CODES.MODEL_UNAVAILABLE },
+        { message: 'No API key found. Please set one in settings.', code: ERROR_CODES.NO_KEY },
         { stage: 'setup', detail: summaryOptions.length });
       return;
-    } else if (!hasCredential(allProviders[originalModel], storage)) {
-      await failAnalysis(binding, sendResponse,
-        { message: `API key not found for provider ${originalModel}.`, code: ERROR_CODES.NO_KEY },
-        { stage: 'setup', provider: originalModel, detail: summaryOptions.length,
-          ai: describeAi(allProviders[originalModel], storage[allProviders[originalModel].storageKey]),
-          writers: writerChoices(allProviders, storage, [originalModel], originalModel) });
-      return;
-    } else {
-      candidates = [originalModel];
     }
     resolvedModel = candidates[0];
     console.log(`Provider order: ${candidates.join(' -> ')}`);
@@ -1145,7 +1149,7 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
 
     let summary = null;
     let checker = null;
-    let firstFailure = null;
+    const failures = [];
     let stopDraft = () => {};
 
     for (let i = 0; i < candidates.length; i++) {
@@ -1162,7 +1166,7 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
 
       if (i > 0) {
         console.log(`Falling back to ${providerId}...`);
-        await sendProgress(binding, "calling_api", { message: `Trying ${provider.name}` });
+        await sendProgress(binding, "calling_api", { message: `${provider.name.replace(/ (API|subscription)$/, '')} is stepping in` });
       }
       if (stale()) return cancelled();
 
@@ -1237,26 +1241,24 @@ async function handleAnalysis(binding, sendResponse, length, switchTo) {
         }
         summary = validated;
         checker = [client, apiKey];
+        noteTrouble(providerId, null).catch(() => {});
         break;
       } catch (apiErr) {
         stopDraft();
         if (stale()) return cancelled();
         console.warn(`${providerId} failed:`, apiErr.message);
-        if (!firstFailure) {
-          firstFailure = { error: apiErr, asked: entry.asked };
-        }
+        failures.push({ error: apiErr, asked: entry.asked });
+        const trouble = troubleFrom(apiErr, provider);
+        if (trouble) await noteTrouble(providerId, trouble);
       }
     }
 
     if (!summary) {
-      // Report the first provider's failure: with a named provider it is the
-      // only one, and under Auto it is the one the user's setup nominates
-      // first, so it is the actionable problem.
-      // Everything asked has failed, so only the others are worth offering.
-      await failAnalysis(binding, sendResponse, firstFailure.error, {
-        ...firstFailure.asked,
-        writers: writerChoices(allProviders, storage, candidates, firstFailure.asked.provider)
-      });
+      // What went wrong with the AI that was picked is the actionable problem,
+      // whoever was asked first. Everything that is set up has been tried.
+      const [first] = inOrder(candidates, storage);
+      const failure = failures.find(({ asked }) => asked.provider === first) || failures[0];
+      await failAnalysis(binding, sendResponse, failure.error, { ...failure.asked, writers: [] });
       return;
     }
 
