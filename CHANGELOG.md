@@ -9,6 +9,8 @@ section under the new version number when you release.
 
 ## Unreleased
 
+## 1.16.0 — 2026-12-25
+
 ### Added
 
 - **A first run you play, on YouTube itself.** Installing used to open a settings
